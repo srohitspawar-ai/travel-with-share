@@ -14,7 +14,7 @@ from urllib3.util.retry import Retry
 
 CLERK_FRONTEND_API = "https://frontend-api.clerk.dev"
 CLERK_BACKEND_API = "https://api.clerk.com/v1"
-PROXY_PATH = "/api/__clerk"
+PROXY_PATH = "/__clerk"
 
 # Per-hop headers are never relayed; requests decodes the body, so its encoding goes too.
 _HOP_HEADERS = {
