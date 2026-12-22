@@ -18,7 +18,6 @@ const ICONS: Record<NotificationKind, keyof typeof Feather.glyphMap> = {
   cancelled: "x-circle",
   message: "message-circle",
   broadcast: "radio",
-  contact: "phone",
 };
 
 function timeAgo(iso: string): string {

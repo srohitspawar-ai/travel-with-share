@@ -2,7 +2,6 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import ClerkAuthProvider from "@/components/auth/ClerkAuthProvider";
 import AppShell, { RequireAuth } from "@/components/AppShell";
-import FindRide from "@/pages/FindRide";
 import Explore from "@/pages/Explore";
 import Broadcast from "@/pages/Broadcast";
 import Matches from "@/pages/Matches";
@@ -22,8 +21,7 @@ export default function App() {
         <Route path="/sign-in/*" element={<SignInPage />} />
         <Route path="/sign-up/*" element={<SignUpPage />} />
         <Route element={<AppShell />}>
-          <Route path="/" element={<FindRide />} />
-          <Route path="/explore" element={<Explore />} />
+          <Route path="/" element={<Explore />} />
           <Route path="/calculator" element={<Calculator />} />
           <Route path="/ride/:id" element={<SharedRide />} />
           <Route path="/privacy" element={<Privacy />} />

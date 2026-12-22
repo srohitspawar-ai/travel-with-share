@@ -34,6 +34,7 @@ export interface RouteInfo {
 }
 
 export interface RideCreate {
+  vehicle_type?: "car" | "bike";
   owner_name: string;
   participation: Participation;
   mode: RideMode;
@@ -71,6 +72,7 @@ export interface Ride {
   estimated_fare: number | null;
   fuel_cost_per_km: number | null;
   vehicle_note: string | null;
+  vehicle_type?: "car" | "bike";
   preferences: RidePreferences;
   currency: string;
   route: RouteInfo;
@@ -235,7 +237,7 @@ export interface ChatMessage {
   created_at: string;
 }
 
-export type NotificationKind = "match" | "request" | "accepted" | "declined" | "fare" | "confirmed" | "cancelled" | "message" | "broadcast" | "contact";
+export type NotificationKind = "match" | "request" | "accepted" | "declined" | "fare" | "confirmed" | "cancelled" | "message" | "broadcast";
 
 export interface AppNotification {
   id: string;
@@ -269,39 +271,6 @@ export interface InterestCreate {
   from_ride_id?: string | null;
   owner_name: string;
   message?: string | null;
-  pickup?: Place | null;
-  destination?: Place | null;
-  seats?: number;
-}
-
-/** backend models/search.py */
-export interface RideSearchResult {
-  ride: Ride;
-  from_km: number;
-  to_km: number;
-  on_the_way: boolean;
-  share_cost_per_seat: number | null;
-  cost_basis: "booked" | "estimate" | "fuel" | null;
-  my_request_id: string | null;
-  my_request_status: "pending" | "accepted" | "confirmed" | null;
-}
-
-export interface ContactShare {
-  phone: string;
-}
-
-export interface SharedContact {
-  user_id: string;
-  name: string;
-  phone: string;
-  is_me: boolean;
-}
-
-export interface ContactState {
-  my_consent: boolean;
-  my_phone: string | null;
-  other_consented: boolean;
-  contacts: SharedContact[];
 }
 
 export interface MarkBooked {

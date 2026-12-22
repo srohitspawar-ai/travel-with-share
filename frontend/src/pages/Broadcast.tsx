@@ -66,6 +66,7 @@ export default function Broadcast() {
   const [picking, setPicking] = useState<"pickup" | "destination" | null>(null);
   const [departure, setDeparture] = useState(() => toLocalInputValue(new Date(Date.now() + 30 * 60_000)));
   const [seats, setSeats] = useState(2);
+  const [vehicleType, setVehicleType] = useState<"car" | "bike">("car");
   const [bookedFare, setBookedFare] = useState<string>("");
   const [fuelCost, setFuelCost] = useState<string>("8");
   const [vehicleNote, setVehicleNote] = useState("");
@@ -173,7 +174,8 @@ export default function Broadcast() {
         ? { kind: arrivalKind, number: arrivalNumber.trim().toUpperCase(), arrival_at: new Date(arrivalAt).toISOString(), source: arrivalSource, status: arrivalStatus }
         : null,
       women_only: isWoman && womenOnly,
-      seats_total: seats,
+      vehicle_type: participation === "own_car" ? vehicleType : "car",
+      seats_total: participation === "own_car" && vehicleType === "bike" ? 1 : seats,
       booked_fare: participation === "booked" ? Number(bookedFare) : null,
       estimated_fare: participation === "will_book" ? Number(estimatedFare) : null,
       fuel_cost_per_km: participation === "own_car" ? Number(fuelCost) : null,
@@ -260,7 +262,8 @@ export default function Broadcast() {
         <PlacePicker id="destination" title="Destination" accent="#10B981" value={destination} onChange={setDestination} pickingOnMap={picking === "destination"} onPickOnMap={() => setPicking(picking === "destination" ? null : "destination")} near={pickup?.point} />
       </Section>
 
-      <Section title="Arriving by flight or train?">
+      <details><summary className="cursor-pointer py-2 text-sm text-slate-400">Arriving by flight or train?</summary>
+      <Section title="Arrival details">
         <button
           type="button"
           data-testid="arrival-mode-toggle"
@@ -309,6 +312,7 @@ export default function Broadcast() {
           </div>
         )}
       </Section>
+      </details>
 
       <Section title="When & who">
         <div className="grid grid-cols-2 gap-3">
@@ -320,6 +324,11 @@ export default function Broadcast() {
             <Label htmlFor="name" className="text-xs text-slate-400">Your display name</Label>
             <Input id="name" data-testid="broadcast-name-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="h-11 border-slate-700 bg-slate-900" />
           </div>
+          {participation === "own_car" && (
+            <label className="col-span-2 space-y-1 text-xs text-slate-400">Vehicle
+              <select data-testid="broadcast-vehicle-type" value={vehicleType} onChange={(ev) => setVehicleType(ev.target.value as "car" | "bike")} className="block h-11 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm text-slate-200"><option value="car">Car</option><option value="bike">Bike (1 seat)</option></select>
+            </label>
+          )}
           <div className="space-y-1">
             <Label className="text-xs text-slate-400">{participation === "join" ? "Seats needed" : "Seats to share"}</Label>
             <div className="flex h-11 items-center justify-between rounded-lg border border-slate-700 bg-slate-900 px-2">
@@ -377,6 +386,7 @@ export default function Broadcast() {
             <p className="text-xs text-fuchsia-200/80">Women-only rides: set "Woman" in <Link to="/my-rides" data-testid="women-only-profile-link" className="underline">My rides → profile</Link> to offer or join them.</p>
           )}
         </div>
+        <details className="space-y-3"><summary className="cursor-pointer py-2 text-sm text-slate-400">More matching options</summary>
         <RadiusSelector id="destination" label="Destination search radius" value={destRadius} onChange={setDestRadius} accent="emerald" />
         <RadiusSelector id="pickup" label="Pickup search radius" value={pickupRadius} onChange={setPickupRadius} accent="sky" />
         <div className="space-y-2">
@@ -387,6 +397,7 @@ export default function Broadcast() {
           <p className="text-sm font-medium text-slate-200">Departure flexibility</p>
           <Chips id="broadcast-window" options={WINDOWS} value={windowMin} onChange={setWindowMin} label={(v) => (v < 60 ? `±${v} min` : `±${v / 60} h`)} />
         </div>
+        </details>
       </Section>
 
       <Button data-testid="broadcast-submit-button" onClick={submit} disabled={create.isPending} className="h-12 w-full rounded-xl bg-sky-500 text-base font-semibold text-white hover:bg-sky-400">

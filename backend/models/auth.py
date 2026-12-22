@@ -1,5 +1,3 @@
-from typing import Optional
-
 from pydantic import BaseModel
 
 
@@ -21,13 +19,7 @@ class SessionResult(BaseModel):
 
 class PushRegistration(BaseModel):
     platform: str  # "android" | "ios"
-    device_token: Optional[str] = None  # native FCM/APNs token (Emergent relay, optional)
-    expo_token: Optional[str] = None  # ExponentPushToken[...] (Expo push service, no key needed)
-
-
-class GoogleIdTokenSignIn(BaseModel):
-    """Phone app signed in with YOUR OWN Google OAuth client (expo-auth-session)."""
-    id_token: str
+    device_token: str
 
 
 class AccountDeleted(BaseModel):

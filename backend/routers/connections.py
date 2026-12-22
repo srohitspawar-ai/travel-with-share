@@ -5,7 +5,6 @@ The *vehicle ride* is the booked cab / own car, or — when both only plan to bo
 chosen as booker in the fare proposal. Planned cabs are never shown as booked.
 """
 
-import re
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -20,7 +19,6 @@ from lib.osm import road_route
 from lib.seats import release, reserve
 from lib.profiles import gender_of
 from models.profile import Rating, RatingCreate
-from models.search import ContactShare, ContactState, SharedContact
 from models.rides import (
     ChatMessage,
     ChatMessageCreate,
@@ -123,9 +121,7 @@ async def _create(mine: Ride, theirs: Ride, user_id: str, message: str | None) -
         currency=theirs.currency,
     )
     await db.connections.insert_one(conn.model_dump())
-    title = (f"{mine.owner_name} asks: Can I join you? / तुमच्यासोबत येऊ का?" if mine.participation == "join"
-             else f"{mine.owner_name} is interested in travelling together")
-    await notify(theirs.owner_id, "request", title,
+    await notify(theirs.owner_id, "request", f"{mine.owner_name} is interested in travelling together",
                  f"{round(bd.route_overlap_pct)}% route overlap · {bd.detour_km} km detour", f"/requests/{conn.id}")
     return conn
 
@@ -155,24 +151,19 @@ async def express_interest(body: InterestCreate, user: dict = Depends(require_us
     my_gender = await gender_of(user["user_id"])
     if theirs.women_only and my_gender != "female":
         raise HTTPException(status_code=403, detail="This is a women-only ride")
-    pickup = body.pickup if participation == "join" and body.pickup else theirs.pickup
-    destination = body.destination if participation == "join" and body.destination else theirs.destination
-    seats = body.seats if participation == "join" else theirs.seats_total
-    if participation == "join" and seats > theirs.seats_available:
-        raise HTTPException(status_code=409, detail=f"Only {theirs.seats_available} seat(s) left on this ride")
     route = RouteInfo(**await road_route(
-        (pickup.point.lng, pickup.point.lat), (destination.point.lng, destination.point.lat)
+        (theirs.pickup.point.lng, theirs.pickup.point.lat), (theirs.destination.point.lng, theirs.destination.point.lat)
     ))
     mine = Ride(
         owner_id=user["user_id"],
         owner_name=body.owner_name.strip(),
         participation=participation,
         mode="undecided" if participation == "will_book" else "none",
-        pickup=pickup,
-        destination=destination,
+        pickup=theirs.pickup,
+        destination=theirs.destination,
         departure_at=theirs.departure_at,
-        seats_total=seats,
-        seats_available=seats,
+        seats_total=theirs.seats_total if participation == "will_book" else 1,
+        seats_available=theirs.seats_total if participation == "will_book" else 1,
         estimated_fare=theirs.estimated_fare if participation == "will_book" else None,
         preferences=theirs.preferences,
         currency=theirs.currency,
@@ -383,59 +374,3 @@ async def rate_traveller(conn_id: str, body: RatingCreate, user: dict = Depends(
     await db.ratings.insert_one(rating.model_dump())
     await notify(other, "confirmed", f"{name} rated you {body.stars}★", rating.comment or "Thanks for travelling together!", f"/requests/{conn_id}")
     return await _save(conn_id, {"rated_by": conn.rated_by + [uid]})
-
-
-# ---------------------------------------------------------------- contact sharing (mutual consent)
-PHONE_RE = re.compile(r"^\+?[0-9][0-9 \-]{5,17}[0-9]$")
-CONTACT_STATUSES = ("accepted", "confirmed")
-
-
-async def _contact_state(conn: Connection, uid: str) -> ContactState:
-    other_id, _ = _other(conn, uid)
-    offers = {o["user_id"]: o async for o in db.contact_offers.find({"connection_id": conn.id, "phone": {"$ne": None}}, {"_id": 0})}
-    mine, theirs = offers.get(uid), offers.get(other_id)
-    contacts = []
-    if mine and theirs and conn.status in CONTACT_STATUSES:
-        contacts = [SharedContact(user_id=o["user_id"], name=o["name"], phone=o["phone"], is_me=o["user_id"] == uid) for o in (mine, theirs)]
-    return ContactState(my_consent=bool(mine), my_phone=mine["phone"] if mine else None, other_consented=bool(theirs), contacts=contacts)
-
-
-@router.get("/{conn_id}/contact", response_model=ContactState)
-async def contact_state(conn_id: str, user: dict = Depends(require_user)):
-    conn = await _get_for_participant(conn_id, user["user_id"])
-    return await _contact_state(conn, user["user_id"])
-
-
-@router.put("/{conn_id}/contact", response_model=ContactState)
-async def share_contact(conn_id: str, body: ContactShare, user: dict = Depends(require_user)):
-    """I agree to share my phone number. The other traveller sees it only after they agree too."""
-    uid = user["user_id"]
-    conn = await _get_for_participant(conn_id, uid)
-    if conn.status not in CONTACT_STATUSES:
-        raise HTTPException(status_code=409, detail="Contact details can be shared only after the request is accepted")
-    phone = body.phone.strip()
-    if not PHONE_RE.match(phone):
-        raise HTTPException(status_code=422, detail="Enter a valid phone number, e.g. +91 98765 43210")
-    other_id, my_name = _other(conn, uid)
-    had = await db.contact_offers.find_one({"connection_id": conn.id, "user_id": uid, "phone": {"$ne": None}}, {"_id": 1})
-    await db.contact_offers.update_one(
-        {"connection_id": conn.id, "user_id": uid},
-        {"$set": {"connection_id": conn.id, "user_id": uid, "name": my_name, "phone": phone, "updated_at": utcnow(), "withdrawn_at": None}},
-        upsert=True,
-    )
-    state = await _contact_state(conn, uid)
-    if not had:
-        if state.contacts:
-            await notify(other_id, "contact", "Phone numbers exchanged", f"You and {my_name} can now call each other.", f"/requests/{conn.id}")
-        else:
-            await notify(other_id, "contact", f"{my_name} agreed to share phone numbers", "Share yours to see each other's number.", f"/requests/{conn.id}")
-    return state
-
-
-@router.delete("/{conn_id}/contact", response_model=ContactState)
-async def withdraw_contact(conn_id: str, user: dict = Depends(require_user)):
-    """Withdraw consent: my number is hidden again (soft — the stored number is cleared)."""
-    uid = user["user_id"]
-    conn = await _get_for_participant(conn_id, uid)
-    await db.contact_offers.update_one({"connection_id": conn.id, "user_id": uid}, {"$set": {"phone": None, "withdrawn_at": utcnow()}})
-    return await _contact_state(conn, uid)

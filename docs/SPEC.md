@@ -165,23 +165,3 @@ Emergent-managed Clerk: email (password) + Google ("Continue with Google" on /si
   react-native-maps plugin + extra.googleMapsNative); .web.tsx stub; otherwise WebView/Leaflet.
   Android key must be restricted to com.travelwithshare.app + the EAS signing SHA-1 (and Play App
   Signing SHA-1). Needs a new EAS build after the key is set (eas env / build env).
-
-## Ride discovery — "Can I Join You? / तुमच्यासोबत येऊ का?" (search first, no booking or car needed)
-- Home ("/" web, "index" tab phone) = Find a ride: From, To, optional date, seats, search radius (2–50 km).
-  Explore moved to /explore; Matches still routed (no tab on phone). Tabs: Find a ride · Publish · Requests · Explore · (Fare Split web / My rides phone).
-- GET /api/rides/search?from_lat&from_lng&to_lat&to_lng[&date=YYYY-MM-DD (APP_TZ day)][&from_radius_km=10&to_radius_km=10&seats=1]
-  (auth). Published rides only: participation will_book/booked/own_car, active, seats_available>=seats, not mine,
-  visible, women-only hidden from non-women. Match = origin and destination within radius of the ride's start/end OR its
-  resampled road route, in order (origin before destination). Returns RideSearchResult {ride (with rating), from_km,
-  to_km, on_the_way (joins/leaves ≥3 km from start/end), share_cost_per_seat = (booked_fare | estimated_fare |
-  fuel_cost_per_km×km) ÷ (owner + already-seated + requested seats), cost_basis, my_request_id/status}.
-- Join = POST /api/connections/interest with optional pickup, destination, seats (join entry gets the searcher's own
-  places + seats; 409 if more seats than left). Publisher alert: "<name> asks: Can I join you? / तुमच्यासोबत येऊ का?".
-  Accept/decline, chat after acceptance, fare/pickup agreement unchanged.
-- Contact sharing: collection contact_offers {connection_id, user_id, name, phone|null, withdrawn_at} (unique
-  connection_id+user_id). GET/PUT/DELETE /api/connections/{id}/contact -> ContactState {my_consent, my_phone,
-  other_consented, contacts[]}. Only participants (404 otherwise); only when accepted/confirmed (409); phone validated
-  (422). Numbers appear only when BOTH consented; withdraw clears the number (soft). Account deletion clears numbers.
-  Notification kind "contact". Numbers never appear in Connection payloads.
-- Tests: backend/tests/discovery_smoke.py (26 checks, real Clerk test users Rohit/Asha/Vikram, self-cleaning);
-  helpers in tests/features4_smoke_helpers.py.

@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, CheckCheck, GitFork, Handshake, IndianRupee, Inbox, MessageCircle, Radio, XCircle, Phone } from "lucide-react";
+import { Bell, CheckCheck, GitFork, Handshake, IndianRupee, Inbox, MessageCircle, Radio, XCircle } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,6 @@ const ICONS: Record<NotificationKind, typeof Bell> = {
   cancelled: XCircle,
   message: MessageCircle,
   broadcast: Radio,
-  contact: Phone,
 };
 
 function timeAgo(iso: string): string {

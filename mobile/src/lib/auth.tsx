@@ -1,8 +1,5 @@
-// Phone-app sign-in (Bearer session token). Two ways, both resolved by our backend:
-//  - your own Google OAuth client (components/OwnGoogleButton -> POST /api/auth/google), used
-//    whenever EXPO_PUBLIC_GOOGLE_* client IDs are set at build time;
-//  - otherwise Emergent-managed Google sign-in (signIn below; only works with Emergent hosting).
-// The backend links both to the same account as the website login when the email matches.
+// Emergent-managed Google sign-in for the phone app (Bearer session token). The backend links
+// it to the same account as the website login when the email matches.
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import * as Linking from "expo-linking";
@@ -34,7 +31,6 @@ interface AuthState {
   signingIn: boolean;
   error: string | null;
   signIn: () => Promise<void>;
-  signInWithGoogleIdToken: (idToken: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -132,22 +128,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [exchange]);
 
-  const signInWithGoogleIdToken = useCallback(async (idToken: string) => {
-    setError(null);
-    setSigningIn(true);
-    try {
-      const res = await apiPost<SessionResult>("/auth/google", { id_token: idToken });
-      await store.set(res.session_token);
-      setApiToken(res.session_token);
-      queryClient.clear();
-      setUser(res.user);
-    } catch {
-      setError("Google sign-in could not be verified. Please try again.");
-    } finally {
-      setSigningIn(false);
-    }
-  }, []);
-
   const signOut = useCallback(async () => {
     try {
       await apiPost("/auth/logout");
@@ -157,7 +137,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await clearLocal();
   }, [clearLocal]);
 
-  return <Ctx.Provider value={{ user, signingIn, error, signIn, signInWithGoogleIdToken, signOut }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, signingIn, error, signIn, signOut }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth(): AuthState {

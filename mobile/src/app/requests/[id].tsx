@@ -4,7 +4,6 @@ import { useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
 import ChatPanel from "@/components/ChatPanel";
-import ContactPanel from "@/components/ContactPanel";
 import FareCalculatorForm, { defaultFareInput, FareLiveResult, FareResultView, useFareResult } from "@/components/FareCalculator";
 import PlacePicker from "@/components/PlacePicker";
 import { ParticipationBadge, RouteLines } from "@/components/RideCard";
@@ -312,7 +311,6 @@ export default function RequestDetail() {
         </Card>
       ) : null}
 
-      {c.status === "accepted" || c.status === "confirmed" ? <ContactPanel connectionId={c.id} otherName={other} /> : null}
       {c.status === "accepted" || c.status === "confirmed" ? <ChatPanel connectionId={c.id} me={me} otherName={other} /> : null}
 
       {c.status === "pending" || c.status === "accepted" || c.status === "confirmed" ? (

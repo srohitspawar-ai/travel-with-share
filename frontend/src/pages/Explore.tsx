@@ -70,7 +70,16 @@ function Dashboard() {
   const { user } = useUser();
   const mine = useQuery({ queryKey: ["rides", "mine"], queryFn: () => apiGet<Ride[]>("/rides/mine") });
   const [kind, setKind] = useState<"all" | "organisers" | "joiners">("all");
-  const open = useQuery({ queryKey: ["rides", "open", kind], queryFn: () => apiGet<Ride[]>(`/rides/open${kind === "all" ? "" : `?kind=${kind}`}`) });
+  const [f, setF] = useState({ start: "", destination: "", date: "", time: "", vehicle: "", seats: "1" });
+  const params = new URLSearchParams();
+  if (kind !== "all") params.set("kind", kind);
+  for (const k of ["start", "destination", "vehicle", "seats"] as const) if (f[k].trim()) params.set(k, f[k].trim());
+  if (f.date) {
+    params.set("departs_after", new Date(`${f.date}T${f.time || "00:00"}`).toISOString());
+    params.set("departs_before", new Date(`${f.date}T23:59:59`).toISOString());
+  }
+  const open = useQuery({ queryKey: ["rides", "open", params.toString()], queryFn: () => apiGet<Ride[]>(`/rides/open?${params}`) });
+  const field = (k: keyof typeof f) => ({ value: f[k], "aria-label": k, "data-testid": `search-${k}`, onChange: (ev: { target: { value: string } }) => setF({ ...f, [k]: ev.target.value }), className: "h-11 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm" });
   const conns = useQuery({ queryKey: ["connections", "all"], queryFn: () => apiGet<Connection[]>("/connections?box=all") });
 
   const active = (mine.data ?? []).filter((r) => r.status === "active" || r.status === "full");
@@ -130,7 +139,15 @@ function Dashboard() {
       )}
 
       <section className="space-y-2">
-        <h2 className="font-heading text-sm font-semibold tracking-wide text-slate-400 uppercase">Who's going your way?</h2>
+        <h2 className="font-heading text-sm font-semibold tracking-wide text-slate-400 uppercase">Search rides</h2>
+        <div className="grid grid-cols-2 gap-2">
+          <input {...field("start")} placeholder="From" />
+          <input {...field("destination")} placeholder="To" />
+          <input {...field("date")} type="date" />
+          <input {...field("time")} type="time" disabled={!f.date} />
+          <select {...field("vehicle")}><option value="">Any vehicle</option><option value="car">Car</option><option value="bike">Bike</option><option value="cab">Cab</option></select>
+          <select {...field("seats")}>{[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n} seat{n > 1 ? "s" : ""}</option>)}</select>
+        </div>
         <div className="flex flex-wrap gap-1.5">
           {([["all", "Everyone"], ["organisers", "Booking / booked / driving"], ["joiners", "Looking to join"]] as const).map(([k, l]) => (
             <button key={k} type="button" data-testid={`explore-filter-${k}`} onClick={() => setKind(k)} className={cn("min-h-9 rounded-full border px-3 text-xs font-medium transition-colors", kind === k ? "border-sky-500 bg-sky-500/15 text-sky-300" : "border-slate-700 text-slate-400")}>{l}</button>
@@ -138,7 +155,7 @@ function Dashboard() {
         </div>
         {open.isError && <p className="text-sm text-slate-400">Could not load broadcasts right now.</p>}
         {open.data && open.data.length === 0 && (
-          <EmptyState testId="explore-open-empty" title="No broadcasts yet" body="Be the first — broadcast your ride and anyone heading the same way can find you." cta={{ to: "/broadcast", label: "Broadcast now" }} />
+          <EmptyState testId="explore-open-empty" title="No rides found" body="Be the first — broadcast your ride and anyone heading the same way can find you." cta={{ to: "/broadcast", label: "Broadcast now" }} />
         )}
         <div className="space-y-3">
           {open.data?.map((r) => (

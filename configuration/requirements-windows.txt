@@ -1,4 +1,5 @@
-# Exactly the packages the TRAVEL WITH SHARE backend imports.
+# Only the packages TRAVEL WITH SHARE's backend imports (the original backend/requirements.txt
+# also lists Emergent workspace tools; jq and emergentintegrations do not install on plain Windows).
 fastapi==0.141.1
 uvicorn[standard]==0.52.1
 python-dotenv>=1.0.1

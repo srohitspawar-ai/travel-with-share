@@ -45,8 +45,8 @@ export function RouteLines({ pickup, destination, pickupType, destType }: { pick
   );
 }
 
-export function fareLabel(r: Pick<Ride, "participation" | "booked_fare" | "estimated_fare" | "fuel_cost_per_km" | "currency">): string {
-  if (r.participation === "own_car") return `Fuel ${formatMoney(r.fuel_cost_per_km ?? 0, r.currency)}/km`;
+export function fareLabel(r: Pick<Ride, "participation" | "booked_fare" | "estimated_fare" | "fuel_cost_per_km" | "vehicle_type" | "currency">): string {
+  if (r.participation === "own_car") return `${r.vehicle_type === "bike" ? "Bike" : "Car"} · Fuel ${formatMoney(r.fuel_cost_per_km ?? 0, r.currency)}/km`;
   if (r.participation === "will_book") return `Est. fare ~${formatMoney(r.estimated_fare ?? 0, r.currency)}`;
   if (r.participation === "join") return "Will share the fare";
   return `Booked fare ${formatMoney(r.booked_fare ?? 0, r.currency)}`;

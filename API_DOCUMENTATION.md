@@ -1,66 +1,85 @@
 # API & integrations — TRAVEL WITH SHARE
 
-Base URL (local): `http://localhost:8001/api` · interactive docs: `http://localhost:8001/docs`.
-Auth header: `Authorization: Bearer <token>` — a **Clerk session JWT** (website) or an **opaque
-session token** issued by `POST /api/auth/google` (phone app). Both map to one account
-(`users` collection, linked by email). *Public* = no token needed.
+Base URL: `http://localhost:8001/api` (development). Interactive docs: `http://localhost:8001/docs`.
+Authentication: send `Authorization: Bearer <token>` — either a **Clerk session JWT** (website)
+or an **opaque phone-app session token** from `POST /api/auth/session`. Both map to one account
+(`users` collection, linked by email). Endpoints marked *public* need no token.
 
-## 1. Endpoints (all implemented — files in `backend/routers/`)
+## 1. Endpoints
 
-### Ride discovery & publishing (`rides.py`)
+### Rides (`backend/routers/rides.py`)
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/rides/search?from_lat&from_lng&to_lat&to_lng[&date=YYYY-MM-DD][&from_radius_km=10][&to_radius_km=10][&seats=1]` | **Find a ride** — published rides (own car / booked cab / planned cab) whose start/end **or road route** pass near your origin and destination, in order. Returns driver, route, date/time, seats, rating, `share_cost_per_seat`, `on_the_way`, and your open request if any. No booking or vehicle needed |
-| POST | `/rides` | Publish a ride (`own_car` / `booked` / `will_book` / `join`), radii, women-only, flight/train arrival mode |
-| GET | `/rides/mine` · `/rides/open?kind=` · `/rides/{id}` | My rides · browse everyone · one ride |
-| GET | `/rides/{id}/public` | *public* share-link view (no user ids) |
-| PATCH | `/rides/{id}` | Preferences / complete / cancel (cancel releases seats) |
-| POST | `/rides/{id}/booked` | Planned cab now booked → fares recalculated from the real fare |
-| GET | `/rides/{id}/matches?...` | Smart matching for my broadcast: destination & pickup radius 100 m–20 km, route overlap, direction, detour, time |
+| POST | `/rides` | Broadcast a ride (participation: `will_book` / `booked` / `join` / `own_car`, pickup, destination, departure, seats, fares, radii, women-only, arrival mode) — computes the road route |
+| GET | `/rides/mine` | My broadcasts |
+| GET | `/rides/open?kind=all\|organisers\|joiners` | Open broadcasts by others (women-only hidden from non-women) |
+| GET | `/rides/{ride_id}` | One ride |
+| GET | `/rides/{ride_id}/public` | *public* — share-link view (no user ids) |
+| PATCH | `/rides/{ride_id}` | Update preferences / complete / cancel (cancel releases seats) |
+| POST | `/rides/{ride_id}/booked` | Planned cab is now booked — recalculates agreed fares from the real fare |
+| GET | `/rides/{ride_id}/matches?dest_radius_m&pickup_radius_m&max_detour_km&time_window_min` | Smart matching: destination & pickup radius (100 m–20 km), route overlap, direction, detour, time window, score |
 
-### Join requests, agreement, chat, contacts, ratings (`connections.py`)
+### Connections — requests, agreement, chat, ratings (`backend/routers/connections.py`)
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/connections/interest` | **"Can I Join You? / तुमच्यासोबत येऊ का?"** — body `{to_ride_id, owner_name, message?, pickup?, destination?, seats?}`; publisher is notified |
-| POST | `/connections` | Request between two existing broadcasts |
-| GET | `/connections?box=all\|incoming\|outgoing` · `/connections/{id}` | My requests |
-| POST | `/connections/{id}/accept` · `/decline` · `/cancel` | Publisher accepts / rejects; either cancels |
-| POST | `/connections/{id}/pickup` · `/pickup/agree` · `/fare` · `/fare/agree` | Agree pickup point and fare split (choose who books if a cab is planned); both agreements confirm and reserve seats |
-| GET/POST | `/connections/{id}/messages` | In-app chat (after acceptance) |
-| GET/PUT/DELETE | `/connections/{id}/contact` | **Phone numbers by mutual consent** — PUT `{phone}` = I agree; numbers returned only when both agreed; DELETE withdraws. Participants only, after acceptance |
-| GET | `/connections/{id}/co-riders` | Confirmed co-riders (group split) |
+| POST | `/connections` | Request to share (my ride → their ride) |
+| POST | `/connections/interest` | "I'm Interested – Let's Go Together" (auto-creates a matching ride if needed) |
+| GET | `/connections?box=all\|incoming\|outgoing` | My requests |
+| GET | `/connections/{id}` | One request |
+| POST | `/connections/{id}/accept` · `/decline` · `/cancel` | Mutual acceptance / cancel (cancel releases seats) |
+| POST | `/connections/{id}/pickup` · `/pickup/agree` | Suggest + agree the pickup point |
+| POST | `/connections/{id}/fare` · `/fare/agree` | Propose + agree the fare split (choose who books); both agreements confirm the journey and reserve seats |
+| GET | `/connections/{id}/co-riders` | Already-confirmed co-riders (group split) |
+| GET/POST | `/connections/{id}/messages` | Chat (after acceptance) |
 | POST | `/connections/{id}/rating` | 1–5 stars once per person after confirmation |
 
-### Fare, maps, travel, account, alerts, auth, push
+### Fare, geo, travel
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/fare/calculate` · GET `/fare/estimate` | Fair split (distance / equal, tolls, fuel, extra distance, waiting) · cab estimate |
-| GET | `/geo/provider` (*public*) · `/geo/search` · `/geo/reverse` · `/geo/route` | Maps provider, place search, reverse geocode, road route |
+| POST | `/fare/calculate` | Fair split: by distance or equal, tolls, fuel/km, extra route distance, waiting charges (INR, multi-currency ready) |
+| GET | `/fare/estimate?distance_km&duration_min&provider` | Editable cab-fare estimate for planned cabs |
+| GET | `/geo/provider` | *public* — `google` or `openstreetmap` |
+| GET | `/geo/search?q&lat&lng` | Place search |
+| GET | `/geo/reverse?lat&lng` | Address of a map point |
+| GET | `/geo/route?from_lat&from_lng&to_lat&to_lng` | Road route (distance, duration, geometry) |
 | GET | `/travel/flight-status?flight&date` | Live flight arrival (needs RapidAPI key) |
-| GET/PUT | `/me/profile` · GET `/users/{id}/rating` · POST `/me/delete-account` | Profile (women-only), ratings, account deletion |
-| GET | `/notifications` · POST `/notifications/read-all` · `/notifications/{id}/read` | In-app alerts |
-| GET | `/clerk/config` (*public*) | Clerk publishable key for the website |
-| POST | `/auth/google` | Phone sign-in with **your own Google OAuth client**: `{id_token}` verified against Google's keys + `GOOGLE_OAUTH_CLIENT_IDS` → session token |
-| POST | `/auth/session` | Emergent-managed phone sign-in (only when hosted on Emergent) |
-| GET | `/auth/me` · POST `/auth/logout` | Phone session |
-| POST | `/register-push` | `{platform, expo_token?, device_token?}` — registers the phone for push |
 
-Real-time: no WebSocket — chat refreshes every 5 s, alerts 15 s, search 30 s.
+### Account, profile, alerts, auth, push
+| Method | Path | Purpose |
+|---|---|---|
+| GET/PUT | `/me/profile` | Self-declared gender (women-only rides) |
+| GET | `/users/{user_id}/rating` | Rating summary |
+| POST | `/me/delete-account` | Account deletion (soft: cancels open items, anonymises, deletes Clerk login) |
+| GET | `/notifications` · POST `/notifications/read-all` · POST `/notifications/{id}/read` | In-app alerts |
+| GET | `/clerk/config` | *public* — Clerk publishable key for the website |
+| POST | `/auth/session` · GET `/auth/me` · POST `/auth/logout` | Phone-app Google sign-in session |
+| POST | `/register-push` | Register a phone for push |
+| GET/POST | `/` and `/status` | Health check (template) |
+
+Real-time: **no WebSocket**. Chat refreshes every 5 s, alerts every 15 s, rides every 20–30 s.
 
 ## 2. External integrations
 
-| Integration | Code | Status | Env vars | Get credentials |
+| Integration | Code | Status | Credentials (env var) | Where to get them |
 |---|---|---|---|---|
-| **MongoDB** | `backend/lib/db.py` | ✅ Working | `MONGO_URL`, `DB_NAME` | Local MongoDB Community or MongoDB Atlas (free tier) |
-| **Clerk** — website sign-in (email + password, Google) | `backend/clerk_auth.py`, `frontend/src/components/auth/` | ✅ Working — **use your own Clerk application** | `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | dashboard.clerk.com → Create application → enable Email + Google → API keys. Free tier available |
-| **Google sign-in for the phone app (your own client)** | `backend/routers/auth_mobile.py` (`/auth/google`), `mobile/src/components/OwnGoogleButton.tsx` | ✅ Implemented (server verification tested; real Google login needs your client IDs) | backend `GOOGLE_OAUTH_CLIENT_IDS` (comma list of your Web + Android + iOS client IDs); mobile `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | console.cloud.google.com → APIs & Services → OAuth consent screen → Credentials → OAuth client ID: **Web application**, **Android** (package `com.travelwithshare.app` + SHA-1 of your signing key, see ANDROID_BUILD.md), iOS (optional). Free |
-| **OpenStreetMap** Nominatim + OSRM | `backend/lib/osm.py`, Leaflet map | ✅ Working, free, no key (public servers are rate-limited) | optional `NOMINATIM_URL`, `OSRM_URL` | Self-host for heavy traffic |
-| **Google Maps Platform** (optional, paid beyond free credit) | `backend/lib/gmaps.py`, `frontend/src/components/GoogleMapView.tsx`, `mobile/src/components/GoogleNativeMap.tsx` | ⚠️ Code complete, **off until keys are added**; falls back to OpenStreetMap | `GOOGLE_MAPS_SERVER_API_KEY`, `VITE_GOOGLE_MAPS_BROWSER_API_KEY`, `GOOGLE_MAPS_ANDROID_API_KEY` (build-time) | Google Cloud → enable Places (New), Geocoding, Routes, Maps JavaScript, Maps SDK for Android |
-| **Expo push notifications** | `backend/routers/push.py`, `mobile/src/lib/push.ts` | ✅ Implemented (tested against Expo's live API) — Android delivery needs FCM credentials in your Expo project | optional `EXPO_ACCESS_TOKEN` | expo.dev → project → Credentials → Android → upload FCM V1 service-account key (Firebase console → Project settings → Service accounts) |
-| **AeroDataBox** live flight status (optional, paid plan) | `backend/routers/travel.py` | ⚠️ Off until key added; manual flight/train entry works | `RAPIDAPI_KEY`, `RAPIDAPI_HOST` | rapidapi.com → AeroDataBox |
-| Emergent push relay / Emergent phone sign-in | same files | Only used when hosted on Emergent (`EMERGENT_PUSH_KEY`); not needed locally | — | — |
-| Payments, AI, email, WebSocket | — | ❌ Not implemented | — | — |
+| **MongoDB** | `backend/lib/db.py` | ✅ Working | `MONGO_URL`, `DB_NAME` | Local MongoDB or MongoDB Atlas |
+| **Clerk** — website sign-in (email + password, Google) | `backend/clerk_auth.py`, `frontend/src/components/auth/ClerkAuthProvider.tsx`, `pages/AuthPages.tsx` | ✅ Working on Emergent (Emergent-managed Clerk app). **Locally you need your own Clerk app** — the Emergent keys are not exported | `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | https://dashboard.clerk.com → create application → enable Email + Google → API Keys. Add `http://localhost:3000` to allowed origins |
+| **Emergent Google sign-in** (phone app only) | `backend/routers/auth_mobile.py`, `lib/identity.py` | ✅ Works through Emergent's hosted service (`auth.emergentagent.com`, `api.emergent.sh`) — no key. If that service is unavailable off-platform, switch the phone app to your own Google OAuth | none | — |
+| **OpenStreetMap Nominatim** (search, reverse) + **OSRM** (routes) | `backend/lib/osm.py`, Leaflet in `frontend/src/components/MapView.tsx` | ✅ Working, free public servers (rate-limited, not for heavy commercial traffic) | optional `NOMINATIM_URL`, `OSRM_URL` (self-hosted) | — |
+| **Google Maps Platform** — Places Text Search (New), Geocoding, Routes, Maps JavaScript, Maps SDK for Android | `backend/lib/gmaps.py`, `frontend/src/components/GoogleMapView.tsx`, `mobile/src/components/GoogleNativeMap.tsx`, `mobile/app.config.js` | ⚠️ Code complete, **inactive — keys not added**. Falls back to OpenStreetMap automatically | `GOOGLE_MAPS_SERVER_API_KEY` (backend, secret), `VITE_GOOGLE_MAPS_BROWSER_API_KEY` (frontend, restrict to your sites), `GOOGLE_MAPS_ANDROID_API_KEY` (phone build, restrict to `com.travelwithshare.app` + SHA-1) | https://console.cloud.google.com → enable the 5 APIs → Credentials → API key ×3 (billing required) |
+| **AeroDataBox** live flight status | `backend/routers/travel.py` | ⚠️ Code complete, **inactive — key not added**. Manual flight/train entry works | `RAPIDAPI_KEY`, optional `RAPIDAPI_HOST` (default `aerodatabox.p.rapidapi.com`) | https://rapidapi.com/aedbx-aedbx/api/aerodatabox → subscribe → copy key |
+| **Phone push notifications** (Emergent relay → FCM/APNs) | `backend/routers/push.py`, `lib/notify.py`, `mobile/src/lib/push.ts` | ⚠️ Works only on Emergent hosting (key is managed there) **and** needs Firebase `google-services.json` in the phone build. Off-platform: replace with Firebase Admin / Expo push | `EMERGENT_PUSH_KEY` | Emergent-managed |
+| **Expo EAS Build** (phone app builds) | `mobile/eas.json` | ✅ Used to build the Android app | `EXPO_TOKEN` (CI only) | https://expo.dev → Account settings → Access tokens |
+| Payments | — | ❌ Not implemented | — | — |
+| AI / LLM | — | ❌ Not implemented | — | — |
+| Email | — | ❌ Not implemented | — | — |
 
-Ola / Uber / Rapido: no public booking API — cab booking is optional; users book in those apps and enter the fare.
+Never commit real keys. `.env` files are git-ignored; use `.env.example` / `configuration/*.env.example` as templates.
 
-Never commit real keys: `.env` files are git-ignored; templates are in `configuration/`.
+## 3. Known limitations / incomplete
+
+- No live booking with Ola / Uber / Rapido (no public APIs) — users book in those apps and enter the fare.
+- No in-app payments; no WebSocket (polling); no email notifications.
+- Google Maps and live flight status are inactive until keys are added.
+- Women-only gender is self-declared, not ID-verified.
+- Public OpenStreetMap servers are rate-limited; use Google keys or self-hosted Nominatim/OSRM for production scale.

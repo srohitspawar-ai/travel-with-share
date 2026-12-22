@@ -77,6 +77,7 @@ class RideCreate(BaseModel):
     destination: Place
     departure_at: datetime
     seats_total: int = Field(ge=1, le=6)
+    vehicle_type: Literal["car", "bike"] = "car"
     booked_fare: Optional[float] = Field(default=None, ge=0, le=1_000_000)
     estimated_fare: Optional[float] = Field(default=None, ge=0, le=1_000_000)
     fuel_cost_per_km: Optional[float] = Field(default=None, ge=0, le=1000)
@@ -89,6 +90,10 @@ class RideCreate(BaseModel):
     @model_validator(mode="after")
     def _check(self):
         p = self.participation
+        if p != "own_car":
+            self.vehicle_type = "car"
+        elif self.vehicle_type == "bike":
+            self.seats_total = 1
         if p == "own_car" and (self.mode != "own_car" or self.fuel_cost_per_km is None):
             raise ValueError("Enter your fuel cost per km for own-car rides")
         if p == "booked":
@@ -120,6 +125,7 @@ class Ride(BaseModel):
     pickup: Place
     destination: Place
     departure_at: datetime
+    vehicle_type: Literal["car", "bike"] = "car"
     seats_total: int
     seats_available: int
     booked_fare: Optional[float] = None
@@ -201,10 +207,6 @@ class InterestCreate(BaseModel):
     from_ride_id: Optional[str] = None
     owner_name: str = Field(min_length=1, max_length=60)
     message: Optional[str] = Field(default=None, max_length=300)
-    # "Can I Join You?" from search: where the passenger gets on / off and how many seats.
-    pickup: Optional[Place] = None
-    destination: Optional[Place] = None
-    seats: int = Field(default=1, ge=1, le=6)
 
 
 class PickupProposalCreate(BaseModel):
@@ -291,7 +293,7 @@ class ChatMessageCreate(BaseModel):
     text: str = Field(min_length=1, max_length=1000)
 
 
-NotificationKind = Literal["match", "request", "accepted", "declined", "fare", "confirmed", "cancelled", "message", "broadcast", "contact"]
+NotificationKind = Literal["match", "request", "accepted", "declined", "fare", "confirmed", "cancelled", "message", "broadcast"]
 
 
 class Notification(BaseModel):

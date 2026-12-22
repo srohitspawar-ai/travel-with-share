@@ -34,8 +34,8 @@ export default function PlacePicker({
   accent: string;
   value: Place | null;
   onChange: (p: Place | null) => void;
-  pickingOnMap?: boolean;
-  onPickOnMap?: () => void;
+  pickingOnMap: boolean;
+  onPickOnMap: () => void;
   near?: GeoPoint | null;
 }) {
   const [q, setQ] = useState("");
@@ -115,7 +115,7 @@ export default function PlacePicker({
             </Button>
           </div>
           <div className="flex flex-wrap gap-2">
-            {onPickOnMap && <button
+            <button
               type="button"
               data-testid={`${id}-pick-on-map-button`}
               onClick={onPickOnMap}
@@ -126,7 +126,7 @@ export default function PlacePicker({
             >
               <MapPin className="size-3.5" />
               {pickingOnMap ? "Tap the map now…" : "Pick on map"}
-            </button>}
+            </button>
             <button
               type="button"
               data-testid={`${id}-use-location-button`}

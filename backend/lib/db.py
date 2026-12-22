@@ -44,8 +44,6 @@ INDEXES: dict[str, list[IndexModel]] = {
     ],
     "notifications": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created")],
     "messages": [IndexModel([("connection_id", ASCENDING), ("created_at", ASCENDING)], name="conn_created")],
-    "push_tokens": [IndexModel([("token", ASCENDING)], name="token", unique=True), IndexModel([("user_id", ASCENDING)], name="user")],
-    "contact_offers": [IndexModel([("connection_id", ASCENDING), ("user_id", ASCENDING)], name="conn_user", unique=True)],
     "connections": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),
         IndexModel([("host_id", ASCENDING), ("updated_at", DESCENDING)], name="host_updated"),

@@ -42,7 +42,7 @@
           "data": [
             {
               "scheme": "https",
-              "host": "your-domain.com",
+              "host": "rate-limit-resolve.emergent.host",
               "pathPrefix": "/ride/"
             }
           ],

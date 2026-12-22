@@ -3,7 +3,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { Btn, Notice, Row, T } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import OwnGoogleButton, { ownGoogleConfigured } from "@/components/OwnGoogleButton";
 import { APP_NAME } from "@/lib/format";
 import { C, tint } from "@/lib/theme";
 
@@ -43,7 +42,7 @@ export default function Login() {
         </View>
         <View style={{ gap: 10 }}>
           {error ? <Notice color={C.rose} testID="login-error">{error}</Notice> : null}
-          {ownGoogleConfigured ? <OwnGoogleButton /> : <Btn testID="login-google-button" label="Continue with Google" icon="log-in" big loading={signingIn} onPress={() => void signIn()} />}
+          <Btn testID="login-google-button" label="Continue with Google" icon="log-in" big loading={signingIn} onPress={() => void signIn()} />
           <T v="tiny" style={{ textAlign: "center" }}>Same account as the website when you use the same email.</T>
         </View>
       </View>

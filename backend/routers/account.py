@@ -47,8 +47,6 @@ async def delete_account(user: dict = Depends(require_user)):
     await db.connections.update_many({"requester_id": uid}, {"$set": {"requester_name": DELETED, "from_ride.owner_name": DELETED, "message": None}})
     await db.messages.update_many({"sender_id": uid}, {"$set": {"sender_name": DELETED, "text": "(message removed)"}})
     await db.ratings.update_many({"rater_id": uid}, {"$set": {"comment": None}})
-    await db.push_tokens.update_many({"user_id": uid}, {"$set": {"disabled": True, "updated_at": now}})
-    await db.contact_offers.update_many({"user_id": uid}, {"$set": {"phone": None, "name": DELETED, "withdrawn_at": now}})
 
     # 3. Personal data: profile, alerts, sessions, account link.
     await db.profiles.update_one({"user_id": uid}, {"$set": {"gender": "undisclosed", "deleted_at": now}})

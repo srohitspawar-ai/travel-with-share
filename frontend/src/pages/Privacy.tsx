@@ -32,8 +32,8 @@ export default function Privacy() {
       </p>
       <H>Services we use</H>
       <p>
-        Sign-in (Clerk and Google sign-in), hosting and database (our hosting provider), maps, place search and road routes (Google Maps Platform, with OpenStreetMap / Nominatim and OSRM as a
-        backup), and push notifications (Expo push service via Firebase / Apple). Cab bookings are made by you in the Ola, Uber or Rapido apps — we do
+        Sign-in (Clerk and Emergent Google sign-in), hosting and database (Emergent), maps, place search and road routes (Google Maps Platform, with OpenStreetMap / Nominatim and OSRM as a
+        backup), and push notifications (Emergent push relay via Firebase / Apple). Cab bookings are made by you in the Ola, Uber or Rapido apps — we do
         not connect to them.
       </p>
       <H>Delete your account</H>

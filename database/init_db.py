@@ -1,7 +1,7 @@
 """Create every MongoDB collection and index used by TRAVEL WITH SHARE.
 
-Uses the real definitions in backend/lib/db.py (INDEXES + ensure_indexes) so it never drifts from
-the app. Safe to run repeatedly.
+Uses the real index definitions from backend/lib/db.py (INDEXES + ensure_indexes), so it can
+never drift from the app. Safe to run any number of times.
 
     backend\\.venv\\Scripts\\python.exe database\\init_db.py
 """
@@ -32,7 +32,8 @@ async def main() -> None:
             print(f"created collection {name}")
     await ensure_indexes()
     for name in INDEXES:
-        print(f"{name:15s} indexes: {', '.join(sorted(await db[name].index_information()))}")
+        idx = await db[name].index_information()
+        print(f"{name:15s} indexes: {', '.join(sorted(idx))}")
     print(f"\nDatabase '{os.environ['DB_NAME']}' is ready.")
 
 

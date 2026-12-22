@@ -11,7 +11,6 @@ import PlacePicker from "@/components/PlacePicker";
 import { Input } from "@/components/ui/input";
 import { useConnectionAction } from "@/pages/Requests";
 import ChatPanel from "@/components/ChatPanel";
-import ContactPanel from "@/components/ContactPanel";
 import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { CAB_PROVIDERS, CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatMoney, MODE_LABELS } from "@/lib/format";
@@ -351,7 +350,6 @@ export default function RequestDetail() {
         </section>
       )}
 
-      {(c.status === "accepted" || c.status === "confirmed") && <ContactPanel connectionId={c.id} otherName={other} />}
       {(c.status === "accepted" || c.status === "confirmed") && <ChatPanel connectionId={c.id} me={me} otherName={other} />}
 
       {(c.status === "pending" || c.status === "accepted" || c.status === "confirmed") && (
