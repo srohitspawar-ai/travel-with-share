@@ -1,3 +1,4 @@
+
 {
   "rewrites": [
     {
@@ -7,6 +8,10 @@
     {
       "source": "/__clerk/:path*",
       "destination": "https://travel-with-share-backend.onrender.com/api/__clerk/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }
