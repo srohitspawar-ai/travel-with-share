@@ -1,0 +1,377 @@
+"""Ride broadcasts + smart matching."""
+
+from datetime import datetime, timedelta, timezone
+import os
+from zoneinfo import ZoneInfo
+from typing import Literal, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from clerk_auth import require_user
+from lib.db import db
+from lib.matching import breakdown, radius_query
+from lib.notify import announce_matches, notify, release_due_rides
+from lib.osm import road_route
+from lib.seats import release
+from lib.fare import calculate
+from lib.profiles import gender_of, rating_summaries, with_ratings
+from models.profile import PublicRide
+from models.search import RideSearchResult
+from lib.geo import haversine_km, resample
+from models.rides import (
+    MarkBooked,
+    FareInput,
+    Match,
+    Ride,
+    RideCreate,
+    RidePreferences,
+    RideUpdate,
+    RouteInfo,
+    as_utc,
+    utcnow,
+)
+
+router = APIRouter(prefix="/rides", tags=["rides"])
+
+OPEN_STATUSES = ["pending", "accepted", "confirmed"]
+
+
+def _geo(place) -> dict:
+    return {"type": "Point", "coordinates": [place.point.lng, place.point.lat]}
+
+
+async def get_ride_or_404(ride_id: str) -> Ride:
+    doc = await db.rides.find_one({"id": ride_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Ride not found")
+    return Ride(**doc)
+
+
+@router.post("", response_model=Ride, status_code=201)
+async def broadcast_ride(body: RideCreate, user: dict = Depends(require_user)):
+    departure = as_utc(body.departure_at)
+    if departure < utcnow() - timedelta(minutes=10):
+        raise HTTPException(status_code=400, detail="Departure time must be in the future")
+    if (body.pickup.point.lat, body.pickup.point.lng) == (body.destination.point.lat, body.destination.point.lng):
+        raise HTTPException(status_code=400, detail="Pickup and destination must be different")
+
+    gender = await gender_of(user["user_id"])
+    if body.women_only and gender != "female":
+        raise HTTPException(status_code=400, detail="Women-only rides can be broadcast by women — set your profile first")
+    route = await road_route(
+        (body.pickup.point.lng, body.pickup.point.lat),
+        (body.destination.point.lng, body.destination.point.lat),
+    )
+    ride = Ride(
+        owner_id=user["user_id"],
+        owner_name=body.owner_name.strip(),
+        participation=body.participation,
+        mode=body.mode,
+        pickup=body.pickup,
+        destination=body.destination,
+        departure_at=departure,
+        seats_total=body.seats_total,
+        seats_available=body.seats_total,
+        booked_fare=body.booked_fare if body.participation == "booked" else None,
+        estimated_fare=body.estimated_fare if body.participation == "will_book" else None,
+        fuel_cost_per_km=body.fuel_cost_per_km if body.participation == "own_car" else None,
+        vehicle_note=body.vehicle_note,
+        preferences=body.preferences,
+        currency=body.currency.upper(),
+        route=RouteInfo(**route),
+        arrival=body.arrival,
+        women_only=body.women_only,
+        owner_gender=gender,
+        # Arrival mode: stay hidden from others until the traveller lands.
+        visible_from=body.arrival.arrival_at if body.arrival and body.arrival.arrival_at > utcnow() else None,
+    )
+    doc = ride.model_dump()
+    doc["pickup_geo"] = _geo(ride.pickup)
+    doc["destination_geo"] = _geo(ride.destination)
+    doc["announced"] = ride.visible_from is None
+    await db.rides.insert_one(doc)
+    if ride.visible_from is None:
+        await announce_matches(ride)
+    return ride
+
+
+@router.get("/mine", response_model=list[Ride])
+async def my_rides(user: dict = Depends(require_user)):
+    docs = await db.rides.find({"owner_id": user["user_id"]}, {"_id": 0}).sort("departure_at", -1).to_list(200)
+    return [Ride(**d) for d in docs]
+
+
+@router.get("/open", response_model=list[Ride])
+async def open_rides(
+    lat: Optional[float] = Query(default=None, ge=-90, le=90),
+    lng: Optional[float] = Query(default=None, ge=-180, le=180),
+    radius_km: float = Query(default=20, ge=0.1, le=200),
+    kind: Optional[Literal["organisers", "joiners"]] = Query(default=None),
+    user: dict = Depends(require_user),
+):
+    """Upcoming broadcasts from other travellers (real data only), optionally near a point."""
+    await release_due_rides()
+    query: dict = {
+        "status": "active",
+        "seats_available": {"$gt": 0},
+        "owner_id": {"$ne": user["user_id"]},
+        "departure_at": {"$gte": utcnow() - timedelta(minutes=30)},
+        "visible_from": {"$not": {"$gt": utcnow()}},
+    }
+    if await gender_of(user["user_id"]) != "female":
+        query["women_only"] = {"$ne": True}
+    if kind == "organisers":
+        query["participation"] = {"$in": ["will_book", "booked", "own_car"]}
+    elif kind == "joiners":
+        query["participation"] = "join"
+    if lat is not None and lng is not None:
+        query["pickup_geo"] = {"$geoWithin": {"$centerSphere": [[lng, lat], radius_km / 6378.1]}}
+    docs = await db.rides.find(query, {"_id": 0}).sort("departure_at", 1).to_list(50)
+    return await with_ratings([Ride(**d) for d in docs])
+
+
+def _nearest(p: tuple[float, float], line: list[tuple[float, float]]) -> tuple[int, float]:
+    best_i, best_d = 0, float("inf")
+    for i, q in enumerate(line):
+        d = haversine_km(p, q)
+        if d < best_d:
+            best_i, best_d = i, d
+    return best_i, best_d
+
+
+def share_cost(ride: Ride, seats: int) -> tuple[float | None, str | None]:
+    """Expected cost per seat after joining: trip cost ÷ (owner + already confirmed + you)."""
+    if ride.booked_fare:
+        total, basis = ride.booked_fare, "booked"
+    elif ride.estimated_fare:
+        total, basis = ride.estimated_fare, "estimate"
+    elif ride.fuel_cost_per_km:
+        total, basis = ride.fuel_cost_per_km * ride.route.distance_km, "fuel"
+    else:
+        return None, None
+    people = 1 + (ride.seats_total - ride.seats_available) + seats
+    return round(total / people), basis
+
+
+@router.get("/search", response_model=list[RideSearchResult])
+async def search_rides(
+    from_lat: float = Query(ge=-90, le=90),
+    from_lng: float = Query(ge=-180, le=180),
+    to_lat: float = Query(ge=-90, le=90),
+    to_lng: float = Query(ge=-180, le=180),
+    date: Optional[str] = Query(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
+    from_radius_km: float = Query(default=10, ge=0.1, le=50),
+    to_radius_km: float = Query(default=10, ge=0.1, le=50),
+    seats: int = Query(default=1, ge=1, le=6),
+    user: dict = Depends(require_user),
+):
+    """Published rides (booked cab, planned cab or own car) going the same way — no booking or
+    vehicle needed to search. A ride matches when your origin and destination are near its
+    start / end OR on its road route, in the right order."""
+    await release_due_rides()
+    now = utcnow()
+    query: dict = {
+        "status": "active",
+        "seats_available": {"$gte": seats},
+        "owner_id": {"$ne": user["user_id"]},
+        "participation": {"$in": ["will_book", "booked", "own_car"]},
+        "visible_from": {"$not": {"$gt": now}},
+        "departure_at": {"$gte": now - timedelta(minutes=30)},
+    }
+    if date:
+        start = datetime.fromisoformat(date).replace(tzinfo=ZoneInfo(os.environ.get("APP_TZ", "Asia/Kolkata")))
+        start_utc = start.astimezone(timezone.utc)
+        query["departure_at"] = {"$gte": max(start_utc, now - timedelta(minutes=30)), "$lt": start_utc + timedelta(days=1)}
+    if await gender_of(user["user_id"]) != "female":
+        query["women_only"] = {"$ne": True}
+    docs = await db.rides.find(query, {"_id": 0}).sort("departure_at", 1).to_list(500)
+
+    a, b = (from_lng, from_lat), (to_lng, to_lat)
+    hits: list[tuple[Ride, float, float, bool]] = []
+    for d in docs:
+        ride = Ride(**d)
+        start_pt = (ride.pickup.point.lng, ride.pickup.point.lat)
+        end_pt = (ride.destination.point.lng, ride.destination.point.lat)
+        line = resample([tuple(c) for c in ride.route.geometry] or [start_pt, end_pt], 200)
+        line = [start_pt, *line, end_pt]
+        ia, da = _nearest(a, line)
+        ib, db_ = _nearest(b, line)
+        if da > from_radius_km or db_ > to_radius_km or ia >= ib:
+            continue
+        # "On the way" = you get on / off partway along the route, not just near its start / end.
+        sa, sb = haversine_km(a, start_pt), haversine_km(b, end_pt)
+        on_way = (sa > 3 and da < sa - 2) or (sb > 3 and db_ < sb - 2)
+        hits.append((ride, round(da, 2), round(db_, 2), on_way))
+    await with_ratings([h[0] for h in hits])  # attaches owner ratings in place
+    mine = {
+        c["to_ride"]["id"]: c
+        async for c in db.connections.find(
+            {"requester_id": user["user_id"], "to_ride.id": {"$in": [h[0].id for h in hits]}, "status": {"$in": ["pending", "accepted", "confirmed"]}},
+            {"_id": 0, "id": 1, "status": 1, "to_ride.id": 1},
+        )
+    }
+    out = []
+    for ride, fk, tk, ow in hits:
+        cost, basis = share_cost(ride, seats)
+        req = mine.get(ride.id)
+        out.append(RideSearchResult(ride=ride, from_km=fk, to_km=tk, on_the_way=ow, share_cost_per_seat=cost, cost_basis=basis,
+                                    my_request_id=req["id"] if req else None, my_request_status=req["status"] if req else None))
+    out.sort(key=lambda r: (r.ride.departure_at, r.from_km + r.to_km))
+    return out
+
+
+@router.get("/{ride_id}/public", response_model=PublicRide)
+async def public_ride(ride_id: str):
+    """Shareable link preview (no sign-in). Women-only rides reveal no traveller name."""
+    r = await get_ride_or_404(ride_id)
+    if r.visible_from and r.visible_from > utcnow():
+        raise HTTPException(status_code=404, detail="Ride not found")
+    s = (await rating_summaries([r.owner_id])).get(r.owner_id)
+    fare = {
+        "own_car": f"Fuel {r.currency} {r.fuel_cost_per_km or 0:g}/km",
+        "will_book": f"Est. fare ~{r.currency} {r.estimated_fare or 0:,.0f}",
+        "booked": f"Booked fare {r.currency} {r.booked_fare or 0:,.0f}",
+        "join": "Will share the fare",
+    }[r.participation]
+    return PublicRide(
+        id=r.id, owner_name=r.owner_name.split(" ")[0], participation=r.participation, mode=r.mode,
+        pickup_label=r.pickup.label, destination_label=r.destination.label, departure_at=r.departure_at,
+        seats_available=r.seats_available, seats_total=r.seats_total, fare_label=fare, women_only=r.women_only,
+        status=r.status, owner_rating=s[0] if s else None, owner_rating_count=s[1] if s else 0,
+    )
+
+
+@router.get("/{ride_id}", response_model=Ride)
+async def get_ride(ride_id: str, user: dict = Depends(require_user)):
+    r = await get_ride_or_404(ride_id)
+    if r.women_only and r.owner_id != user["user_id"] and await gender_of(user["user_id"]) != "female":
+        raise HTTPException(status_code=404, detail="Ride not found")
+    return (await with_ratings([r]))[0]
+
+
+@router.patch("/{ride_id}", response_model=Ride)
+async def update_ride(ride_id: str, body: RideUpdate, user: dict = Depends(require_user)):
+    ride = await get_ride_or_404(ride_id)
+    if ride.owner_id != user["user_id"]:
+        raise HTTPException(status_code=404, detail="Ride not found")
+    update: dict = {}
+    if body.preferences is not None:
+        update["preferences"] = body.preferences.model_dump()
+    if body.status is not None:
+        if ride.status in ("cancelled", "completed"):
+            raise HTTPException(status_code=409, detail=f"Ride is already {ride.status}")
+        update["status"] = body.status
+    if body.status == "cancelled":
+        conns = await db.connections.find(
+            {"$or": [{"from_ride.id": ride_id}, {"to_ride.id": ride_id}], "status": {"$in": OPEN_STATUSES}}, {"_id": 0}
+        ).to_list(200)
+        for oc in conns:
+            if oc["status"] == "confirmed":
+                await release(oc)  # give back seats on the other ride
+            other_id = oc["host_id"] if oc["requester_id"] == user["user_id"] else oc["requester_id"]
+            await notify(other_id, "cancelled", f"{ride.owner_name} cancelled their ride", "Your shared journey was cancelled.", f"/requests/{oc['id']}")
+        await db.connections.update_many(
+            {"$or": [{"from_ride.id": ride_id}, {"to_ride.id": ride_id}], "status": {"$in": OPEN_STATUSES}},
+            {"$set": {"status": "cancelled", "updated_at": utcnow()}},
+        )
+    if update:
+        await db.rides.update_one({"id": ride_id}, {"$set": update})
+    return await get_ride_or_404(ride_id)
+
+
+@router.post("/{ride_id}/booked", response_model=Ride)
+async def mark_booked(ride_id: str, body: MarkBooked, user: dict = Depends(require_user)):
+    """A planner booked the cab: switch from 'planned' to 'booked' with the real fare."""
+    ride = await get_ride_or_404(ride_id)
+    if ride.owner_id != user["user_id"]:
+        raise HTTPException(status_code=404, detail="Ride not found")
+    if ride.participation != "will_book":
+        raise HTTPException(status_code=409, detail="Only a planned cab can be marked as booked")
+    if body.mode not in ("ola", "uber", "rapido", "other"):
+        raise HTTPException(status_code=422, detail="Choose which cab you booked")
+    await db.rides.update_one(
+        {"id": ride_id},
+        {"$set": {"participation": "booked", "mode": body.mode, "booked_fare": body.booked_fare}},
+    )
+    await db.connections.update_many(
+        {"to_ride.id": ride_id}, {"$set": {"to_ride.participation": "booked", "to_ride.mode": body.mode, "to_ride.booked_fare": body.booked_fare}}
+    )
+    await db.connections.update_many(
+        {"from_ride.id": ride_id}, {"$set": {"from_ride.participation": "booked", "from_ride.mode": body.mode, "from_ride.booked_fare": body.booked_fare}}
+    )
+    # Recalculate every agreed estimate on this vehicle with the real booked fare.
+    est = await db.connections.find(
+        {"vehicle_ride_id": ride_id, "status": {"$in": ["accepted", "confirmed"]}, "fare_proposal.input.fare_is_estimate": True}, {"_id": 0}
+    ).to_list(50)
+    for ec in est:
+        old = ec["fare_proposal"]
+        inp = FareInput(**{**old["input"], "mode": body.mode, "booked_fare": body.booked_fare, "fare_is_estimate": False})
+        await db.connections.update_one({"id": ec["id"]}, {"$set": {
+            "fare_proposal.input": inp.model_dump(), "fare_proposal.result": calculate(inp).model_dump(),
+            "fare_proposal.previous_total": old["result"]["total"], "fare_proposal.auto_updated": True, "updated_at": utcnow(),
+        }})
+    partners = await db.connections.find(
+        {"$or": [{"from_ride.id": ride_id}, {"to_ride.id": ride_id}], "status": {"$in": OPEN_STATUSES}},
+        {"_id": 0, "id": 1, "host_id": 1, "requester_id": 1},
+    ).to_list(50)
+    for pc in partners:
+        other_id = pc["host_id"] if pc["requester_id"] == user["user_id"] else pc["requester_id"]
+        await notify(other_id, "confirmed", f"{ride.owner_name} booked the cab", f"Booked fare: {ride.currency} {body.booked_fare:,.0f}", f"/requests/{pc['id']}")
+    return await get_ride_or_404(ride_id)
+
+
+@router.get("/{ride_id}/matches", response_model=list[Match])
+async def ride_matches(
+    ride_id: str,
+    dest_radius_m: Optional[int] = Query(default=None, ge=100, le=20000),
+    pickup_radius_m: Optional[int] = Query(default=None, ge=100, le=20000),
+    max_detour_km: Optional[float] = Query(default=None, ge=0, le=50),
+    time_window_min: Optional[int] = Query(default=None, ge=10, le=720),
+    user: dict = Depends(require_user),
+):
+    mine = await get_ride_or_404(ride_id)
+    if mine.owner_id != user["user_id"]:
+        raise HTTPException(status_code=404, detail="Ride not found")
+
+    p = mine.preferences
+    prefs = RidePreferences(
+        dest_radius_m=dest_radius_m if dest_radius_m is not None else p.dest_radius_m,
+        pickup_radius_m=pickup_radius_m if pickup_radius_m is not None else p.pickup_radius_m,
+        max_detour_km=max_detour_km if max_detour_km is not None else p.max_detour_km,
+        time_window_min=time_window_min if time_window_min is not None else p.time_window_min,
+    )
+    window = timedelta(minutes=prefs.time_window_min)
+    earliest = max(mine.departure_at - window, utcnow() - timedelta(minutes=30))
+    await release_due_rides()
+    query = radius_query(mine, prefs, user["user_id"], earliest, mine.departure_at + window)
+    query["visible_from"] = {"$not": {"$gt": utcnow()}}
+    docs = await db.rides.find(query, {"_id": 0}).limit(300).to_list(300)
+
+    # Existing connections between my ride and candidates (either direction).
+    conns = await db.connections.find(
+        {"$or": [{"from_ride.id": ride_id}, {"to_ride.id": ride_id}], "status": {"$in": OPEN_STATUSES}},
+        {"_id": 0, "id": 1, "status": 1, "from_ride.id": 1, "to_ride.id": 1},
+    ).to_list(500)
+    by_other = {}
+    for c in conns:
+        other = c["to_ride"]["id"] if c["from_ride"]["id"] == ride_id else c["from_ride"]["id"]
+        by_other[other] = c
+
+    matches: list[Match] = []
+    for d in docs:
+        theirs = Ride(**d)
+        bd, ok = breakdown(mine, theirs, prefs)
+        if not ok:
+            continue
+        c = by_other.get(theirs.id)
+        matches.append(
+            Match(
+                ride=theirs,
+                breakdown=bd,
+                connection_id=c["id"] if c else None,
+                connection_status=c["status"] if c else None,
+            )
+        )
+    matches.sort(key=lambda m: m.breakdown.score, reverse=True)
+    await with_ratings([m.ride for m in matches])
+    return matches

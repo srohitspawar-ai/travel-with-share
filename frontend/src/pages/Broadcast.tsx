@@ -1,0 +1,401 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useUser } from "@clerk/react";
+import { toast } from "sonner";
+import { Loader2, Plane, Radio, TrainFront } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import MapView from "@/components/MapView";
+import PlacePicker, { resultToPlace, reversePlace } from "@/components/PlacePicker";
+import RadiusSelector from "@/components/RadiusSelector";
+import { useProfile } from "@/components/ProfileCard";
+import { apiGet, apiPost } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { CAB_PROVIDERS, currencySymbol, errorMessage, formatKm, formatMoney, MODE_LABELS, PARTICIPATION, toLocalInputValue } from "@/lib/format";
+import type { ArrivalInfo, FareEstimate, FlightStatus, GeoPoint, Participation, Place, Ride, RideCreate, RideMode, RouteInfo } from "@/lib/types";
+
+const PARTICIPATIONS: Participation[] = ["will_book", "booked", "join", "own_car"];
+const DETOURS = [0.5, 1, 2, 3, 5, 10];
+const WINDOWS = [15, 30, 60, 120, 240];
+const EXIT_BUFFERS = [15, 30, 45, 60];
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+      <h2 className="font-heading text-sm font-bold tracking-wide text-slate-300 uppercase">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Chips<T extends string | number>({ id, options, value, onChange, label }: { id: string; options: T[]; value: T; onChange: (v: T) => void; label: (v: T) => string }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {options.map((o) => (
+        <button
+          key={String(o)}
+          type="button"
+          data-testid={`${id}-${o}`}
+          onClick={() => onChange(o)}
+          className={cn("min-h-9 rounded-full border px-3 text-xs font-medium transition-colors", value === o ? "border-sky-500 bg-sky-500/15 text-sky-300" : "border-slate-700 text-slate-400 hover:text-slate-200")}
+        >
+          {label(o)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export default function Broadcast() {
+  const { user } = useUser();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+
+  const [name, setName] = useState(user?.firstName || user?.fullName || user?.primaryEmailAddress?.emailAddress.split("@")[0] || "");
+  const [params] = useSearchParams();
+  const initialP = (params.get("as") as Participation | null) ?? "will_book";
+  const [participation, setParticipation] = useState<Participation>(PARTICIPATIONS.includes(initialP) ? initialP : "will_book");
+  const [mode, setMode] = useState<RideMode>("undecided");
+  const [estimatedFare, setEstimatedFare] = useState<string>("");
+  const [estimateEdited, setEstimateEdited] = useState(false);
+  const [ratePerKm, setRatePerKm] = useState<string>("");
+  const [pickup, setPickup] = useState<Place | null>(null);
+  const [destination, setDestination] = useState<Place | null>(null);
+  const [picking, setPicking] = useState<"pickup" | "destination" | null>(null);
+  const [departure, setDeparture] = useState(() => toLocalInputValue(new Date(Date.now() + 30 * 60_000)));
+  const [seats, setSeats] = useState(2);
+  const [bookedFare, setBookedFare] = useState<string>("");
+  const [fuelCost, setFuelCost] = useState<string>("8");
+  const [vehicleNote, setVehicleNote] = useState("");
+  const [destRadius, setDestRadius] = useState(1000);
+  const [pickupRadius, setPickupRadius] = useState(500);
+  const [maxDetour, setMaxDetour] = useState(3);
+  const [windowMin, setWindowMin] = useState(60);
+  // Airport / station arrival mode
+  const [arrivalOn, setArrivalOn] = useState(false);
+  const [arrivalKind, setArrivalKind] = useState<ArrivalInfo["kind"]>("flight");
+  const [arrivalNumber, setArrivalNumber] = useState("");
+  const [arrivalAt, setArrivalAt] = useState(() => toLocalInputValue(new Date(Date.now() + 2 * 3600_000)));
+  const [arrivalSource, setArrivalSource] = useState<ArrivalInfo["source"]>("manual");
+  const [arrivalStatus, setArrivalStatus] = useState<string | null>(null);
+  const [exitBuffer, setExitBuffer] = useState(30);
+  const profile = useProfile();
+  const isWoman = profile.data?.gender === "female";
+  const [womenOnly, setWomenOnly] = useState(false);
+
+  const live = useMutation({
+    mutationFn: () => apiGet<FlightStatus>(`/travel/flight-status?flight=${encodeURIComponent(arrivalNumber.trim())}&date=${arrivalAt.slice(0, 10)}`),
+    onSuccess: (f) => {
+      if (f.arrival_at) setArrivalAt(toLocalInputValue(new Date(f.arrival_at)));
+      setArrivalSource("live");
+      setArrivalStatus(f.status);
+      if (f.lat != null && f.lng != null && f.airport_name)
+        setPickup({ label: `${f.airport_name}${f.airport_iata ? ` (${f.airport_iata})` : ""}`, place_type: "airport", point: { lat: f.lat, lng: f.lng } });
+      toast.success(`${f.flight_number}: ${f.status ?? "found"} — arrival time and airport filled in`);
+    },
+    onError: (e) => toast.error(errorMessage(e, "Could not fetch live flight status")),
+  });
+
+  const route = useQuery({
+    queryKey: ["route-preview", pickup?.point, destination?.point],
+    queryFn: () =>
+      apiGet<RouteInfo>(`/geo/route?from_lat=${pickup!.point.lat}&from_lng=${pickup!.point.lng}&to_lat=${destination!.point.lat}&to_lng=${destination!.point.lng}`),
+    enabled: !!pickup && !!destination,
+  });
+
+  const estimate = useQuery({
+    queryKey: ["fare-estimate", route.data?.distance_km, route.data?.duration_min, mode, ratePerKm],
+    queryFn: () =>
+      apiGet<FareEstimate>(
+        `/fare/estimate?distance_km=${route.data!.distance_km}&duration_min=${route.data!.duration_min}&provider=${mode === "none" || mode === "own_car" ? "undecided" : mode}${ratePerKm && Number(ratePerKm) >= 0 ? `&rate_per_km=${Number(ratePerKm)}` : ""}`,
+      ),
+    enabled: participation === "will_book" && !!route.data,
+  });
+  useEffect(() => {
+    if (estimate.data && !estimateEdited) setEstimatedFare(String(estimate.data.estimated_fare));
+  }, [estimate.data, estimateEdited]);
+
+  const chooseParticipation = (p: Participation) => {
+    setParticipation(p);
+    setMode(p === "own_car" ? "own_car" : p === "join" ? "none" : p === "booked" ? (CAB_PROVIDERS.includes(mode) ? mode : "uber") : CAB_PROVIDERS.includes(mode) ? mode : "undecided");
+    if (p === "join") setSeats(1);
+  };
+
+  const mapPick = useMutation({
+    mutationFn: (p: GeoPoint) => reversePlace(p),
+    onSuccess: (r, p) => {
+      const place = resultToPlace({ ...r, lat: p.lat, lng: p.lng });
+      if (picking === "pickup") setPickup(place);
+      else if (picking === "destination") setDestination(place);
+      setPicking(null);
+    },
+    onError: () => toast.error("Could not identify that spot — try again"),
+  });
+
+  const create = useMutation({
+    mutationFn: (body: RideCreate) => apiPost<Ride>("/rides", body),
+    onSuccess: (ride) => {
+      qc.invalidateQueries({ queryKey: ["rides"] });
+      toast.success("Ride broadcast — finding matches");
+      navigate(`/matches?ride=${ride.id}`);
+    },
+    onError: (e) => toast.error(errorMessage(e, "Could not broadcast the ride")),
+  });
+
+  const sym = currencySymbol("INR");
+
+  const problems = useMemo(() => {
+    const p: string[] = [];
+    if (!name.trim()) p.push("your display name");
+    if (!pickup) p.push("a pickup point");
+    if (!destination) p.push("a destination");
+    if (!arrivalOn && !departure) p.push("a departure time");
+    if (arrivalOn && arrivalNumber.trim().length < 2) p.push(`the ${arrivalKind} number`);
+    if (arrivalOn && !arrivalAt) p.push("the arrival time");
+    if (participation === "booked" && !(Number(bookedFare) > 0)) p.push("the booked fare");
+    if (participation === "will_book" && !(Number(estimatedFare) > 0)) p.push("the estimated fare");
+    if (participation === "own_car" && !(Number(fuelCost) > 0)) p.push("fuel cost per km");
+    return p;
+  }, [name, pickup, destination, departure, participation, bookedFare, estimatedFare, fuelCost, arrivalOn, arrivalNumber, arrivalKind, arrivalAt]);
+
+  const submit = () => {
+    if (problems.length) return toast.error(`Please add ${problems.join(", ")}`);
+    create.mutate({
+      owner_name: name.trim(),
+      participation,
+      mode,
+      pickup: pickup!,
+      destination: destination!,
+      departure_at: arrivalOn ? new Date(new Date(arrivalAt).getTime() + exitBuffer * 60_000).toISOString() : new Date(departure).toISOString(),
+      arrival: arrivalOn
+        ? { kind: arrivalKind, number: arrivalNumber.trim().toUpperCase(), arrival_at: new Date(arrivalAt).toISOString(), source: arrivalSource, status: arrivalStatus }
+        : null,
+      women_only: isWoman && womenOnly,
+      seats_total: seats,
+      booked_fare: participation === "booked" ? Number(bookedFare) : null,
+      estimated_fare: participation === "will_book" ? Number(estimatedFare) : null,
+      fuel_cost_per_km: participation === "own_car" ? Number(fuelCost) : null,
+      vehicle_note: vehicleNote.trim() || null,
+      preferences: { dest_radius_m: destRadius, pickup_radius_m: pickupRadius, max_detour_km: maxDetour, time_window_min: windowMin },
+      currency: "INR",
+    });
+  };
+
+  const points = [
+    ...(pickup ? [{ point: pickup.point, color: "#0EA5E9", label: "Pickup" }] : []),
+    ...(destination ? [{ point: destination.point, color: "#10B981", label: "Destination" }] : []),
+  ];
+
+  return (
+    <div className="space-y-4" data-testid="broadcast-page">
+      <div>
+        <h1 className="font-heading text-2xl font-extrabold text-white">Where are you going?</h1>
+        <p className="text-sm text-slate-400">Broadcast your journey — let's travel together and share the fare!</p>
+      </div>
+
+      <div className="sticky top-14 z-[500] -mx-4 bg-[#090D14]/95 px-4 pb-2 backdrop-blur">
+        <MapView
+          testId="broadcast-map"
+          className={cn("h-56 transition-shadow", picking && "ring-2 ring-amber-500")}
+          points={points}
+          circles={[
+            ...(pickup ? [{ center: pickup.point, radius_m: pickupRadius, color: "#0EA5E9" }] : []),
+            ...(destination ? [{ center: destination.point, radius_m: destRadius, color: "#10B981" }] : []),
+          ]}
+          lines={route.data ? [{ coords: route.data.geometry, color: "#0EA5E9", dashed: route.data.source === "estimate" }] : []}
+          onMapClick={picking ? (p) => mapPick.mutate(p) : undefined}
+        />
+        <p data-testid="broadcast-route-summary" className="mt-1.5 text-xs text-slate-400">
+          {mapPick.isPending
+            ? "Identifying the spot…"
+            : picking
+              ? `Tap the map to set the ${picking}`
+              : route.data
+                ? `${formatKm(route.data.distance_km)} · ~${Math.round(route.data.duration_min)} min by road${route.data.source === "estimate" ? " (estimated — routing unavailable)" : ""}`
+                : "Choose pickup and destination to preview the route"}
+        </p>
+      </div>
+
+      <Section title="How are you travelling?">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {PARTICIPATIONS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              data-testid={`broadcast-participation-${p}`}
+              aria-pressed={participation === p}
+              onClick={() => chooseParticipation(p)}
+              className={cn("min-h-14 rounded-xl border px-3 py-2 text-left text-sm transition-colors", participation === p ? "border-sky-500 bg-sky-500/15 text-sky-100" : "border-slate-700 text-slate-300 hover:border-slate-500")}
+            >
+              <span className="font-semibold">{PARTICIPATION[p].title}</span>
+              <span className="block text-[11px] text-slate-400">{PARTICIPATION[p].short}</span>
+            </button>
+          ))}
+        </div>
+        {(participation === "will_book" || participation === "booked") && (
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-slate-200">{participation === "booked" ? "Which cab did you book?" : "Which cab will you book?"}</p>
+            <Chips
+              id="broadcast-provider"
+              options={participation === "booked" ? CAB_PROVIDERS : [...CAB_PROVIDERS, "undecided" as RideMode]}
+              value={mode}
+              onChange={setMode}
+              label={(m) => (m === "undecided" ? "Not decided" : MODE_LABELS[m])}
+            />
+          </div>
+        )}
+        {participation === "will_book" && (
+          <p data-testid="broadcast-planned-note" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-200">
+            Your ride will show as <b>Planned — not booked yet</b>. Find co-travellers first, agree who books, then book in the cab app and mark it as booked.
+          </p>
+        )}
+        {participation === "booked" && <p className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-2.5 text-xs text-sky-200">{APP_NOTE}</p>}
+        {participation === "join" && <p className="rounded-lg border border-fuchsia-500/30 bg-fuchsia-500/10 p-2.5 text-xs text-fuchsia-200">You don't need a car or booking — we'll match you with travellers who are booking a cab, already booked one, or driving your way.</p>}
+      </Section>
+
+      <Section title="Route">
+        <PlacePicker id="pickup" title="Pickup" accent="#0EA5E9" value={pickup} onChange={setPickup} pickingOnMap={picking === "pickup"} onPickOnMap={() => setPicking(picking === "pickup" ? null : "pickup")} near={destination?.point} />
+        <PlacePicker id="destination" title="Destination" accent="#10B981" value={destination} onChange={setDestination} pickingOnMap={picking === "destination"} onPickOnMap={() => setPicking(picking === "destination" ? null : "destination")} near={pickup?.point} />
+      </Section>
+
+      <Section title="Arriving by flight or train?">
+        <button
+          type="button"
+          data-testid="arrival-mode-toggle"
+          aria-pressed={arrivalOn}
+          onClick={() => setArrivalOn(!arrivalOn)}
+          className={cn("flex min-h-12 w-full items-center justify-between rounded-xl border px-3 text-left text-sm transition-colors", arrivalOn ? "border-indigo-500 bg-indigo-500/15 text-indigo-100" : "border-slate-700 text-slate-300")}
+        >
+          <span>
+            <span className="font-semibold">Airport / station arrival mode</span>
+            <span className="block text-[11px] text-slate-400">Post now — your ride broadcasts automatically when you land</span>
+          </span>
+          <span className={cn("h-6 w-10 rounded-full p-0.5 transition-colors", arrivalOn ? "bg-indigo-500" : "bg-slate-700")}>
+            <span className={cn("block size-5 rounded-full bg-white transition-transform", arrivalOn && "translate-x-4")} />
+          </span>
+        </button>
+        {arrivalOn && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              {(["flight", "train"] as const).map((k) => (
+                <button key={k} type="button" data-testid={`arrival-kind-${k}`} onClick={() => { setArrivalKind(k); setArrivalSource("manual"); }} className={cn("flex min-h-11 items-center justify-center gap-2 rounded-xl border text-sm transition-colors", arrivalKind === k ? "border-indigo-500 bg-indigo-500/15 text-indigo-100" : "border-slate-700 text-slate-300")}>
+                  {k === "flight" ? <Plane className="size-4" /> : <TrainFront className="size-4" />} {k === "flight" ? "Flight" : "Train"}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="arrival-number" className="text-xs text-slate-400">{arrivalKind === "flight" ? "Flight number" : "Train number"}</Label>
+                <Input id="arrival-number" data-testid="arrival-number-input" value={arrivalNumber} onChange={(e) => { setArrivalNumber(e.target.value); setArrivalSource("manual"); }} placeholder={arrivalKind === "flight" ? "6E 2134" : "12628"} maxLength={12} className="h-11 border-slate-700 bg-slate-900 font-mono uppercase" />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="arrival-at" className="text-xs text-slate-400">Arrival time</Label>
+                <Input id="arrival-at" data-testid="arrival-time-input" type="datetime-local" value={arrivalAt} onChange={(e) => { setArrivalAt(e.target.value); setArrivalSource("manual"); }} className="h-11 border-slate-700 bg-slate-900 [color-scheme:dark]" />
+              </div>
+            </div>
+            {arrivalKind === "flight" && (
+              <Button type="button" variant="outline" data-testid="arrival-live-lookup-button" disabled={live.isPending || arrivalNumber.trim().length < 2} onClick={() => live.mutate()} className="w-full border-indigo-500/50 text-indigo-200">
+                {live.isPending ? <Loader2 className="size-4 animate-spin" /> : <Plane className="size-4" />} Get live arrival time & airport
+              </Button>
+            )}
+            {arrivalSource === "live" && <p data-testid="arrival-live-badge" className="text-xs text-emerald-300">Live status: {arrivalStatus ?? "found"}</p>}
+            {arrivalKind === "train" && <p className="text-xs text-slate-400">Train times are entered manually — there is no public live-status feed for Indian Railways.</p>}
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-slate-200">Time to exit after arrival</p>
+              <Chips id="arrival-exit" options={EXIT_BUFFERS} value={exitBuffer} onChange={setExitBuffer} label={(v) => `${v} min`} />
+            </div>
+          </div>
+        )}
+      </Section>
+
+      <Section title="When & who">
+        <div className="grid grid-cols-2 gap-3">
+          <div className={cn("col-span-2 space-y-1", arrivalOn && "hidden")}>
+            <Label htmlFor="departure" className="text-xs text-slate-400">Departure</Label>
+            <Input id="departure" data-testid="broadcast-departure-input" type="datetime-local" value={departure} onChange={(e) => setDeparture(e.target.value)} className="h-11 border-slate-700 bg-slate-900 [color-scheme:dark]" />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="name" className="text-xs text-slate-400">Your display name</Label>
+            <Input id="name" data-testid="broadcast-name-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="h-11 border-slate-700 bg-slate-900" />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs text-slate-400">{participation === "join" ? "Seats needed" : "Seats to share"}</Label>
+            <div className="flex h-11 items-center justify-between rounded-lg border border-slate-700 bg-slate-900 px-2">
+              <button type="button" data-testid="broadcast-seats-decrement" onClick={() => setSeats(Math.max(1, seats - 1))} className="size-8 rounded-md text-lg text-slate-300 hover:bg-slate-800">−</button>
+              <span data-testid="broadcast-seats-value" className="font-mono">{seats}</span>
+              <button type="button" data-testid="broadcast-seats-increment" onClick={() => setSeats(Math.min(6, seats + 1))} className="size-8 rounded-md text-lg text-slate-300 hover:bg-slate-800">+</button>
+            </div>
+          </div>
+          {participation === "booked" && (
+            <div className="space-y-1">
+              <Label htmlFor="booked-fare" className="text-xs text-slate-400">Booked fare ({sym})</Label>
+              <Input id="booked-fare" data-testid="broadcast-booked-fare-input" type="number" min={0} inputMode="decimal" value={bookedFare} onChange={(e) => setBookedFare(e.target.value)} placeholder="As shown in the app" className="h-11 border-slate-700 bg-slate-900 font-mono" />
+            </div>
+          )}
+          {participation === "own_car" && (
+            <div className="space-y-1">
+              <Label htmlFor="fuel-cost" className="text-xs text-slate-400">Fuel cost ({sym}/km)</Label>
+              <Input id="fuel-cost" data-testid="broadcast-fuel-cost-input" type="number" min={0} step={0.5} inputMode="decimal" value={fuelCost} onChange={(e) => setFuelCost(e.target.value)} className="h-11 border-slate-700 bg-slate-900 font-mono" />
+            </div>
+          )}
+          {participation === "will_book" && (
+            <div className="col-span-2 space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="estimated-fare" className="text-xs text-amber-200">Estimated fare ({sym})</Label>
+                  <Input id="estimated-fare" data-testid="broadcast-estimated-fare-input" type="number" min={0} inputMode="decimal" value={estimatedFare} onChange={(e) => { setEstimatedFare(e.target.value); setEstimateEdited(true); }} placeholder="Choose route first" className="h-11 border-slate-700 bg-slate-900 font-mono" />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="rate-per-km" className="text-xs text-amber-200">Rate ({sym}/km)</Label>
+                  <Input id="rate-per-km" data-testid="broadcast-rate-input" type="number" min={0} step={0.5} inputMode="decimal" value={ratePerKm || (estimate.data ? String(estimate.data.rate_per_km) : "")} onChange={(e) => { setRatePerKm(e.target.value); setEstimateEdited(false); }} className="h-11 border-slate-700 bg-slate-900 font-mono" />
+                </div>
+              </div>
+              <p data-testid="broadcast-estimate-note" className="text-[11px] text-amber-200/80">
+                {estimate.data
+                  ? `Suggested ${formatMoney(estimate.data.estimated_fare)} = ${formatMoney(estimate.data.base_fare)} base + ${formatMoney(estimate.data.rate_per_km)}/km × ${estimate.data.distance_km} km + ${formatMoney(estimate.data.rate_per_min)}/min. ${estimate.data.note}`
+                  : "Pick pickup and destination to get a suggested estimate — you can edit it."}
+              </p>
+            </div>
+          )}
+          <div className="space-y-1">
+            <Label htmlFor="vehicle-note" className="text-xs text-slate-400">Vehicle / note (optional)</Label>
+            <Input id="vehicle-note" data-testid="broadcast-vehicle-note-input" value={vehicleNote} onChange={(e) => setVehicleNote(e.target.value)} maxLength={120} placeholder="White Swift, Gate 4" className="h-11 border-slate-700 bg-slate-900" />
+          </div>
+        </div>
+      </Section>
+
+      <Section title="Who should match">
+        <div data-testid="women-only-section" className="rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/5 p-3">
+          {isWoman ? (
+            <button type="button" data-testid="women-only-toggle" aria-pressed={womenOnly} onClick={() => setWomenOnly(!womenOnly)} className="flex w-full items-center justify-between text-left text-sm text-fuchsia-100">
+              <span><b>Women-only ride</b><span className="block text-[11px] text-fuchsia-200/70">Only women travellers can see and join</span></span>
+              <span className={cn("h-6 w-10 rounded-full p-0.5 transition-colors", womenOnly ? "bg-fuchsia-500" : "bg-slate-700")}><span className={cn("block size-5 rounded-full bg-white transition-transform", womenOnly && "translate-x-4")} /></span>
+            </button>
+          ) : (
+            <p className="text-xs text-fuchsia-200/80">Women-only rides: set "Woman" in <Link to="/my-rides" data-testid="women-only-profile-link" className="underline">My rides → profile</Link> to offer or join them.</p>
+          )}
+        </div>
+        <RadiusSelector id="destination" label="Destination search radius" value={destRadius} onChange={setDestRadius} accent="emerald" />
+        <RadiusSelector id="pickup" label="Pickup search radius" value={pickupRadius} onChange={setPickupRadius} accent="sky" />
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-slate-200">Maximum extra detour</p>
+          <Chips id="broadcast-detour" options={DETOURS} value={maxDetour} onChange={setMaxDetour} label={(v) => `${v} km`} />
+        </div>
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-slate-200">Departure flexibility</p>
+          <Chips id="broadcast-window" options={WINDOWS} value={windowMin} onChange={setWindowMin} label={(v) => (v < 60 ? `±${v} min` : `±${v / 60} h`)} />
+        </div>
+      </Section>
+
+      <Button data-testid="broadcast-submit-button" onClick={submit} disabled={create.isPending} className="h-12 w-full rounded-xl bg-sky-500 text-base font-semibold text-white hover:bg-sky-400">
+        {create.isPending ? <Loader2 className="size-5 animate-spin" /> : <Radio className="size-5" />}
+        {participation === "join" ? "Broadcast — find me a ride" : "Broadcast — who wants to join me?"}
+      </Button>
+    </div>
+  );
+}
+
+const APP_NOTE =
+  "Book your Ola / Uber / Rapido in their own app as usual, then enter the fare shown there. TRAVEL WITH SHARE does not connect to those apps — there is no live booking data.";

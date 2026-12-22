@@ -1,0 +1,49 @@
+import { Link } from "react-router-dom";
+
+const UPDATED = "21 December 2026";
+
+function H({ children }: { children: React.ReactNode }) {
+  return <h2 className="font-heading mt-6 text-lg font-bold text-white">{children}</h2>;
+}
+
+/** Public privacy policy + account deletion instructions (linked from the Play Store listing). */
+export default function Privacy() {
+  return (
+    <article className="space-y-3 pb-8 text-sm leading-relaxed text-slate-300" data-testid="privacy-page">
+      <h1 className="font-heading text-2xl font-extrabold text-white">Privacy policy</h1>
+      <p className="text-xs text-slate-500" data-testid="privacy-updated">Last updated {UPDATED}</p>
+      <p>
+        TRAVEL WITH SHARE (website and Android / iOS app) helps travellers going the same way share a ride and split the fare. This page explains what we
+        collect, why, and how to delete your account.
+      </p>
+      <H>What we collect</H>
+      <ul className="list-disc space-y-1 pl-5">
+        <li><b>Account:</b> your name, email address and profile photo from your sign-in (email or Google).</li>
+        <li><b>Rides you broadcast:</b> pickup and destination places, departure time, seats, fare details, vehicle note and optional flight/train number.</li>
+        <li><b>Location:</b> only when you tap "Use my location" to set a pickup point. We do not track your location in the background.</li>
+        <li><b>Gender (optional, self-declared):</b> used only to offer women-only rides.</li>
+        <li><b>Requests, chat messages and ratings</b> you exchange with other travellers.</li>
+        <li><b>Device push token</b> (installed app only) to send ride alerts.</li>
+      </ul>
+      <H>How we use it</H>
+      <p>
+        To match you with travellers on similar routes, show your ride to them, let both sides agree a pickup and fare, send alerts and keep the service
+        safe. Other travellers see your display name, ride details and rating — never your email address. We do not sell your data or show ads.
+      </p>
+      <H>Services we use</H>
+      <p>
+        Sign-in (Clerk and Google sign-in), hosting and database (our hosting provider), maps, place search and road routes (Google Maps Platform, with OpenStreetMap / Nominatim and OSRM as a
+        backup), and push notifications (Expo push service via Firebase / Apple). Cab bookings are made by you in the Ola, Uber or Rapido apps — we do
+        not connect to them.
+      </p>
+      <H>Delete your account</H>
+      <p data-testid="privacy-delete-instructions">
+        In the app: <b>My rides → Delete account</b>. On the website: sign in, open <Link to="/my-rides" className="text-sky-400 underline">My rides</Link>{" "}
+        and tap <b>Delete my account</b>. This immediately cancels your open rides and requests, removes your name from past rides and messages,
+        deletes your login, profile and alerts, and signs you out everywhere. Anonymous ride records may be kept for the other travellers' history.
+      </p>
+      <H>Contact</H>
+      <p>Questions about your data: contact us through the app's listing on Google Play.</p>
+    </article>
+  );
+}

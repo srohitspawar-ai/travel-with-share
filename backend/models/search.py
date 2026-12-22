@@ -1,0 +1,37 @@
+"""Ride discovery (search published rides) and consent-based contact sharing."""
+
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field
+
+from models.rides import Ride
+
+
+class RideSearchResult(BaseModel):
+    ride: Ride
+    from_km: float  # searcher's origin → nearest point of the ride (pickup or on its route)
+    to_km: float  # searcher's destination → nearest point of the ride
+    on_the_way: bool  # matched on the ride's road route rather than at its start / end
+    share_cost_per_seat: Optional[float] = None  # expected cost per seat once you join
+    cost_basis: Optional[Literal["booked", "estimate", "fuel"]] = None
+    my_request_id: Optional[str] = None  # I already asked to join this ride (open request)
+    my_request_status: Optional[Literal["pending", "accepted", "confirmed"]] = None
+
+
+class ContactShare(BaseModel):
+    phone: str = Field(min_length=7, max_length=20)
+
+
+class SharedContact(BaseModel):
+    user_id: str
+    name: str
+    phone: str
+    is_me: bool
+
+
+class ContactState(BaseModel):
+    """Numbers are revealed only when BOTH travellers have consented."""
+    my_consent: bool
+    my_phone: Optional[str] = None
+    other_consented: bool
+    contacts: list[SharedContact] = Field(default_factory=list)
