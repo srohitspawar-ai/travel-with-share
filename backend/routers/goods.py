@@ -24,6 +24,7 @@ from models.goods import (
 )
 from models.profile import Rating, RatingCreate
 from models.rides import as_utc, utcnow
+from routers.safety import block_user
 
 router = APIRouter(prefix="/goods", tags=["goods"])
 
@@ -353,3 +354,15 @@ async def report(parcel_id: str, body: Reason, user: dict = Depends(require_user
                                  "reason": body.reason.strip(), "created_at": utcnow()})
     for admin in await db.users.find({"is_admin": True}, {"_id": 0, "user_id": 1}).to_list(5):
         await notify(admin["user_id"], "request", "A parcel was reported", body.reason.strip()[:80], "/goods/admin")
+
+
+@router.post("/parcels/{parcel_id}/block", status_code=204)
+async def block(parcel_id: str, user: dict = Depends(require_user)):
+    uid = user["user_id"]
+    d = await _parcel(parcel_id, uid)
+    mine = d["sender_id"] == uid
+    other = d["carrier_id"] if mine else d["sender_id"]
+    # Blocking mid-delivery would strand the parcel, so finish that first.
+    if await db.parcels.find_one({"status": "picked", "$or": [{"sender_id": uid, "carrier_id": other}, {"sender_id": other, "carrier_id": uid}]}, {"_id": 1}):
+        raise HTTPException(status_code=409, detail="A parcel is still on the way. Report a problem now, and block after delivery.")
+    await block_user(uid, other, d["carrier_name"] if mine else d["sender_name"])

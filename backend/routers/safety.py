@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from clerk_auth import require_user
+from lib.blocks import cancel_parcels_between
 from lib.busy import drop_auto_ride
 from lib.db import db
 from lib.geo import haversine_km
@@ -207,12 +208,17 @@ async def report(conn_id: str, body: Report, user: dict = Depends(require_user))
                                  "connection_id": conn_id, "reason": reason, "blocked": body.block, "created_at": utcnow()})
     if not body.block:
         return
+    await block_user(uid, other_id, other_name)
+
+
+async def block_user(uid: str, other_id: str, other_name: str) -> None:
+    """Block both ways and end anything still open between the two, rides and parcels."""
     await db.blocks.update_one(
         {"user_id": uid, "blocked_id": other_id},
         {"$setOnInsert": {"id": secrets.token_urlsafe(9), "user_id": uid, "blocked_id": other_id, "name": other_name, "created_at": utcnow()}},
         upsert=True,
     )
-    # End anything still open between the two.
+    await cancel_parcels_between(uid, other_id)
     pair = {"$or": [{"host_id": uid, "requester_id": other_id}, {"host_id": other_id, "requester_id": uid}], "status": {"$in": OPEN_STATUSES}}
     for d in await db.connections.find(pair, {"_id": 0}).to_list(50):
         if d["status"] == "confirmed":

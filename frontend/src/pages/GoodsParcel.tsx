@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowLeft, Phone, Star } from "lucide-react";
@@ -103,10 +103,21 @@ function CodeCard({ title, code, help }: { title: string; code: string; help: st
 export default function GoodsParcel() {
   const { id = "" } = useParams();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const q = useQuery({ queryKey: ["goods", "parcel", id], queryFn: () => apiGet<Parcel>(`/goods/parcels/${id}`), refetchInterval: 10_000 });
   const refresh = () => qc.invalidateQueries({ queryKey: ["goods"] });
   const act = useMutation({ mutationFn: (what: "accept" | "cancel") => apiPost(`/goods/parcels/${id}/${what}`), onSuccess: refresh, onError: (e) => toast.error(errorMessage(e)) });
   const report = useMutation({ mutationFn: (reason: string) => apiPost(`/goods/parcels/${id}/report`, { reason }), onSuccess: () => { toast.success("Report sent"); }, onError: (e) => toast.error(errorMessage(e, "Write a little more")) });
+  const block = useMutation({
+    mutationFn: () => apiPost(`/goods/parcels/${id}/block`),
+    onSuccess: () => {
+      toast.success("Blocked");
+      qc.invalidateQueries({ queryKey: ["blocks"] });
+      refresh();
+      navigate("/goods?tab=mine");
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   const p = q.data;
   if (q.isError) return <p className="text-sm text-rose-300">{errorMessage(q.error, "Parcel not found")}</p>;
   if (!p) return <div className="h-64 animate-pulse rounded-2xl bg-slate-900" />;
@@ -157,6 +168,7 @@ export default function GoodsParcel() {
       {((p.mine && (p.status === "requested" || p.status === "accepted")) || (!p.mine && p.status === "accepted")) && (
         <Button data-testid="parcel-cancel" variant="ghost" disabled={act.isPending} onClick={() => window.confirm("Are you sure?") && act.mutate("cancel")} className="w-full text-rose-300">{p.mine ? "Cancel request" : "Refuse this parcel"}</Button>
       )}
+      <button type="button" data-testid="parcel-block" disabled={block.isPending} onClick={() => window.confirm(`Block ${p.other_name}? You will not see or contact each other, and open requests are cancelled.`) && block.mutate()} className="mx-auto block min-h-10 text-sm font-semibold text-rose-300 underline">Block {p.other_name}</button>
       <button type="button" data-testid="parcel-report" onClick={() => { const reason = window.prompt("What happened?"); if (reason) report.mutate(reason); }} className="mx-auto block text-xs text-slate-400 underline">Report a problem</button>
     </div>
   );
