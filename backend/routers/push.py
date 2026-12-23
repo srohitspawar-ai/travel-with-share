@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from clerk_auth import require_user
 from lib.db import db
+from lib.webpush import send_web_push
 from models.auth import PushRegistration
 from models.rides import utcnow
 
@@ -95,6 +96,10 @@ async def send_push(recipients: list[str], data: dict, idempotency_key: str | No
         raise ValueError("max 100 recipients per call; chunk before sending")
     if "title" not in data or "message" not in data:
         raise ValueError("data must include title and message")
+    try:
+        await send_web_push(recipients)
+    except Exception as exc:  # website alerts never stop the app's push
+        logger.warning("Web push failed: %s", type(exc).__name__)
     await _send_expo(recipients, data)
     if not relay_enabled():
         return

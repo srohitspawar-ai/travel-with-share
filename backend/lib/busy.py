@@ -1,5 +1,6 @@
 """One ride at a time: a traveller finishes (or cancels) the current ride before starting another."""
 
+from lib.autoclose import close_old_rides
 from lib.db import db
 
 LIVE = ["active", "full"]
@@ -33,6 +34,7 @@ async def joined_ride(user_id: str) -> bool:
 
 
 async def publish_block(user_id: str) -> str | None:
+    await close_old_rides()
     if await joined_ride(user_id):
         return JOINED
     return PUBLISHED if await own_ride(user_id) else None

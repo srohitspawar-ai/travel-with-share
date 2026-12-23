@@ -1,8 +1,9 @@
+import { useEffect } from "react";
 import { Link, NavLink, Navigate, Outlet } from "react-router-dom";
-import { Show, SignInButton, UserButton } from "@clerk/react";
+import { Show, SignInButton, UserButton, useUser } from "@clerk/react";
 import { useQuery } from "@tanstack/react-query";
 import { Calculator, Inbox, Radio, Route as RouteIcon, Search } from "lucide-react";
-import { apiGet } from "@/lib/api";
+import { apiGet, apiPut } from "@/lib/api";
 import NotificationBell from "@/components/NotificationBell";
 import { cn } from "@/lib/utils";
 import { APP_NAME } from "@/lib/format";
@@ -43,6 +44,16 @@ export function BrandMark() {
   );
 }
 
+/** Lets a confirmed ride partner see your sign-in photo. */
+function SavePhoto() {
+  const { user } = useUser();
+  const url = user?.hasImage ? user.imageUrl : null;
+  useEffect(() => {
+    if (url) apiPut("/me/photo", { url }).catch(() => {});
+  }, [url]);
+  return null;
+}
+
 export default function AppShell() {
   return (
     <div className="min-h-svh bg-[#090D14] text-slate-50">
@@ -51,6 +62,7 @@ export default function AppShell() {
           <BrandMark />
           <div className="flex items-center gap-3">
             <Show when="signed-in">
+              <SavePhoto />
               <Link to="/my-rides" data-testid="header-my-rides-link" className="rounded-md px-2 py-1 text-sm text-slate-300 transition-colors hover:text-white">
                 My rides
               </Link>

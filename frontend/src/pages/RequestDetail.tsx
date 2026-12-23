@@ -11,6 +11,10 @@ import { useConnectionAction } from "@/pages/Requests";
 import ChatPanel from "@/components/ChatPanel";
 import LiveTrack from "@/components/LiveTrack";
 import ContactPanel from "@/components/ContactPanel";
+import PartnerCard from "@/components/PartnerCard";
+import StartCode from "@/components/StartCode";
+import SafetyButtons from "@/components/SafetyButtons";
+import ReportBlock from "@/components/ReportBlock";
 import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { CAB_PROVIDERS, CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatMoney, MODE_LABELS } from "@/lib/format";
@@ -169,6 +173,10 @@ export default function RequestDetail() {
         </div>
       )}
 
+      {confirmed && <PartnerCard connectionId={c.id} />}
+      {confirmed && !completed && <StartCode connectionId={c.id} otherName={other} />}
+      {confirmed && !completed && <SafetyButtons connectionId={c.id} />}
+
       {sameRoute ? (
         <div data-testid="request-route" className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
           <p className="text-sm font-semibold text-white">You are both going the same way</p>
@@ -195,6 +203,7 @@ export default function RequestDetail() {
           {confirmed ? "Cancel this shared ride" : "Cancel request"}
         </Button>
       )}
+      <ReportBlock connectionId={c.id} otherName={other} />
     </div>
   );
 }

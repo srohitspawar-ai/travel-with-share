@@ -12,6 +12,7 @@ from lib.db import db
 from lib.matching import breakdown, radius_query
 from lib.notify import announce_matches, notify, release_due_rides
 from lib.osm import road_route
+from lib.blocks import blocked_ids
 from lib.busy import publish_block
 from lib.resplit import resplit
 from lib.seats import release
@@ -96,6 +97,8 @@ async def broadcast_ride(body: RideCreate, user: dict = Depends(require_user)):
     doc["pickup_geo"] = _geo(ride.pickup)
     doc["destination_geo"] = _geo(ride.destination)
     doc["announced"] = ride.visible_from is None
+    # Kept off the Ride model so search results never show it; only a confirmed rider sees it.
+    doc["vehicle_number"] = (body.vehicle_number or "").strip().upper() or None
     await db.rides.insert_one(doc)
     if ride.visible_from is None:
         await announce_matches(ride)
@@ -128,7 +131,7 @@ async def open_rides(
         "status": "active",
         "deleted_at": None,
         "seats_available": {"$gt": 0},
-        "owner_id": {"$ne": user["user_id"]},
+        "owner_id": {"$nin": [user["user_id"], *await blocked_ids(user["user_id"])]},
         "departure_at": {"$gte": utcnow() - timedelta(minutes=30)},
         "visible_from": {"$not": {"$gt": utcnow()}},
     }
@@ -217,7 +220,7 @@ async def search_rides(
         "status": "active",
         "deleted_at": None,
         "seats_available": {"$gte": seats},
-        "owner_id": {"$ne": user["user_id"]},
+        "owner_id": {"$nin": [user["user_id"], *await blocked_ids(user["user_id"])]},
         "participation": {"$in": ["will_book", "booked", "own_car"]},
         "visible_from": {"$not": {"$gt": now}},
         "departure_at": {"$gte": now - timedelta(minutes=30)},

@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-const UPDATED = "21 December 2026";
+const UPDATED = "24 December 2026";
 
 function H({ children }: { children: React.ReactNode }) {
   return <h2 className="font-heading mt-6 text-lg font-bold text-white">{children}</h2>;
@@ -23,7 +23,8 @@ export default function Privacy() {
         <li><b>Location:</b> only when you tap "Use my location" to set a pickup point, or "Share my live location" on a shared ride. Live location is seen only by your ride partner, only while that page is open; we keep just your latest position, removed when you stop (or automatically within about an hour). We do not track your location in the background.</li>
         <li><b>Gender (optional, self-declared):</b> used only to offer women-only rides.</li>
         <li><b>Requests, chat messages and ratings</b> you exchange with other travellers.</li>
-        <li><b>Device push token</b> (installed app only) to send ride alerts.</li>
+        <li><b>Alert token:</b> from the installed app, or from your browser if you turn on phone alerts.</li>
+        <li><b>Safety:</b> your vehicle number (seen only by a confirmed rider), the ride start code, anyone you block, and reports you send. If you tap "Share my trip", anyone with that link can see your first name, your partner's first name, the vehicle, the route and your live position until the ride ends (at most 24 hours).</li>
       </ul>
       <H>How we use it</H>
       <p>

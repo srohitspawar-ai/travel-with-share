@@ -1,3 +1,4 @@
+import AlertsToggle from "@/components/AlertsToggle";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, CheckCheck, GitFork, Handshake, IndianRupee, Inbox, MessageCircle, Radio, XCircle, Phone } from "lucide-react";
@@ -69,6 +70,7 @@ export default function NotificationBell() {
             </button>
           )}
         </div>
+        <AlertsToggle />
         <ul data-testid="notifications-list" className="max-h-96 overflow-y-auto">
           {q.data?.items.length === 0 && <li className="p-4 text-center text-sm text-slate-400">No new alerts.</li>}
           {q.isError && <li className="p-4 text-center text-sm text-slate-400">Alerts are unavailable right now.</li>}

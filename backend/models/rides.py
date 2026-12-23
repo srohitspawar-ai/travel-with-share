@@ -83,6 +83,7 @@ class RideCreate(BaseModel):
     estimated_fare: Optional[float] = Field(default=None, ge=0, le=1_000_000)
     fuel_cost_per_km: Optional[float] = Field(default=None, ge=0, le=1000)
     vehicle_note: Optional[str] = Field(default=None, max_length=120)
+    vehicle_number: Optional[str] = Field(default=None, max_length=15)
     preferences: RidePreferences = Field(default_factory=RidePreferences)
     currency: str = Field(default="INR", min_length=3, max_length=3)
     arrival: Optional[ArrivalInfo] = None

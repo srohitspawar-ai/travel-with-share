@@ -103,6 +103,7 @@ export default function Broadcast() {
   const [seatPrice, setSeatPrice] = useState<string>("");
   const [fuelCost, setFuelCost] = useState<string>("8");
   const [vehicleNote, setVehicleNote] = useState("");
+  const [vehicleNumber, setVehicleNumber] = useState("");
   const [destRadius, setDestRadius] = useState<number>(DEFAULT_MATCH_SETTINGS.dest_radius_m);
   const [pickupRadius, setPickupRadius] = useState<number>(DEFAULT_MATCH_SETTINGS.pickup_radius_m);
   const [maxDetour, setMaxDetour] = useState<number>(DEFAULT_MATCH_SETTINGS.max_detour_km);
@@ -217,6 +218,7 @@ export default function Broadcast() {
       estimated_fare: participation === "will_book" ? Number(estimatedFare) : null,
       fuel_cost_per_km: participation === "own_car" ? Number(fuelCost) : null,
       vehicle_note: vehicleNote.trim() || null,
+      vehicle_number: participation === "own_car" ? vehicleNumber.trim() || null : null,
       preferences: { dest_radius_m: destRadius, pickup_radius_m: pickupRadius, max_detour_km: maxDetour, time_window_min: windowMin },
       currency: "INR",
     });
@@ -424,6 +426,13 @@ export default function Broadcast() {
                   ? `Suggested ${formatMoney(estimate.data.estimated_fare)} = ${formatMoney(estimate.data.base_fare)} base + ${formatMoney(estimate.data.rate_per_km)}/km × ${estimate.data.distance_km} km + ${formatMoney(estimate.data.rate_per_min)}/min. ${estimate.data.note}`
                   : "Pick pickup and destination to get a suggested estimate — you can edit it."}
               </p>
+            </div>
+          )}
+          {participation === "own_car" && (
+            <div className="space-y-1">
+              <Label htmlFor="vehicle-number" className="text-xs text-slate-400">Vehicle number (optional)</Label>
+              <Input id="vehicle-number" data-testid="broadcast-vehicle-number-input" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} maxLength={15} placeholder="MH 12 AB 1234" className="h-11 border-slate-700 bg-slate-900" />
+              <p className="text-[11px] text-slate-500">Only a confirmed rider sees it.</p>
             </div>
           )}
           <div className="space-y-1">
