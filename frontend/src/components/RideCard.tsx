@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
 import { useUser } from "@clerk/react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { apiDelete, apiPatch } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch } from "@/lib/api";
 import { ArrowRight, Car, Clock, EllipsisVertical, MapPin, Plane, ShieldCheck, Star, TrainFront, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { errorMessage, formatDeparture, formatKm, formatMoney, PARTICIPATION, PLACE_TYPE_LABELS, vehicleLabel } from "@/lib/format";
@@ -66,6 +66,8 @@ export function ParticipationBadge({ participation, testId }: { participation: R
 function OwnerMenu({ ride }: { ride: Ride }) {
   const { user } = useUser();
   const qc = useQueryClient();
+  // Ask the backend which rides are mine: the app's user id can differ from the Clerk id.
+  const mine = useQuery({ queryKey: ["rides", "mine"], queryFn: () => apiGet<Ride[]>("/rides/mine"), enabled: !!user });
   const change = useMutation({
     mutationFn: (kind: "cancel" | "delete") =>
       kind === "cancel" ? apiPatch(`/rides/${ride.id}`, { status: "cancelled" }) : apiDelete(`/rides/${ride.id}`),
@@ -76,7 +78,7 @@ function OwnerMenu({ ride }: { ride: Ride }) {
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
-  if (!user || user.id !== ride.owner_id) return null;
+  if (!user || !mine.data?.some((r) => r.id === ride.id)) return null;
   const open = ride.status === "active" || ride.status === "full";
   return (
     <DropdownMenu>
