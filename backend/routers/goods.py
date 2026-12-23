@@ -14,8 +14,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from clerk_auth import require_user
 from lib.blocks import blocked_ids
 from lib.db import db
-from lib.geo import haversine_km
+from lib.geo import haversine_km, resample
 from lib.notify import notify
+from lib.osm import road_route
 from lib.profiles import rating_summaries
 from models.goods import (
     PHOTO_PREFIX, CarrierApply, Carrier, CarrierDocs, CodeAndPhoto, Decision, GoodsMe, Parcel,
@@ -28,7 +29,24 @@ router = APIRouter(prefix="/goods", tags=["goods"])
 
 CODE_TRIES = 5
 CODE_LOCK = timedelta(minutes=10)
-ACTIVE = ["requested", "accepted", "picked"]
+# How far off the carrier's road a pickup or drop may be.
+ON_ROUTE_KM = 10
+
+
+def _on_route(trip: dict, start: Optional[dict], end: Optional[dict]) -> bool:
+    """True when the pickup and drop both lie along the trip's road, in the direction of travel."""
+    ends = [(trip[k]["point"]["lng"], trip[k]["point"]["lat"]) for k in ("pickup", "destination")]
+    line = [ends[0], *resample([tuple(c) for c in trip.get("route") or ends], 200), ends[1]]
+    at = []
+    for point in (start, end):
+        if point is None:
+            continue
+        p = (point["lng"], point["lat"])
+        distance, index = min((haversine_km(p, q), i) for i, q in enumerate(line))
+        if distance > ON_ROUTE_KM:
+            return False
+        at.append(index)
+    return len(at) < 2 or at[0] < at[1]
 
 
 def _photo(value: str) -> str:
@@ -114,7 +132,8 @@ async def publish(body: TripCreate, user: dict = Depends(require_user)):
         raise HTTPException(status_code=422, detail="Choose a time in the future")
     if await db.goods_trips.count_documents({"carrier_id": uid, "status": "open", "departure_at": {"$gt": utcnow()}}) >= 5:
         raise HTTPException(status_code=409, detail="You already have 5 upcoming trips")
-    doc = {**body.model_dump(), "id": str(uuid.uuid4()), "carrier_id": uid, "carrier_name": carrier["name"],
+    route = await road_route((body.pickup.point.lng, body.pickup.point.lat), (body.destination.point.lng, body.destination.point.lat))
+    doc = {**body.model_dump(), "route": route["geometry"], "id": str(uuid.uuid4()), "carrier_id": uid, "carrier_name": carrier["name"],
            "vehicle_kind": carrier["vehicle_kind"], "free_kg": body.space_kg, "status": "open"}
     await db.goods_trips.insert_one(dict(doc))
     return Trip(**doc)
@@ -134,13 +153,9 @@ async def open_trips(
         {"_id": 0},
     ).sort("departure_at", 1).to_list(200)
 
-    def near(doc: dict, key: str, lat: Optional[float], lng: Optional[float]) -> bool:
-        if lat is None or lng is None:
-            return True
-        p = doc[key]["point"]
-        return haversine_km((lng, lat), (p["lng"], p["lat"])) <= 20
-
-    return await _with_ratings([d for d in docs if near(d, "pickup", from_lat, from_lng) and near(d, "destination", to_lat, to_lng)][:50])
+    start = None if from_lat is None or from_lng is None else {"lat": from_lat, "lng": from_lng}
+    end = None if to_lat is None or to_lng is None else {"lat": to_lat, "lng": to_lng}
+    return await _with_ratings([d for d in docs if _on_route(d, start, end)][:50])
 
 
 @router.get("/trips/mine", response_model=list[Trip])
@@ -178,11 +193,16 @@ async def send_parcel(trip_id: str, body: ParcelCreate, user: dict = Depends(req
     if body.weight_kg > trip["free_kg"]:
         raise HTTPException(status_code=409, detail=f"Only {trip['free_kg']} kg is free")
     _photo(body.photo)
+    # The sender may join or leave partway along the carrier's road.
+    start = (body.pickup.model_dump() if body.pickup else trip["pickup"])
+    end = (body.drop.model_dump() if body.drop else trip["destination"])
+    if not _on_route(trip, start["point"], end["point"]):
+        raise HTTPException(status_code=409, detail="Your pickup and drop are not on this vehicle's route")
     if await db.parcels.count_documents({"sender_id": uid, "status": "requested"}) >= 5:
         raise HTTPException(status_code=409, detail="You already have 5 requests waiting")
-    doc = {**body.model_dump(exclude={"nothing_banned"}), "id": str(uuid.uuid4()), "trip_id": trip_id, "sender_id": uid,
+    doc = {**body.model_dump(exclude={"nothing_banned", "pickup", "drop"}), "id": str(uuid.uuid4()), "trip_id": trip_id, "sender_id": uid,
            "carrier_id": trip["carrier_id"], "carrier_name": trip["carrier_name"], "price": trip["price"], "status": "requested",
-           "from_label": trip["pickup"]["label"], "to_label": trip["destination"]["label"], "departure_at": trip["departure_at"],
+           "from_label": start["label"], "to_label": end["label"], "pickup_point": start["point"], "drop_point": end["point"], "departure_at": trip["departure_at"],
            "rated_by": [], "tries": 0, "locked_until": None, "created_at": utcnow()}
     await db.parcels.insert_one(dict(doc))
     await notify(trip["carrier_id"], "request", f"{body.sender_name} wants to send a parcel", f"{body.what} · {body.weight_kg} kg", f"/goods/parcels/{doc['id']}")
@@ -223,7 +243,7 @@ async def parcel(parcel_id: str, user: dict = Depends(require_user)):
     return Parcel(
         **_summary(d, uid).model_dump(),
         value=d["value"], photo=d["photo"], pickup_photo=d.get("pickup_photo"), delivery_photo=d.get("delivery_photo"),
-        pickup_point=trip["pickup"]["point"], drop_point=trip["destination"]["point"],
+        pickup_point=d.get("pickup_point") or trip["pickup"]["point"], drop_point=d.get("drop_point") or trip["destination"]["point"],
         other_id=d["carrier_id"] if mine else d["sender_id"],
         other_phone=(carrier.get("phone") if mine else d["sender_phone"]) if shared else None,
         receiver_name=d["receiver_name"], receiver_phone=d["receiver_phone"] if shared or mine else None,

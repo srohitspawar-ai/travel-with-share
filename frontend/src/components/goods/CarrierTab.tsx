@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,7 @@ import PhotoInput from "@/components/PhotoInput";
 import { apiDelete, apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
-import { VEHICLE_KINDS, type Carrier, type Trip, type VehicleKind } from "@/lib/goods";
+import { PARCEL_STATUS, VEHICLE_KINDS, type Carrier, type ParcelSummary, type Trip, type VehicleKind } from "@/lib/goods";
 import type { Place } from "@/lib/types";
 
 const FIELD = "h-11 border-slate-700 bg-slate-900";
@@ -92,6 +93,7 @@ function PublishForm() {
 export default function CarrierTab({ carrier }: { carrier: Carrier | null }) {
   const qc = useQueryClient();
   const trips = useQuery({ queryKey: ["goods", "trips", "mine"], queryFn: () => apiGet<Trip[]>("/goods/trips/mine") });
+  const parcels = useQuery({ queryKey: ["goods", "parcels"], queryFn: () => apiGet<ParcelSummary[]>("/goods/parcels"), refetchInterval: 15_000 });
   const cancel = useMutation({
     mutationFn: (id: string) => apiDelete(`/goods/trips/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["goods"] }),
@@ -113,6 +115,12 @@ export default function CarrierTab({ carrier }: { carrier: Carrier | null }) {
         <div key={t.id} data-testid={`my-trip-${t.id}`} className={CARD}>
           <p className="text-sm text-white">{t.pickup.label.split(",")[0]} → {t.destination.label.split(",")[0]} · {formatDeparture(t.departure_at)}</p>
           <p className="text-sm text-slate-300">{t.free_kg} of {t.space_kg} kg free · {formatMoney(t.price, "INR")}</p>
+          {parcels.data?.filter((p) => !p.mine && p.trip_id === t.id && p.status !== "declined" && p.status !== "cancelled").map((p) => (
+            <Link key={p.id} to={`/goods/parcels/${p.id}`} data-testid={`trip-parcel-${p.id}`} className="block rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
+              <p className="flex justify-between gap-2 text-sm font-semibold text-white">{p.other_name} · {p.what} <span className="shrink-0 text-amber-200">{p.status === "requested" ? "Tap to accept" : PARCEL_STATUS[p.status]}</span></p>
+              <p className="text-xs text-slate-300">{p.from_label.split(",")[0]} → {p.to_label.split(",")[0]} · {p.weight_kg} kg</p>
+            </Link>
+          ))}
           <Button variant="outline" disabled={cancel.isPending} onClick={() => window.confirm("Cancel this trip?") && cancel.mutate(t.id)} className="h-9 w-full border-slate-700">Cancel trip</Button>
         </div>
       ))}
