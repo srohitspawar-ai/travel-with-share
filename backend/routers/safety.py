@@ -15,7 +15,7 @@ from lib.seats import release
 from lib.webpush import allowed_endpoint, keys
 from models.rides import Connection, as_utc, utcnow
 from routers.connections import _get_for_participant, _other
-from routers.rides import OPEN_STATUSES, get_ride_or_404
+from routers.rides import OPEN_STATUSES, _complete_connections, _ride_connections, get_ride_or_404
 
 router = APIRouter(tags=["safety"])
 
@@ -261,4 +261,39 @@ async def web_subscribe(body: WebSubscription, user: dict = Depends(require_user
         {"endpoint": body.endpoint},
         {"$set": {"endpoint": body.endpoint, "user_id": user["user_id"], "updated_at": utcnow()}},
         upsert=True,
+    )
+
+
+# --- End ride (ride owner or joiner, on reaching) ---
+@router.post("/connections/{conn_id}/complete", status_code=204)
+async def end_ride(conn_id: str, user: dict = Depends(require_user)):
+    uid = user["user_id"]
+    c = await _confirmed(conn_id, uid)
+    driver, rider = _driver_and_rider(c)
+    if await _own_vehicle(c) and not (await _code_doc(conn_id))["started_at"]:
+        raise HTTPException(status_code=409, detail="Start the ride with the code first")
+    vehicle_id = c.vehicle_ride_id or c.to_ride.id
+    passenger_id = c.from_ride.id if vehicle_id == c.to_ride.id else c.to_ride.id
+    vehicle = await get_ride_or_404(vehicle_id)
+    live = {"$in": ["active", "full"]}
+
+    if uid == driver:
+        done = await db.rides.update_one({"id": vehicle_id, "status": live}, {"$set": {"status": "completed"}})
+        if done.modified_count:
+            await _complete_connections(vehicle, uid)
+        return
+
+    done = await db.rides.update_one({"id": passenger_id, "status": live}, {"$set": {"status": "completed"}})
+    if not done.modified_count:
+        return
+    who = c.requester_name if uid == c.requester_id else c.host_name
+    await notify(driver, "completed", f"{who} ended the ride", "Open the journey to rate your co-traveller.", f"/requests/{conn_id}")
+    # Close the owner's ride too, unless another rider is still travelling.
+    others = await db.connections.find({**_ride_connections(vehicle_id, ["confirmed"]), "id": {"$ne": conn_id}}, {"_id": 0}).to_list(50)
+    ids = [o["from_ride"]["id"] if o["to_ride"]["id"] == vehicle_id else o["to_ride"]["id"] for o in others]
+    if ids and await db.rides.find_one({"id": {"$in": ids}, "status": live}, {"_id": 0, "id": 1}):
+        return
+    await db.rides.update_one({"id": vehicle_id, "status": live}, {"$set": {"status": "completed"}})
+    await db.connections.update_many(
+        _ride_connections(vehicle_id, ["pending", "accepted"]), {"$set": {"status": "cancelled", "updated_at": utcnow()}}
     )
