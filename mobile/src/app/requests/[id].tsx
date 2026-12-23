@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
 import ChatPanel from "@/components/ChatPanel";
 import ContactPanel from "@/components/ContactPanel";
@@ -81,7 +81,7 @@ function RatePanel({ c, me, other }: { c: Connection; me: string; other: string 
   );
 }
 
-const STEPS = ["Interested", "Accepted", "Pickup & fare", "Confirmed"];
+const STEPS = ["Interested", "Accepted", "Pickup", "Completed"];
 
 export default function RequestDetail() {
   const { id = "" } = useLocalSearchParams<{ id: string }>();
@@ -89,6 +89,10 @@ export default function RequestDetail() {
   const qc = useQueryClient();
   const act = useConnectionAction();
   const q = useQuery({ queryKey: ["connection", id], queryFn: () => apiGet<Connection>(`/connections/${id}`), refetchInterval: 15_000 });
+  // Either traveller marking their ride "Completed" finishes the shared journey.
+  const rideIds = q.data?.status === "confirmed" ? [q.data.to_ride.id, q.data.from_ride.id] : [];
+  const rideStates = useQueries({ queries: rideIds.map((rideId) => ({ queryKey: ["rides", rideId], queryFn: () => apiGet<Ride>(`/rides/${rideId}`), refetchInterval: 30_000 })) });
+  const completed = rideStates.some((r) => r.data?.status === "completed");
   const c = q.data;
   const co = useQuery({ queryKey: ["co-riders", id], queryFn: () => apiGet<CoRider[]>(`/connections/${id}/co-riders`), enabled: !!c && c.status === "accepted" });
 
@@ -149,7 +153,7 @@ export default function RequestDetail() {
 
   const isHost = c.host_id === me;
   const other = isHost ? c.requester_name : c.host_name;
-  const step = c.status === "confirmed" ? 3 : c.status === "accepted" ? (c.fare_proposal || c.pickup_point ? 2 : 1) : 0;
+  const step = completed ? 3 : c.status === "confirmed" ? 2 : c.status === "accepted" ? (c.fare_proposal || c.pickup_point ? 2 : 1) : 0;
   const side = c.booker_id ? (c.booker_id === c.host_id ? "host" : "requester") : vehicleSide(c, bookerChoice);
   const vehicleRide = side === "host" ? c.to_ride : c.from_ride;
   const bookerName = vehicleRide.owner_name;
@@ -338,7 +342,7 @@ export default function RequestDetail() {
       {c.status === "accepted" || c.status === "confirmed" ? <ContactPanel connectionId={c.id} otherName={other} /> : null}
       {c.status === "accepted" || c.status === "confirmed" ? <ChatPanel connectionId={c.id} me={me} otherName={other} /> : null}
 
-      {c.status === "pending" || c.status === "accepted" || c.status === "confirmed" ? (
+      {!completed && (c.status === "pending" || c.status === "accepted" || c.status === "confirmed") ? (
         <View style={{ borderTopWidth: 1, borderTopColor: tint(C.rose, 0.2), paddingTop: 8 }}>
           <Btn testID="request-detail-cancel" variant="ghost" disabled={act.isPending} label={c.status === "confirmed" ? "Cancel this shared ride" : "Cancel request"} onPress={() => act.mutate({ id: c.id, action: "cancel" })} />
         </View>
