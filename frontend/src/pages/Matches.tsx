@@ -8,8 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import MapView from "@/components/MapView";
-import { DetourField, WindowField } from "@/components/MatchLimits";
-import RadiusSelector from "@/components/RadiusSelector";
+import MatchSettings from "@/components/MatchSettings";
 import InterestButton from "@/components/InterestButton";
 import ShareRideButton from "@/components/ShareRideButton";
 import RideCard, { CONN_STATUS_STYLE, EmptyState, StatusPill } from "@/components/RideCard";
@@ -197,12 +196,7 @@ export default function Matches() {
           />
 
           <section className="space-y-4 rounded-2xl border border-slate-800 bg-[#111827] p-4">
-            <div className="grid items-start gap-4 sm:grid-cols-2">
-              <RadiusSelector key={`d-${ride.id}`} id="match-destination" label="Destination search radius" value={prefs.dest_radius_m} onChange={(m) => setPrefs({ ...prefs, dest_radius_m: m })} />
-              <RadiusSelector key={`p-${ride.id}`} id="match-pickup" label="Pickup search radius" value={prefs.pickup_radius_m} onChange={(m) => setPrefs({ ...prefs, pickup_radius_m: m })} />
-              <DetourField key={`x-${ride.id}`} id="match-detour" value={prefs.max_detour_km} onChange={(km) => setPrefs({ ...prefs, max_detour_km: km })} />
-              <WindowField key={`w-${ride.id}`} id="match-window" value={prefs.time_window_min} onChange={(v) => setPrefs({ ...prefs, time_window_min: v })} />
-            </div>
+            <MatchSettings key={ride.id} id="match" value={prefs} onChange={setPrefs} />
             {dirty && (
               <Button data-testid="matches-save-prefs-button" variant="outline" onClick={() => save.mutate()} disabled={save.isPending} className="w-full border-slate-700">
                 <Save className="size-4" /> Save these settings for this ride

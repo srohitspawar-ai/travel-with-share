@@ -10,8 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import MapView from "@/components/MapView";
 import PlacePicker, { resultToPlace, reversePlace } from "@/components/PlacePicker";
-import { DetourField, WindowField } from "@/components/MatchLimits";
-import RadiusSelector from "@/components/RadiusSelector";
+import MatchSettings, { DEFAULT_MATCH_SETTINGS } from "@/components/MatchSettings";
 import { useProfile } from "@/components/ProfileCard";
 import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -102,10 +101,10 @@ export default function Broadcast() {
   const [bookedFare, setBookedFare] = useState<string>("");
   const [fuelCost, setFuelCost] = useState<string>("8");
   const [vehicleNote, setVehicleNote] = useState("");
-  const [destRadius, setDestRadius] = useState(1000);
-  const [pickupRadius, setPickupRadius] = useState(500);
-  const [maxDetour, setMaxDetour] = useState(3);
-  const [windowMin, setWindowMin] = useState(60);
+  const [destRadius, setDestRadius] = useState<number>(DEFAULT_MATCH_SETTINGS.dest_radius_m);
+  const [pickupRadius, setPickupRadius] = useState<number>(DEFAULT_MATCH_SETTINGS.pickup_radius_m);
+  const [maxDetour, setMaxDetour] = useState<number>(DEFAULT_MATCH_SETTINGS.max_detour_km);
+  const [windowMin, setWindowMin] = useState<number>(DEFAULT_MATCH_SETTINGS.time_window_min);
   // Airport / station arrival mode
   const [arrivalOn, setArrivalOn] = useState(false);
   const [arrivalKind, setArrivalKind] = useState<ArrivalInfo["kind"]>("flight");
@@ -429,14 +428,18 @@ export default function Broadcast() {
         </div>
       </Section>
 
-      <Collapsible title="Advanced matching" note="Search radius, detour and time flexibility">
-        <div className="grid items-start gap-4 sm:grid-cols-2">
-          <RadiusSelector id="destination" label="Destination search radius" value={destRadius} onChange={setDestRadius} />
-          <RadiusSelector id="pickup" label="Pickup search radius" value={pickupRadius} onChange={setPickupRadius} />
-          <DetourField id="broadcast-detour" value={maxDetour} onChange={setMaxDetour} />
-          <WindowField id="broadcast-window" value={windowMin} onChange={setWindowMin} />
-        </div>
-      </Collapsible>
+      <Section title="How far to search">
+        <MatchSettings
+          id="broadcast"
+          value={{ dest_radius_m: destRadius, pickup_radius_m: pickupRadius, max_detour_km: maxDetour, time_window_min: windowMin }}
+          onChange={(v) => {
+            setDestRadius(v.dest_radius_m);
+            setPickupRadius(v.pickup_radius_m);
+            setMaxDetour(v.max_detour_km);
+            setWindowMin(v.time_window_min);
+          }}
+        />
+      </Section>
 
       <Button data-testid="broadcast-submit-button" onClick={submit} disabled={create.isPending} className="h-12 w-full rounded-xl bg-sky-500 text-base font-semibold text-white hover:bg-sky-400">
         {create.isPending ? <Loader2 className="size-5 animate-spin" /> : <Radio className="size-5" />}
