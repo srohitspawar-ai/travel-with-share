@@ -12,6 +12,7 @@ from lib.db import db
 from lib.matching import breakdown, radius_query
 from lib.notify import announce_matches, notify, release_due_rides
 from lib.osm import road_route
+from lib.resplit import resplit
 from lib.seats import release
 from lib.fare import calculate
 from lib.profiles import gender_of, rating_summaries, with_ratings
@@ -311,7 +312,10 @@ async def _cancel_connections(ride: Ride, user_id: str, deleted: bool = False) -
         # A deleted ride's request page is gone, so link to the list instead.
         link = "/requests" if deleted else f"/requests/{oc['id']}"
         await notify(other_id, "cancelled", f"{ride.owner_name} cancelled their ride", "Your shared journey was cancelled.", link)
+    confirmed = await db.connections.find({**query, "status": "confirmed"}, {"_id": 0, "vehicle_ride_id": 1}).to_list(200)
     await db.connections.update_many(query, {"$set": {"status": "cancelled", "updated_at": utcnow()}})
+    for vehicle in {c.get("vehicle_ride_id") for c in confirmed} - {None, ride.id}:
+        await resplit(vehicle)
 
 
 async def _complete_connections(ride: Ride, user_id: str) -> None:

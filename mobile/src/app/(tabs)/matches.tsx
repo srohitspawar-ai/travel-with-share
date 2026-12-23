@@ -10,7 +10,8 @@ import RideCard from "@/components/RideCard";
 import ShareRideButton from "@/components/ShareRideButton";
 import { Btn, Card, Chip, Empty, Loading, Pill, Row, Screen, styles, T } from "@/components/ui";
 import { apiGet, apiPatch } from "@/lib/api";
-import { CONN_TONE, CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatKm, shortPlace, windowLabel } from "@/lib/format";
+import { fareShare } from "@/lib/fareShare";
+import { CONN_TONE, CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatKm, formatMoney, shortPlace, windowLabel } from "@/lib/format";
 import { C } from "@/lib/theme";
 import { toast } from "@/lib/toast";
 import { useDebounced } from "@/lib/useDebounced";
@@ -31,6 +32,7 @@ function MatchCard({ match, myRide, selected, onSelect }: { match: Match; myRide
   const router = useRouter();
   const b = match.breakdown;
   const p = myRide.preferences;
+  const share = fareShare(match, myRide);
   const id = match.ride.id;
   const scoreColor = b.score >= 70 ? C.emerald : b.score >= 45 ? C.sky : C.amber;
   return (
@@ -41,6 +43,14 @@ function MatchCard({ match, myRide, selected, onSelect }: { match: Match; myRide
       testID={`match-card-${id}`}
       action={
         <View style={{ gap: 10 }}>
+          {share ? (
+            <View testID={`match-fare-${id}`} style={{ borderWidth: 1, borderColor: C.emerald, borderRadius: 12, padding: 12, gap: 2 }}>
+              <T v="tiny" color={C.emeraldText}>{`${share.youJoin ? "You pay if you join" : "Each person pays"}${share.estimate ? " (estimate)" : ""}`}</T>
+              <T v="h1">{formatMoney(share.each, match.ride.currency)}</T>
+              <T v="tiny">{`Total ${formatMoney(share.total, match.ride.currency)} split between ${share.people} people · ${share.joined} of ${share.seats} seats taken`}</T>
+              {share.allSeats > share.people ? <T v="tiny" color={C.dim}>{`If all seats fill: ${formatMoney(share.eachIfFull, match.ride.currency)} each`}</T> : null}
+            </View>
+          ) : null}
           <Row>
             <View style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 3, borderColor: scoreColor, alignItems: "center", justifyContent: "center" }}>
               <T v="h3" testID={`match-score-${id}`}>{String(Math.round(b.score))}</T>

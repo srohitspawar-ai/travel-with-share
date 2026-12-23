@@ -40,14 +40,15 @@ function initialFare(c: Connection, coRiders: CoRider[], side: Side): FareInput 
     tolls: 0,
     waiting_minutes: 0,
     waiting_rate_per_min: 2,
-    extra_distance_km: c.breakdown.detour_km,
+    extra_distance_km: 0,
     extra_rate_per_km: 10,
-    split_method: "distance",
+    split_method: "equal",
     fare_is_estimate: planned,
     passengers: [
       { name: v.owner_name, distance_km: v.route_km, pays_detour: false, pays_waiting: false },
       ...coRiders.map((r) => ({ name: r.name, distance_km: r.distance_km, pays_detour: false, pays_waiting: false })),
-      { name: p.owner_name, distance_km: Math.min(p.route_km, v.route_km), pays_detour: true, pays_waiting: false },
+      // One share per person joining.
+      ...Array.from({ length: p.participation === "join" ? Math.max(1, p.seats_total) : 1 }, (_, i) => ({ name: i ? `${p.owner_name} +${i}` : p.owner_name, distance_km: Math.min(p.route_km, v.route_km), pays_detour: true, pays_waiting: false })),
     ].slice(0, 7),
   };
 }

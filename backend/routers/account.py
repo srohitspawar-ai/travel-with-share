@@ -15,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from clerk_auth import clerk_delete_user, require_user
 from lib.db import db
 from lib.notify import notify
+from lib.resplit import resplit
 from lib.seats import release
 from models.auth import AccountDeleted
 
@@ -36,6 +37,8 @@ async def delete_account(user: dict = Depends(require_user)):
         if c["status"] == "confirmed":
             await release(c)
         await db.connections.update_one({"id": c["id"]}, {"$set": {"status": "cancelled", "updated_at": now}})
+        if c["status"] == "confirmed":
+            await resplit(c.get("vehicle_ride_id") or c["to_ride"]["id"])
         other = c["requester_id"] if c["host_id"] == uid else c["host_id"]
         await notify(other, "cancelled", "A traveller left TRAVEL WITH SHARE", "Your shared ride request with them was cancelled.", f"/requests/{c['id']}")
         cancelled += 1

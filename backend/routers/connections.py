@@ -20,6 +20,7 @@ from lib.notify import notify
 from lib.osm import road_route
 from lib.seats import release, reserve
 from lib.profiles import gender_of
+from lib.resplit import passenger_names, resplit
 from models.profile import Rating, RatingCreate
 from models.search import ContactShare, ContactState, LivePerson, LocationUpdate, SharedContact, TrackState
 from models.rides import (
@@ -250,7 +251,10 @@ async def cancel(conn_id: str, user: dict = Depends(require_user)):
         await release(conn.model_dump())
     other, me_name = _other(conn, user["user_id"])
     await notify(other, "cancelled", f"{me_name} cancelled the shared journey", "The request is no longer active.", f"/requests/{conn_id}")
-    return await _save(conn_id, {"status": "cancelled"})
+    saved = await _save(conn_id, {"status": "cancelled"})
+    if conn.status == "confirmed":
+        await resplit(conn.vehicle_ride_id or conn.to_ride.id)
+    return saved
 
 
 def _resolve_booker(conn: Connection, choice: str | None) -> tuple[str, str]:
@@ -277,7 +281,9 @@ async def _maybe_confirm(conn: Connection) -> Connection:
         raise HTTPException(status_code=409, detail="Not enough seats left on this ride")
     for uid_, other_name in ((conn.host_id, conn.requester_name), (conn.requester_id, conn.host_name)):
         await notify(uid_, "confirmed", "Shared journey confirmed", f"You're travelling with {other_name}.", f"/requests/{conn.id}")
-    return await _save(conn.id, {"status": "confirmed", "party_size": party})
+    await _save(conn.id, {"status": "confirmed", "party_size": party, "vehicle_ride_id": vehicle})
+    await resplit(vehicle)  # everyone already on board now pays less
+    return Connection(**await db.connections.find_one({"id": conn.id}, {"_id": 0}))
 
 
 @router.post("/{conn_id}/fare", response_model=Connection)
@@ -348,12 +354,11 @@ async def co_riders(conn_id: str, user: dict = Depends(require_user)):
     vehicle = conn.vehicle_ride_id or conn.to_ride.id
     docs = await db.connections.find(
         {"vehicle_ride_id": vehicle, "status": "confirmed", "id": {"$ne": conn_id}},
-        {"_id": 0, "requester_name": 1, "host_name": 1, "from_ride": 1, "to_ride": 1},
+        {"_id": 0, "from_ride": 1, "to_ride": 1, "party_size": 1},
     ).to_list(10)
     out = []
     for d in docs:
-        passenger = d["from_ride"] if d["to_ride"]["id"] == vehicle else d["to_ride"]
-        out.append(CoRider(name=passenger["owner_name"], distance_km=min(passenger["route_km"], conn.to_ride.route_km)))
+        out += [CoRider(**p) for p in passenger_names(d, vehicle)]
     return out
 
 
