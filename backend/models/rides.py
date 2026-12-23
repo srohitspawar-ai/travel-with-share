@@ -119,6 +119,7 @@ class RideUpdate(BaseModel):
 
 
 class Ride(BaseModel):
+    from_interest: bool = False  # made automatically to join someone, not published by the owner
     id: str = Field(default_factory=_uuid)
     owner_id: str
     owner_name: str
