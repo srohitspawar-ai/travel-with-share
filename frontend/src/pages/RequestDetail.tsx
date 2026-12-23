@@ -291,7 +291,7 @@ export default function RequestDetail() {
               </button>
             ))}
           </div>
-          <PlacePicker id="pickup" title="Or search a meeting spot" accent="#0EA5E9" value={null} onChange={(p) => p && pickup.mutate(p)} pickingOnMap={false} onPickOnMap={() => toast.info("Search a gate, pillar or landmark instead")} near={c.to_ride.pickup_point?.point} />
+          <PlacePicker id="pickup" title="Or search a meeting spot" showNearby={false} accent="#0EA5E9" value={null} onChange={(p) => p && pickup.mutate(p)} pickingOnMap={false} onPickOnMap={() => toast.info("Search a gate, pillar or landmark instead")} near={c.to_ride.pickup_point?.point} />
         </section>
       )}
 

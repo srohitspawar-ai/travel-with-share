@@ -266,7 +266,7 @@ export default function RequestDetail() {
               <Chip key={r.id} testID={`pickup-suggest-${r.id === c.to_ride.id ? "host" : "requester"}`} label={`${r.owner_name}'s pickup: ${shortPlace(r.pickup_point!.label)}`} active={false} disabled={pickup.isPending} onPress={() => pickup.mutate(r.pickup_point!)} />
             ))}
           </View>
-          <PlacePicker id="meeting" title="Or search a meeting spot" accent={C.sky} value={null} onChange={(p) => p && pickup.mutate(p)} near={c.to_ride.pickup_point?.point} />
+          <PlacePicker id="meeting" title="Or search a meeting spot" showNearby={false} accent={C.sky} value={null} onChange={(p) => p && pickup.mutate(p)} near={c.to_ride.pickup_point?.point} />
         </Card>
       ) : null}
 

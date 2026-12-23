@@ -69,16 +69,18 @@ export default function FindRide() {
       <section className="space-y-4 rounded-3xl border border-slate-800 bg-[#0F172A]/80 p-4 shadow-xl shadow-black/20 backdrop-blur sm:p-5" data-testid="find-ride-form">
         <div className="relative space-y-3">
           <PlacePicker id="pickup" title="From" accent="#0EA5E9" value={from} onChange={setFrom} near={to?.point} />
+          <div className="flex justify-end">
+            <button
+              type="button"
+              data-testid="find-swap-button"
+              aria-label="Swap from and to"
+              onClick={() => { setFrom(to); setTo(from); }}
+              className="flex size-9 items-center justify-center rounded-full border border-slate-700 bg-slate-900 text-slate-300 transition-[color,transform] hover:rotate-180 hover:text-white"
+            >
+              <ArrowDownUp className="size-4" />
+            </button>
+          </div>
           <PlacePicker id="destination" title="To" accent="#10B981" value={to} onChange={setTo} near={from?.point} />
-          <button
-            type="button"
-            data-testid="find-swap-button"
-            aria-label="Swap from and to"
-            onClick={() => { setFrom(to); setTo(from); }}
-            className="absolute right-3 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-700 bg-slate-900 text-slate-300 transition-[color,transform] hover:rotate-180 hover:text-white"
-          >
-            <ArrowDownUp className="size-4" />
-          </button>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="space-y-1">
