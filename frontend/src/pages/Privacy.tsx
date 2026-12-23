@@ -23,6 +23,7 @@ export default function Privacy() {
         <li><b>Location:</b> only when you tap "Use my location" to set a pickup point, or "Share my live location" on a shared ride. Live location is seen only by your ride partner, only while that page is open; we keep just your latest position, removed when you stop (or automatically within about an hour). We use it to complete the ride when you reach the drop place. We do not track your location in the background.</li>
         <li><b>Gender (optional, self-declared):</b> used only to offer women-only rides.</li>
         <li><b>Requests, chat messages and ratings</b> you exchange with other travellers.</li>
+        <li><b>Goods:</b> carriers give a name, mobile number, truck number and photos of the vehicle, driving licence and RC, seen only by the app's admin. Senders give a parcel photo and the sender's and receiver's name and number, seen by the carrier. Pickup and delivery photos are seen by the sender and carrier.</li>
         <li><b>Alert token:</b> from the installed app, or from your browser if you turn on phone alerts.</li>
         <li><b>Safety:</b> your vehicle number (seen only by a confirmed rider), the ride start code, anyone you block, and reports you send. If you tap "Share my trip", anyone with that link can see your first name, your partner's first name, the vehicle, the route and your live position until the ride ends (at most 24 hours).</li>
       </ul>

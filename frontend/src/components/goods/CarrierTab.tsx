@@ -1,0 +1,121 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import PlacePicker from "@/components/PlacePicker";
+import PhotoInput from "@/components/PhotoInput";
+import { apiDelete, apiGet, apiPost } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
+import { VEHICLE_KINDS, type Carrier, type Trip, type VehicleKind } from "@/lib/goods";
+import type { Place } from "@/lib/types";
+
+const FIELD = "h-11 border-slate-700 bg-slate-900";
+const CARD = "space-y-2 rounded-2xl border border-slate-800 bg-[#111827] p-4";
+
+function ApplyForm({ carrier }: { carrier: Carrier | null }) {
+  const qc = useQueryClient();
+  const [f, setF] = useState({ name: carrier?.name ?? "", phone: carrier?.phone ?? "", number: carrier?.vehicle_number ?? "" });
+  const [kind, setKind] = useState<VehicleKind>(carrier?.vehicle_kind ?? "tempo");
+  const [vehicle, setVehicle] = useState("");
+  const [licence, setLicence] = useState("");
+  const [rc, setRc] = useState("");
+  const [ok, setOk] = useState(false);
+  const apply = useMutation({
+    mutationFn: () => apiPost<Carrier>("/goods/carrier", { name: f.name.trim(), phone: f.phone.trim(), vehicle_kind: kind, vehicle_number: f.number.trim(), vehicle_photo: vehicle, licence_photo: licence, rc_photo: rc, declared: ok }),
+    onSuccess: () => {
+      toast.success("Sent for approval");
+      qc.invalidateQueries({ queryKey: ["goods", "me"] });
+    },
+    onError: (e) => toast.error(errorMessage(e, "Check the details and try again")),
+  });
+  const ready = f.name && f.phone && f.number && vehicle && licence && rc && ok;
+  return (
+    <form className={CARD} onSubmit={(e) => { e.preventDefault(); apply.mutate(); }}>
+      <p className="font-heading font-bold text-white">Register your goods vehicle</p>
+      <p className="text-xs text-slate-400">We check these before you can publish. Do not upload Aadhaar.</p>
+      <Input data-testid="carrier-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Your name" className={FIELD} />
+      <Input data-testid="carrier-phone" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="Mobile number" className={FIELD} />
+      <div className="flex flex-wrap gap-1.5">
+        {(Object.keys(VEHICLE_KINDS) as VehicleKind[]).map((k) => (
+          <button key={k} type="button" data-testid={`carrier-kind-${k}`} onClick={() => setKind(k)} className={cn("min-h-10 rounded-full border px-3 text-xs", kind === k ? "border-sky-500 bg-sky-500/15 text-sky-200" : "border-slate-700 text-slate-300")}>{VEHICLE_KINDS[k]}</button>
+        ))}
+      </div>
+      <Input data-testid="carrier-number" value={f.number} onChange={(e) => setF({ ...f, number: e.target.value.toUpperCase() })} placeholder="Truck number, e.g. MH 12 AB 1234" className={FIELD} />
+      <PhotoInput testId="carrier-vehicle-photo" label="Photo of the vehicle with number plate" value={vehicle} onChange={setVehicle} />
+      <PhotoInput testId="carrier-licence-photo" label="Photo of driving licence" value={licence} onChange={setLicence} />
+      <PhotoInput testId="carrier-rc-photo" label="Photo of vehicle RC" value={rc} onChange={setRc} />
+      <label className="flex items-start gap-2 text-xs text-slate-300">
+        <input type="checkbox" data-testid="carrier-declare" checked={ok} onChange={(e) => setOk(e.target.checked)} className="mt-0.5 size-4" />
+        This is a goods vehicle, and its registration, insurance, permit (if needed) and my licence are valid.
+      </label>
+      <Button type="submit" data-testid="carrier-submit" disabled={!ready || apply.isPending} className="h-12 w-full bg-sky-500 text-white hover:bg-sky-400">Send for approval</Button>
+    </form>
+  );
+}
+
+function PublishForm() {
+  const qc = useQueryClient();
+  const [from, setFrom] = useState<Place | null>(null);
+  const [to, setTo] = useState<Place | null>(null);
+  const [f, setF] = useState({ when: "", kg: "", price: "", note: "" });
+  const publish = useMutation({
+    mutationFn: () => apiPost<Trip>("/goods/trips", { pickup: from, destination: to, departure_at: new Date(f.when).toISOString(), space_kg: Number(f.kg), price: Number(f.price), note: f.note.trim() }),
+    onSuccess: () => {
+      toast.success("Your free space is published");
+      setF({ when: "", kg: "", price: "", note: "" });
+      qc.invalidateQueries({ queryKey: ["goods"] });
+    },
+    onError: (e) => toast.error(errorMessage(e, "Check the details and try again")),
+  });
+  const ready = from && to && f.when && Number(f.kg) >= 1 && Number(f.price) >= 1;
+  return (
+    <form className={CARD} onSubmit={(e) => { e.preventDefault(); publish.mutate(); }}>
+      <p className="font-heading font-bold text-white">I have space</p>
+      <PlacePicker id="pickup" title="From" accent="#0EA5E9" value={from} onChange={setFrom} near={to?.point} showNearby={false} />
+      <PlacePicker id="destination" title="To" accent="#10B981" value={to} onChange={setTo} near={from?.point} showNearby={false} />
+      <label className="block text-xs text-slate-400">
+        When do you leave?
+        <input data-testid="trip-when" type="datetime-local" value={f.when} onChange={(e) => setF({ ...f, when: e.target.value })} className="mt-1 h-11 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm text-white [color-scheme:dark]" />
+      </label>
+      <div className="grid grid-cols-2 gap-2">
+        <Input data-testid="trip-kg" type="number" inputMode="numeric" value={f.kg} onChange={(e) => setF({ ...f, kg: e.target.value })} placeholder="Free space (kg)" className={FIELD} />
+        <Input data-testid="trip-price" type="number" inputMode="numeric" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} placeholder="Price per parcel ₹" className={FIELD} />
+      </div>
+      <Input data-testid="trip-note" value={f.note} maxLength={200} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Note (optional)" className={FIELD} />
+      <Button type="submit" data-testid="trip-publish" disabled={!ready || publish.isPending} className="h-12 w-full bg-emerald-500 text-base text-white hover:bg-emerald-400">Publish</Button>
+    </form>
+  );
+}
+
+export default function CarrierTab({ carrier }: { carrier: Carrier | null }) {
+  const qc = useQueryClient();
+  const trips = useQuery({ queryKey: ["goods", "trips", "mine"], queryFn: () => apiGet<Trip[]>("/goods/trips/mine") });
+  const cancel = useMutation({
+    mutationFn: (id: string) => apiDelete(`/goods/trips/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["goods"] }),
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  if (!carrier || carrier.status === "rejected")
+    return (
+      <div className="space-y-3">
+        {carrier && <p data-testid="carrier-rejected" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">Not approved. {carrier.note} You can send them again.</p>}
+        <ApplyForm carrier={carrier} />
+      </div>
+    );
+  if (carrier.status === "pending")
+    return <p data-testid="carrier-pending" className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-100">Your documents are waiting for approval. You will get an alert.</p>;
+  return (
+    <div className="space-y-3">
+      <PublishForm />
+      {trips.data?.map((t) => (
+        <div key={t.id} data-testid={`my-trip-${t.id}`} className={CARD}>
+          <p className="text-sm text-white">{t.pickup.label.split(",")[0]} → {t.destination.label.split(",")[0]} · {formatDeparture(t.departure_at)}</p>
+          <p className="text-sm text-slate-300">{t.free_kg} of {t.space_kg} kg free · {formatMoney(t.price, "INR")}</p>
+          <Button variant="outline" disabled={cancel.isPending} onClick={() => window.confirm("Cancel this trip?") && cancel.mutate(t.id)} className="h-9 w-full border-slate-700">Cancel trip</Button>
+        </div>
+      ))}
+    </div>
+  );
+}

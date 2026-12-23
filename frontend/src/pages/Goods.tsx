@@ -1,0 +1,50 @@
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import SendTab from "@/components/goods/SendTab";
+import CarrierTab from "@/components/goods/CarrierTab";
+import { apiGet } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { formatDeparture } from "@/lib/format";
+import { PARCEL_STATUS, type GoodsMe, type ParcelSummary } from "@/lib/goods";
+
+const TABS = [["send", "Send a parcel"], ["carry", "I have space"], ["mine", "My parcels"]] as const;
+
+export default function Goods() {
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<string>(params.get("tab") ?? "send");
+  const me = useQuery({ queryKey: ["goods", "me"], queryFn: () => apiGet<GoodsMe>("/goods/me"), refetchInterval: 30_000 });
+  const parcels = useQuery({ queryKey: ["goods", "parcels"], queryFn: () => apiGet<ParcelSummary[]>("/goods/parcels"), refetchInterval: 15_000 });
+  const waiting = parcels.data?.filter((p) => !p.mine && p.status === "requested").length ?? 0;
+  return (
+    <div className="space-y-4" data-testid="goods-page">
+      <div>
+        <h1 className="font-heading text-2xl font-extrabold text-white">Send goods</h1>
+        <p className="text-sm text-slate-400">Trucks and tempos with free space carry your parcel.</p>
+      </div>
+      {me.data?.is_admin && <Link to="/goods/admin" data-testid="goods-admin-link" className="block rounded-xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-3 text-sm font-semibold text-fuchsia-200">Admin: check carrier documents →</Link>}
+      <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-900 p-1">
+        {TABS.map(([id, label]) => (
+          <button key={id} type="button" data-testid={`goods-tab-${id}`} onClick={() => setTab(id)} className={cn("min-h-10 rounded-lg px-1 text-xs font-semibold", tab === id ? "bg-sky-500 text-white" : "text-slate-400")}>
+            {label}{id === "mine" && waiting > 0 && <span className="ml-1 rounded-full bg-rose-500 px-1.5 text-[10px] text-white">{waiting}</span>}
+          </button>
+        ))}
+      </div>
+      {me.isError && <p className="text-sm text-rose-300">Could not load Goods.</p>}
+      {tab === "send" && <SendTab />}
+      {tab === "carry" && me.data && <CarrierTab carrier={me.data.carrier} />}
+      {tab === "mine" && (
+        <div className="space-y-2">
+          {parcels.data?.length === 0 && <p className="text-sm text-slate-400">No parcels yet.</p>}
+          {parcels.data?.map((p) => (
+            <Link key={p.id} to={`/goods/parcels/${p.id}`} data-testid={`parcel-row-${p.id}`} className="block space-y-1 rounded-2xl border border-slate-800 bg-[#111827] p-4 hover:border-slate-600">
+              <p className="flex justify-between gap-2 text-sm font-semibold text-white">{p.what} <span className="shrink-0 text-emerald-300">{PARCEL_STATUS[p.status]}</span></p>
+              <p className="text-xs text-slate-400">{p.from_label.split(",")[0]} → {p.to_label.split(",")[0]} · {formatDeparture(p.departure_at)}</p>
+              <p className="text-xs text-slate-400">{p.mine ? "Carried by" : "Sent by"} {p.other_name}</p>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

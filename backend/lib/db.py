@@ -50,6 +50,13 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("connection_id", ASCENDING), ("user_id", ASCENDING)], name="conn_user", unique=True),
         IndexModel([("updated_at", ASCENDING)], name="stale_ttl", expireAfterSeconds=3600),  # positions are not kept
     ],
+    "goods_carriers": [IndexModel([("user_id", ASCENDING)], name="user", unique=True)],
+    "goods_trips": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("status", ASCENDING), ("departure_at", ASCENDING)], name="status_departure")],
+    "parcels": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("sender_id", ASCENDING), ("created_at", DESCENDING)], name="sender"),
+        IndexModel([("carrier_id", ASCENDING), ("created_at", DESCENDING)], name="carrier"),
+    ],
     "ride_codes": [IndexModel([("connection_id", ASCENDING)], name="conn", unique=True)],
     "trip_shares": [
         IndexModel([("token", ASCENDING)], name="token", unique=True),

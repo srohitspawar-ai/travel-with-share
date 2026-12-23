@@ -1,0 +1,163 @@
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { ArrowLeft, Phone, Star } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import MapView from "@/components/MapView";
+import PhotoInput from "@/components/PhotoInput";
+import { apiGet, apiPost } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
+import { PARCEL_STATUS, type Parcel } from "@/lib/goods";
+
+const CARD = "space-y-2 rounded-2xl border border-slate-800 bg-[#111827] p-4";
+const STEPS = ["requested", "accepted", "picked", "delivered"] as const;
+
+function CodeStep({ parcel, step, onDone }: { parcel: Parcel; step: "pickup" | "deliver"; onDone: () => void }) {
+  const [code, setCode] = useState("");
+  const [photo, setPhoto] = useState("");
+  const send = useMutation({
+    mutationFn: () => apiPost(`/goods/parcels/${parcel.id}/${step}`, { code, photo }),
+    onSuccess: () => {
+      toast.success(step === "pickup" ? "Parcel picked up" : "Delivered");
+      onDone();
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return (
+    <form className={CARD} onSubmit={(e) => { e.preventDefault(); send.mutate(); }}>
+      <p className="font-heading font-bold text-white">{step === "pickup" ? "Pick up the parcel" : "Deliver the parcel"}</p>
+      <p className="text-xs text-slate-400">{step === "pickup" ? "Check the parcel. Take a photo, then ask the sender for the pickup code." : `Hand it to ${parcel.receiver_name}. Take a photo, then ask for the delivery code.`}</p>
+      <PhotoInput testId={`${step}-photo`} label={step === "pickup" ? "Photo at pickup" : "Photo at delivery"} value={photo} onChange={setPhoto} />
+      <Input data-testid={`${step}-code`} value={code} inputMode="numeric" maxLength={4} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="4-digit code" className="h-12 border-slate-700 bg-slate-900 text-center font-mono text-2xl tracking-[0.3em]" />
+      <Button type="submit" data-testid={`${step}-submit`} disabled={!photo || code.length !== 4 || send.isPending} className="h-12 w-full bg-emerald-500 text-base text-white hover:bg-emerald-400">{step === "pickup" ? "I have the parcel" : "Complete delivery"}</Button>
+    </form>
+  );
+}
+
+/** Carrier's phone sends where it is while this is on. */
+function ShareLocation({ id }: { id: string }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    let sentAt = 0;
+    const watch = navigator.geolocation.watchPosition(
+      (p) => {
+        if (Date.now() - sentAt < 20_000) return;
+        sentAt = Date.now();
+        apiPost(`/goods/parcels/${id}/location`, { lat: p.coords.latitude, lng: p.coords.longitude }).catch(() => {});
+      },
+      () => {
+        toast.error("Allow location access to share where you are");
+        setOn(false);
+      },
+      { enableHighAccuracy: true },
+    );
+    return () => navigator.geolocation.clearWatch(watch);
+  }, [on, id]);
+  return (
+    <div className={CARD}>
+      <Button data-testid="parcel-share-location" onClick={() => setOn(!on)} className={cn("h-11 w-full text-white", on ? "bg-rose-500 hover:bg-rose-400" : "bg-sky-500 hover:bg-sky-400")}>{on ? "Stop sharing location" : "Share my live location"}</Button>
+      <p className="text-xs text-slate-400">The sender can see it while this page is open.</p>
+    </div>
+  );
+}
+
+function RateBox({ id, other, onDone }: { id: string; other: string; onDone: () => void }) {
+  const [stars, setStars] = useState(0);
+  const [comment, setComment] = useState("");
+  const rate = useMutation({
+    mutationFn: () => apiPost(`/goods/parcels/${id}/rating`, { stars, comment: comment.trim() || null }),
+    onSuccess: () => {
+      toast.success("Thanks for your rating");
+      onDone();
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return (
+    <div className={CARD}>
+      <p className="font-heading font-bold text-white">Rate {other}</p>
+      <div className="flex gap-1">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" data-testid={`parcel-star-${n}`} aria-label={`${n} stars`} onClick={() => setStars(n)} className="p-1"><Star className={cn("size-8", n <= stars ? "fill-amber-400 text-amber-400" : "text-slate-600")} /></button>
+        ))}
+      </div>
+      <Input value={comment} maxLength={300} onChange={(e) => setComment(e.target.value)} placeholder="Comment (optional)" className="h-10 border-slate-700 bg-slate-900" />
+      <Button data-testid="parcel-rate" disabled={!stars || rate.isPending} onClick={() => rate.mutate()} className="w-full bg-amber-500 text-slate-950 hover:bg-amber-400">Submit rating</Button>
+    </div>
+  );
+}
+
+function CodeCard({ title, code, help }: { title: string; code: string; help: string }) {
+  return (
+    <div className="space-y-1 rounded-2xl border border-sky-500/40 bg-sky-500/10 p-4 text-center">
+      <p className="text-sm font-semibold text-white">{title}</p>
+      <p className="font-mono text-4xl font-bold tracking-[0.4em] text-white">{code}</p>
+      <p className="text-xs text-slate-300">{help}</p>
+    </div>
+  );
+}
+
+export default function GoodsParcel() {
+  const { id = "" } = useParams();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["goods", "parcel", id], queryFn: () => apiGet<Parcel>(`/goods/parcels/${id}`), refetchInterval: 10_000 });
+  const refresh = () => qc.invalidateQueries({ queryKey: ["goods"] });
+  const act = useMutation({ mutationFn: (what: "accept" | "cancel") => apiPost(`/goods/parcels/${id}/${what}`), onSuccess: refresh, onError: (e) => toast.error(errorMessage(e)) });
+  const report = useMutation({ mutationFn: (reason: string) => apiPost(`/goods/parcels/${id}/report`, { reason }), onSuccess: () => { toast.success("Report sent"); }, onError: (e) => toast.error(errorMessage(e, "Write a little more")) });
+  const p = q.data;
+  if (q.isError) return <p className="text-sm text-rose-300">{errorMessage(q.error, "Parcel not found")}</p>;
+  if (!p) return <div className="h-64 animate-pulse rounded-2xl bg-slate-900" />;
+  const at = STEPS.indexOf(p.status as (typeof STEPS)[number]);
+  const photos = [["Parcel", p.photo], ["At pickup", p.pickup_photo], ["At delivery", p.delivery_photo]].filter((x): x is [string, string] => !!x[1]);
+  return (
+    <div className="space-y-3" data-testid="parcel-page">
+      <Link to="/goods?tab=mine" className="inline-flex items-center gap-1 text-sm text-slate-400"><ArrowLeft className="size-4" /> My parcels</Link>
+      <h1 className="font-heading text-2xl font-extrabold text-white">{p.what}</h1>
+      <p data-testid="parcel-status" className="text-sm font-semibold text-emerald-300">{PARCEL_STATUS[p.status]}</p>
+      {at >= 0 && <div className="grid grid-cols-4 gap-1">{STEPS.map((s, i) => <div key={s} className={cn("h-1.5 rounded-full", i <= at ? "bg-emerald-500" : "bg-slate-800")} />)}</div>}
+
+      {p.pickup_code && <CodeCard title="Pickup code" code={p.pickup_code} help="Tell the carrier when you hand over the parcel." />}
+      {p.status === "picked" && p.delivery_code && <CodeCard title="Delivery code" code={p.delivery_code} help={`Send this only to ${p.receiver_name}. They tell it to the carrier on receiving the parcel.`} />}
+      {!p.mine && p.status === "accepted" && <CodeStep key="pickup" parcel={p} step="pickup" onDone={refresh} />}
+      {!p.mine && p.status === "picked" && <CodeStep key="deliver" parcel={p} step="deliver" onDone={refresh} />}
+      {!p.mine && p.status === "requested" && (
+        <div className="grid grid-cols-2 gap-2">
+          <Button data-testid="parcel-accept" disabled={act.isPending} onClick={() => act.mutate("accept")} className="h-12 bg-emerald-500 text-white hover:bg-emerald-400">Accept</Button>
+          <Button data-testid="parcel-refuse" variant="outline" disabled={act.isPending} onClick={() => act.mutate("cancel")} className="h-12 border-slate-700">Refuse</Button>
+        </div>
+      )}
+      {p.status === "delivered" && !p.rated && <RateBox id={p.id} other={p.other_name} onDone={refresh} />}
+
+      <div className={CARD}>
+        <p className="text-sm text-slate-300">{p.from_label.split(",")[0]} → {p.to_label.split(",")[0]} · {formatDeparture(p.departure_at)}</p>
+        <p className="text-sm text-slate-300">{p.weight_kg} kg · value {formatMoney(p.value, "INR")}</p>
+        <p className="text-sm text-slate-300">{p.mine ? "You pay" : "You get"} <b className="font-heading text-2xl text-emerald-300">{formatMoney(p.price, "INR")}</b> <span className="text-xs text-slate-400">cash or UPI, directly</span></p>
+        <p className="text-sm text-slate-300">{p.mine ? "Carrier" : "Sender"}: <b>{p.other_name}</b>{p.mine && p.vehicle_number ? ` · ${p.vehicle_number}` : ""}</p>
+        {p.other_phone && <a href={`tel:${p.other_phone}`} className="flex items-center gap-2 text-sm text-sky-300"><Phone className="size-4" /> {p.other_phone}</a>}
+        <p className="text-sm text-slate-300">Receiver: <b>{p.receiver_name}</b></p>
+        {p.receiver_phone && <a href={`tel:${p.receiver_phone}`} className="flex items-center gap-2 text-sm text-sky-300"><Phone className="size-4" /> {p.receiver_phone}</a>}
+        <div className="flex gap-2">
+          {photos.map(([label, src]) => (
+            <figure key={label} className="min-w-0 flex-1">
+              <img src={src} alt={label} className="h-24 w-full rounded-lg object-cover" />
+              <figcaption className="text-center text-[11px] text-slate-400">{label}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </div>
+
+      {!p.mine && (p.status === "accepted" || p.status === "picked") && <ShareLocation id={p.id} />}
+      {p.mine && p.position && (
+        <MapView testId="parcel-map" className="h-64" points={[{ point: p.pickup_point, color: "#0EA5E9", label: "Pickup" }, { point: p.drop_point, color: "#10B981", label: "Drop" }, { point: p.position, color: "#F59E0B", label: p.other_name }]} />
+      )}
+
+      {((p.mine && (p.status === "requested" || p.status === "accepted")) || (!p.mine && p.status === "accepted")) && (
+        <Button data-testid="parcel-cancel" variant="ghost" disabled={act.isPending} onClick={() => window.confirm("Are you sure?") && act.mutate("cancel")} className="w-full text-rose-300">{p.mine ? "Cancel request" : "Refuse this parcel"}</Button>
+      )}
+      <button type="button" data-testid="parcel-report" onClick={() => { const reason = window.prompt("What happened?"); if (reason) report.mutate(reason); }} className="mx-auto block text-xs text-slate-400 underline">Report a problem</button>
+    </div>
+  );
+}

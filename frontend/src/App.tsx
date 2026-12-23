@@ -12,6 +12,9 @@ import MyRides from "@/pages/MyRides";
 import SharedRide from "@/pages/SharedRide";
 import Privacy from "@/pages/Privacy";
 import TrackTrip from "@/pages/TrackTrip";
+import Goods from "@/pages/Goods";
+import GoodsParcel from "@/pages/GoodsParcel";
+import GoodsAdmin from "@/pages/GoodsAdmin";
 import { SignInPage, SignUpPage } from "@/pages/AuthPages";
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
@@ -32,6 +35,9 @@ export default function App() {
           <Route path="/requests" element={<RequireAuth><Requests /></RequireAuth>} />
           <Route path="/requests/:id" element={<RequireAuth><RequestDetail /></RequireAuth>} />
           <Route path="/my-rides" element={<RequireAuth><MyRides /></RequireAuth>} />
+          <Route path="/goods" element={<RequireAuth><Goods /></RequireAuth>} />
+          <Route path="/goods/parcels/:id" element={<RequireAuth><GoodsParcel /></RequireAuth>} />
+          <Route path="/goods/admin" element={<RequireAuth><GoodsAdmin /></RequireAuth>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

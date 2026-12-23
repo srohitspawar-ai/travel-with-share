@@ -1,0 +1,90 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useUser } from "@clerk/react";
+import { toast } from "sonner";
+import { Truck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import PlacePicker from "@/components/PlacePicker";
+import PhotoInput from "@/components/PhotoInput";
+import ReviewsButton from "@/components/Reviews";
+import { apiGet, apiPost } from "@/lib/api";
+import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
+import { BANNED, MAX_VALUE, VEHICLE_KINDS, type ParcelSummary, type Trip } from "@/lib/goods";
+import type { Place } from "@/lib/types";
+
+const FIELD = "h-11 border-slate-700 bg-slate-900";
+
+function SendForm({ trip }: { trip: Trip }) {
+  const navigate = useNavigate();
+  const { user } = useUser();
+  const [f, setF] = useState({ what: "", weight: "", value: "", phone: "", receiver: "", receiverPhone: "" });
+  const [photo, setPhoto] = useState("");
+  const [ok, setOk] = useState(false);
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((v) => ({ ...v, [k]: e.target.value }));
+  const send = useMutation({
+    mutationFn: () =>
+      apiPost<ParcelSummary>(`/goods/trips/${trip.id}/parcels`, {
+        what: f.what.trim(), weight_kg: Number(f.weight), value: Number(f.value || 0), photo,
+        sender_name: user?.firstName || user?.fullName || "Sender", sender_phone: f.phone.trim(),
+        receiver_name: f.receiver.trim(), receiver_phone: f.receiverPhone.trim(), nothing_banned: ok,
+      }),
+    onSuccess: (p) => {
+      toast.success("Request sent to the carrier");
+      navigate(`/goods/parcels/${p.id}`);
+    },
+    onError: (e) => toast.error(errorMessage(e, "Check the details and try again")),
+  });
+  const ready = f.what.trim().length >= 3 && Number(f.weight) >= 1 && Number(f.value) <= MAX_VALUE && f.phone && f.receiver && f.receiverPhone && photo && ok;
+  return (
+    <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); send.mutate(); }}>
+      <Input data-testid="parcel-what" value={f.what} onChange={set("what")} placeholder="What are you sending?" className={FIELD} />
+      <div className="grid grid-cols-2 gap-2">
+        <Input data-testid="parcel-weight" type="number" inputMode="numeric" value={f.weight} onChange={set("weight")} placeholder="Weight (kg)" className={FIELD} />
+        <Input data-testid="parcel-value" type="number" inputMode="numeric" value={f.value} onChange={set("value")} placeholder={`Value ₹ (max ${MAX_VALUE})`} className={FIELD} />
+      </div>
+      <PhotoInput testId="parcel-photo" label="Photo of the parcel" value={photo} onChange={setPhoto} />
+      <Input data-testid="parcel-phone" type="tel" value={f.phone} onChange={set("phone")} placeholder="Your mobile number" className={FIELD} />
+      <Input data-testid="parcel-receiver" value={f.receiver} onChange={set("receiver")} placeholder="Receiver's name" className={FIELD} />
+      <Input data-testid="parcel-receiver-phone" type="tel" value={f.receiverPhone} onChange={set("receiverPhone")} placeholder="Receiver's mobile number" className={FIELD} />
+      <label className="flex items-start gap-2 text-xs text-slate-300">
+        <input type="checkbox" data-testid="parcel-declare" checked={ok} onChange={(e) => setOk(e.target.checked)} className="mt-0.5 size-4" />
+        My parcel has nothing banned: {BANNED}.
+      </label>
+      <Button type="submit" data-testid="parcel-send" disabled={!ready || send.isPending} className="h-12 w-full bg-emerald-500 text-base text-white hover:bg-emerald-400">Ask to send · {formatMoney(trip.price, "INR")}</Button>
+      <p className="text-center text-xs text-slate-400">Pay the carrier directly by cash or UPI.</p>
+    </form>
+  );
+}
+
+export default function SendTab() {
+  const [from, setFrom] = useState<Place | null>(null);
+  const [to, setTo] = useState<Place | null>(null);
+  const [chosen, setChosen] = useState("");
+  const params = new URLSearchParams();
+  if (from) { params.set("from_lat", String(from.point.lat)); params.set("from_lng", String(from.point.lng)); }
+  if (to) { params.set("to_lat", String(to.point.lat)); params.set("to_lng", String(to.point.lng)); }
+  const qs = params.toString();
+  const q = useQuery({ queryKey: ["goods", "trips", qs], queryFn: () => apiGet<Trip[]>(`/goods/trips${qs ? `?${qs}` : ""}`), refetchInterval: 30_000 });
+  return (
+    <div className="space-y-3">
+      <div className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+        <PlacePicker id="pickup" title="From" accent="#0EA5E9" value={from} onChange={setFrom} near={to?.point} showNearby={false} />
+        <PlacePicker id="destination" title="To" accent="#10B981" value={to} onChange={setTo} near={from?.point} showNearby={false} />
+      </div>
+      {q.isError && <p className="text-sm text-rose-300">Could not load the trips.</p>}
+      {q.data?.length === 0 && <p data-testid="goods-no-trips" className="text-sm text-slate-400">No goods vehicle on this route yet.</p>}
+      {q.data?.map((t) => (
+        <div key={t.id} data-testid={`goods-trip-${t.id}`} className="space-y-2 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+          <p className="flex items-center gap-2 font-heading font-bold text-white"><Truck className="size-4 text-amber-400" /> {t.carrier_name} · {VEHICLE_KINDS[t.vehicle_kind]}</p>
+          {t.rating != null && <ReviewsButton path={`/users/${t.carrier_id}/reviews`} average={t.rating} count={t.rating_count} name={t.carrier_name} />}
+          <p className="text-sm text-slate-300">{t.pickup.label.split(",")[0]} → {t.destination.label.split(",")[0]} · {formatDeparture(t.departure_at)}</p>
+          <p className="text-sm text-slate-300">{t.free_kg} kg free · <b className="font-heading text-xl text-emerald-300">{formatMoney(t.price, "INR")}</b> per parcel</p>
+          {t.note && <p className="text-xs text-slate-400">{t.note}</p>}
+          {chosen === t.id ? <SendForm trip={t} /> : <Button data-testid={`goods-choose-${t.id}`} onClick={() => setChosen(t.id)} className="h-11 w-full bg-sky-500 text-white hover:bg-sky-400">Send with this vehicle</Button>}
+        </div>
+      ))}
+    </div>
+  );
+}
