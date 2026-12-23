@@ -6,7 +6,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
 import DateTimeField from "@/components/DateTimeField";
 import JoinRideButton from "@/components/JoinRideButton";
-import OpenRides from "@/components/OpenRides";
 import PlacePicker from "@/components/PlacePicker";
 import RideCard from "@/components/RideCard";
 import { Btn, Chip, Empty, Loading, Row, Screen, styles, T } from "@/components/ui";
@@ -152,9 +151,7 @@ export default function FindRide() {
             />
           ))}
         </View>
-      ) : (
-        <OpenRides />
-      )}
+      ) : null}
     </Screen>
   );
 }

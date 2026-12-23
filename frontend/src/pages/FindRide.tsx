@@ -6,7 +6,6 @@ import { motion } from "motion/react";
 import { ArrowDownUp, CalendarDays, Loader2, Minus, Plus, Route as RouteIcon, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import JoinRideButton from "@/components/JoinRideButton";
-import OpenRides from "@/components/OpenRides";
 import PlacePicker from "@/components/PlacePicker";
 import RideCard from "@/components/RideCard";
 import { apiGet } from "@/lib/api";
@@ -187,12 +186,6 @@ export default function FindRide() {
             </motion.div>
           ))}
         </section>
-      )}
-
-      {!query && (
-        <Show when="signed-in">
-          <OpenRides />
-        </Show>
       )}
     </div>
   );
