@@ -9,7 +9,7 @@ export function useConnectionAction() {
   return useMutation({
     mutationFn: ({ id, action }: { id: string; action: "accept" | "decline" | "cancel" }) => apiPost<Connection>(`/connections/${id}/${action}`),
     onSuccess: (c, { action }) => {
-      toast.success(action === "accept" ? "Accepted — now agree on the pickup and fare" : action === "decline" ? "Request declined" : "Request cancelled");
+      toast.success(action === "accept" ? "Ride confirmed" : action === "decline" ? "Request declined" : "Request cancelled");
       qc.invalidateQueries({ queryKey: ["connections"] });
       qc.invalidateQueries({ queryKey: ["connection", c.id] });
       qc.invalidateQueries({ queryKey: ["rides"] });

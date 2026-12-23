@@ -99,6 +99,7 @@ export default function Broadcast() {
   const [vehicle, setVehicle] = useState<VehicleType>("car");
   const maxSeats = participation === "own_car" && vehicle === "bike" ? 1 : 6;
   const [bookedFare, setBookedFare] = useState<string>("");
+  const [seatPrice, setSeatPrice] = useState<string>("");
   const [fuelCost, setFuelCost] = useState<string>("8");
   const [vehicleNote, setVehicleNote] = useState("");
   const [destRadius, setDestRadius] = useState<number>(DEFAULT_MATCH_SETTINGS.dest_radius_m);
@@ -189,10 +190,11 @@ export default function Broadcast() {
     if (arrivalOn && arrivalNumber.trim().length < 2) p.push(`the ${arrivalKind} number`);
     if (arrivalOn && !arrivalAt) p.push("the arrival time");
     if (participation === "booked" && !(Number(bookedFare) > 0)) p.push("the booked fare");
+    if (participation !== "join" && !(Number(seatPrice) > 0)) p.push("the price per seat");
     if (participation === "will_book" && !(Number(estimatedFare) > 0)) p.push("the estimated fare");
     if (participation === "own_car" && !(Number(fuelCost) > 0)) p.push("fuel cost per km");
     return p;
-  }, [name, pickup, destination, departure, participation, bookedFare, estimatedFare, fuelCost, arrivalOn, arrivalNumber, arrivalKind, arrivalAt]);
+  }, [name, pickup, destination, departure, participation, seatPrice, bookedFare, estimatedFare, fuelCost, arrivalOn, arrivalNumber, arrivalKind, arrivalAt]);
 
   const submit = () => {
     if (problems.length) return toast.error(`Please add ${problems.join(", ")}`);
@@ -208,6 +210,7 @@ export default function Broadcast() {
         : null,
       women_only: isWoman && womenOnly,
       seats_total: Math.min(seats, maxSeats),
+      seat_price: participation === "join" ? null : Number(seatPrice),
       vehicle_type: participation === "own_car" ? vehicle : null,
       booked_fare: participation === "booked" ? Number(bookedFare) : null,
       estimated_fare: participation === "will_book" ? Number(estimatedFare) : null,
@@ -376,6 +379,12 @@ export default function Broadcast() {
               <button type="button" data-testid="broadcast-seats-increment" disabled={seats >= maxSeats} onClick={() => setSeats(Math.min(maxSeats, seats + 1))} className="size-8 rounded-md text-lg text-slate-300 hover:bg-slate-800">+</button>
             </div>
           </div>
+          {participation !== "join" && (
+            <div className="space-y-1">
+              <Label htmlFor="seat-price" className="text-xs text-emerald-300">Price per seat ({sym})</Label>
+              <Input id="seat-price" data-testid="broadcast-seat-price-input" type="number" min={1} inputMode="decimal" value={seatPrice} onChange={(e) => setSeatPrice(e.target.value)} placeholder="Each rider pays" className="h-11 border-emerald-500/50 bg-slate-900 font-mono" />
+            </div>
+          )}
           {participation === "booked" && (
             <div className="space-y-1">
               <Label htmlFor="booked-fare" className="text-xs text-slate-400">Booked fare ({sym})</Label>

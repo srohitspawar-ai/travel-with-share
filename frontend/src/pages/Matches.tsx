@@ -55,7 +55,14 @@ function MatchCard({ match, myRide, selected, onSelect }: { match: Match; myRide
         testId={`match-card-${match.ride.id}`}
         action={
           <div className="space-y-3">
-            {share && (
+            {share?.fixed && (
+              <div data-testid={`match-fare-${match.ride.id}`} className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
+                <p className="text-xs text-emerald-300">{share.youJoin ? "You pay if you join" : "They pay you"}</p>
+                <p className="font-heading text-2xl font-bold text-white">{formatMoney(share.total, match.ride.currency)}</p>
+                <p className="text-xs text-slate-300">{formatMoney(share.price, match.ride.currency)} per seat × {share.seatsWanted} · {share.left} of {share.seats} seats left</p>
+              </div>
+            )}
+            {share && !share.fixed && (
               <div data-testid={`match-fare-${match.ride.id}`} className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
                 <p className="text-xs text-emerald-300">{share.youJoin ? "You pay if you join" : "Each person pays"}{share.estimate ? " (estimate)" : ""}</p>
                 <p className="font-heading text-2xl font-bold text-white">{formatMoney(share.each, match.ride.currency)}</p>
@@ -98,7 +105,7 @@ function MatchCard({ match, myRide, selected, onSelect }: { match: Match; myRide
         <DialogContent className="border-slate-800 bg-[#111827]" onClick={(e) => e.stopPropagation()}>
           <DialogHeader>
             <DialogTitle>Ask {match.ride.owner_name} to share</DialogTitle>
-            <DialogDescription>They'll see your route and can accept or decline. You'll agree on the fare before the ride is confirmed.</DialogDescription>
+            <DialogDescription>They'll see your route and can accept or decline. The ride is confirmed when they accept.</DialogDescription>
           </DialogHeader>
           <Textarea data-testid="request-message-input" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={300} placeholder="e.g. Landing 10:40 at T1, one cabin bag" className="border-slate-700 bg-slate-900" />
           <DialogFooter>

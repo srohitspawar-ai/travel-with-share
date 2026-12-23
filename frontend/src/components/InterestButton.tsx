@@ -64,7 +64,7 @@ export default function InterestButton({ ride, fromRideId, testId }: { ride: Rid
           <DialogHeader>
             <DialogTitle>Travel together with {ride.owner_name}?</DialogTitle>
             <DialogDescription>
-              {ride.owner_name} {badgeLabel(ride.participation, ride.vehicle_type).toLowerCase()}. If they accept, you can chat, agree a pickup point and the fare before confirming.
+              {ride.owner_name} {badgeLabel(ride.participation, ride.vehicle_type).toLowerCase()}. When they accept, your ride is confirmed and you can chat.
             </DialogDescription>
           </DialogHeader>
           {!fromRideId && (

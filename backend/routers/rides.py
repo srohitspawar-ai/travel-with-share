@@ -73,6 +73,7 @@ async def broadcast_ride(body: RideCreate, user: dict = Depends(require_user)):
         departure_at=departure,
         seats_total=body.seats_total,
         seats_available=body.seats_total,
+        seat_price=body.seat_price if body.participation != "join" else None,
         booked_fare=body.booked_fare if body.participation == "booked" else None,
         estimated_fare=body.estimated_fare if body.participation == "will_book" else None,
         fuel_cost_per_km=body.fuel_cost_per_km if body.participation == "own_car" else None,
@@ -168,6 +169,8 @@ def _shared_km(ride_line: list[tuple[float, float]], mine: list[tuple[float, flo
 
 def share_cost(ride: Ride, seats: int) -> tuple[float | None, str | None]:
     """Expected cost per seat after joining: trip cost ÷ (owner + already confirmed + you)."""
+    if ride.seat_price is not None:
+        return round(ride.seat_price), "seat"
     if ride.booked_fare:
         total, basis = ride.booked_fare, "booked"
     elif ride.estimated_fare:
@@ -280,6 +283,8 @@ async def public_ride(ride_id: str):
         "booked": f"Booked fare {r.currency} {r.booked_fare or 0:,.0f}",
         "join": "Will share the fare",
     }[r.participation]
+    if r.seat_price is not None:
+        fare = f"{r.currency} {r.seat_price:,.0f} per seat"
     return PublicRide(
         id=r.id, owner_name=r.owner_name.split(" ")[0], participation=r.participation, mode=r.mode,
         pickup_label=r.pickup.label, destination_label=r.destination.label, departure_at=r.departure_at,

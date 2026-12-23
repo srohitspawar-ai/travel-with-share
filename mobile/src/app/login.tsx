@@ -10,7 +10,7 @@ import { C, tint } from "@/lib/theme";
 const FEATURES: [keyof typeof Feather.glyphMap, string, string][] = [
   ["radio", "Broadcast your ride", "Booking a cab, already booked, joining, or driving — post where you're going."],
   ["git-merge", "Smart route matching", "Destination & pickup radius 100 m – 20 km, real route overlap and detour limits."],
-  ["shield", "Mutual acceptance", "Nobody joins until both travellers accept and agree on the fare."],
+  ["shield", "Mutual acceptance", "Nobody joins until the ride owner accepts."],
 ];
 
 export default function Login() {

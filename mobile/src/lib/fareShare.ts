@@ -6,6 +6,9 @@ export function fareShare(match: Match, myRide: Ride) {
   const vehicle = theirs ? match.ride : myRide;
   const passenger = theirs ? myRide : match.ride;
   if (vehicle.participation === "join") return null;
+  const seatsWanted = passenger.participation === "join" ? passenger.seats_total : 1;
+  if (vehicle.seat_price != null)
+    return { fixed: true as const, price: vehicle.seat_price, total: vehicle.seat_price * seatsWanted, seatsWanted, left: vehicle.seats_available, seats: vehicle.seats_total, youJoin: theirs };
   const total =
     vehicle.participation === "own_car"
       ? vehicle.route.distance_km * (vehicle.fuel_cost_per_km ?? 8)
@@ -16,6 +19,7 @@ export function fareShare(match: Match, myRide: Ride) {
   const people = Math.max(2, 1 + joined + joining);
   const allSeats = 1 + Math.max(vehicle.seats_total, joined + joining);
   return {
+    fixed: false as const,
     total,
     people,
     each: total / people,

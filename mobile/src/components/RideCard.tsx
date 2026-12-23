@@ -21,7 +21,8 @@ export function RouteLines({ pickup, destination, pickupType, destType }: { pick
   );
 }
 
-export function fareLabel(r: Pick<Ride, "participation" | "booked_fare" | "estimated_fare" | "fuel_cost_per_km" | "currency">): string {
+export function fareLabel(r: Pick<Ride, "participation" | "booked_fare" | "estimated_fare" | "fuel_cost_per_km" | "currency" | "seat_price">): string {
+  if (r.participation !== "join" && r.seat_price != null) return `${formatMoney(r.seat_price, r.currency)} per seat`;
   if (r.participation === "own_car") return `Fuel ${formatMoney(r.fuel_cost_per_km ?? 0, r.currency)}/km`;
   if (r.participation === "will_book") return `Est. fare ~${formatMoney(r.estimated_fare ?? 0, r.currency)}`;
   if (r.participation === "join") return "Will share the fare";
