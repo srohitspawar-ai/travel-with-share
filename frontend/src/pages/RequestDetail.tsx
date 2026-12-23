@@ -13,12 +13,13 @@ import LiveTrack from "@/components/LiveTrack";
 import ContactPanel from "@/components/ContactPanel";
 import PartnerCard from "@/components/PartnerCard";
 import StartCode from "@/components/StartCode";
+import EndRide from "@/components/EndRide";
 import SafetyButtons from "@/components/SafetyButtons";
 import ReportBlock from "@/components/ReportBlock";
 import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { CAB_PROVIDERS, CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatMoney, MODE_LABELS } from "@/lib/format";
-import type { Connection, Ride, RideMode } from "@/lib/types";
+import type { Connection, Ride, RideMode, StartState } from "@/lib/types";
 
 function RatePanel({ c, me, other }: { c: Connection; me: string; other: string }) {
   const qc = useQueryClient();
@@ -63,6 +64,10 @@ export default function RequestDetail() {
   const rideStates = useQueries({ queries: rideIds.map((rideId) => ({ queryKey: ["rides", rideId], queryFn: () => apiGet<Ride>(`/rides/${rideId}`), refetchInterval: 30_000 })) });
   const completed = rideStates.some((r) => r.data?.status === "completed");
   const c = q.data;
+  // Same query as the start-code box: tells us whether the pickup has happened.
+  const start = useQuery({ queryKey: ["start-code", id], queryFn: () => apiGet<StartState>(`/connections/${id}/start`), enabled: c?.status === "confirmed", refetchInterval: 10_000 });
+  const pickedUp = !!start.data?.started;
+  const canEnd = !!start.data && (!start.data.needed || pickedUp);
 
   const [bookedProvider, setBookedProvider] = useState<RideMode>("uber");
   const [bookedFare, setBookedFare] = useState("");
@@ -88,7 +93,7 @@ export default function RequestDetail() {
   const isHost = c.host_id === me;
   const other = isHost ? c.requester_name : c.host_name;
   const confirmed = c.status === "confirmed";
-  const step = completed ? 3 : confirmed || c.status === "accepted" ? 1 : 0;
+  const step = completed ? 3 : pickedUp ? 2 : confirmed || c.status === "accepted" ? 1 : 0;
   const hostDrives = c.vehicle_ride_id ? c.vehicle_ride_id === c.to_ride.id : c.to_ride.participation !== "join";
   const vehicleRide = hostDrives ? c.to_ride : c.from_ride;
   const passengerRide = hostDrives ? c.from_ride : c.to_ride;
@@ -175,6 +180,7 @@ export default function RequestDetail() {
 
       {confirmed && <PartnerCard connectionId={c.id} />}
       {confirmed && !completed && <StartCode connectionId={c.id} otherName={other} />}
+      {confirmed && !completed && canEnd && <EndRide connectionId={c.id} />}
       {confirmed && !completed && <SafetyButtons connectionId={c.id} />}
 
       {sameRoute ? (
