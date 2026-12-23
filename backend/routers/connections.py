@@ -140,7 +140,7 @@ async def _create(mine: Ride, theirs: Ride, user_id: str, message: str | None) -
         currency=theirs.currency,
     )
     await db.connections.insert_one(conn.model_dump())
-    title = (f"{mine.owner_name} asks: Can I join you? / तुमच्यासोबत येऊ का?" if mine.participation == "join"
+    title = (f"{mine.owner_name} asks: Can I join you?" if mine.participation == "join"
              else f"{mine.owner_name} is interested in travelling together")
     await notify(theirs.owner_id, "request", title,
                  f"{round(bd.route_overlap_pct)}% route overlap · {bd.detour_km} km detour", f"/requests/{conn.id}")

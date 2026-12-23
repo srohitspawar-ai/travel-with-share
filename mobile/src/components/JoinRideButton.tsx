@@ -12,7 +12,6 @@ import { toast } from "@/lib/toast";
 import type { Connection, InterestCreate, Place, RideSearchResult } from "@/lib/types";
 
 export const JOIN_EN = "Can I Join You?";
-export const JOIN_MR = "तुमच्यासोबत येऊ का?";
 
 /** "Can I Join You?" — join request from search. No booking or vehicle needed. */
 export default function JoinRideButton({ result, from, to, seats, testID }: { result: RideSearchResult; from: Place | null; to: Place | null; seats: number; testID: string }) {
@@ -38,13 +37,12 @@ export default function JoinRideButton({ result, from, to, seats, testID }: { re
   return (
     <>
       <View style={{ gap: 0 }}>
-        <Btn testID={testID} label={`${JOIN_EN}  ·  ${JOIN_MR}`} icon="user-plus" variant="success" big onPress={() => setOpen(true)} />
+        <Btn testID={testID} label={JOIN_EN} icon="user-plus" variant="success" big onPress={() => setOpen(true)} />
       </View>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.6)" }}>
           <View testID={`${testID}-sheet`} style={{ backgroundColor: C.panel, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 12, borderColor: C.border, borderWidth: 1 }}>
             <T v="h2">{JOIN_EN}</T>
-            <T v="h3" color={C.emeraldText}>{JOIN_MR}</T>
             <T v="small">
               Ask {ride.owner_name} to share the ride on {formatDeparture(ride.departure_at)}. They can accept or decline; once they accept, the ride is confirmed and you can chat. Phone numbers are shared only if you both agree.
             </T>

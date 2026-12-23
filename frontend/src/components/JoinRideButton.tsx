@@ -12,7 +12,6 @@ import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
 import type { Connection, InterestCreate, Place, RideSearchResult } from "@/lib/types";
 
 export const JOIN_EN = "Can I Join You?";
-export const JOIN_MR = "तुमच्यासोबत येऊ का?";
 
 /** "Can I Join You?" — a join request from search. No booking or vehicle needed. */
 export default function JoinRideButton({ result, from, to, seats, testId }: { result: RideSearchResult; from: Place | null; to: Place | null; seats: number; testId: string }) {
@@ -45,12 +44,11 @@ export default function JoinRideButton({ result, from, to, seats, testId }: { re
         className="h-auto w-full flex-col gap-0 rounded-xl bg-gradient-to-r from-emerald-500 to-sky-500 py-2.5 font-semibold text-white transition-[filter,transform] hover:brightness-110 active:scale-[0.99]"
       >
         <span className="flex items-center gap-2 text-base"><Hand className="size-4" /> {JOIN_EN}</span>
-        <span className="text-sm font-medium text-white/90">{JOIN_MR}</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="border-slate-800 bg-[#111827]" data-testid={`${testId}-dialog`}>
           <DialogHeader>
-            <DialogTitle>{JOIN_EN} · {JOIN_MR}</DialogTitle>
+            <DialogTitle>{JOIN_EN}</DialogTitle>
             <DialogDescription>
               Ask {ride.owner_name} to share the ride on {formatDeparture(ride.departure_at)}. They can accept or decline; once they accept, the ride is confirmed
               and you can chat. Your phone number is shared only if you both agree.

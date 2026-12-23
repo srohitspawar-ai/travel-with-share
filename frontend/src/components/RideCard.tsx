@@ -111,8 +111,14 @@ export default function RideCard({ ride, action, testId, invite = false }: { rid
         <span className="flex items-center gap-1"><Clock className="size-3.5" />{formatDeparture(ride.departure_at)}</span>
         <span className="flex items-center gap-1"><MapPin className="size-3.5" />{formatKm(ride.route.distance_km)}{ride.route.source === "estimate" && " (est.)"}</span>
         <span className="flex items-center gap-1"><Users className="size-3.5" />{ride.participation === "join" ? `needs ${ride.seats_total} seat${ride.seats_total > 1 ? "s" : ""}` : `${ride.seats_available}/${ride.seats_total} seats free`}</span>
-        <span>{fareLabel(ride)}</span>
+        {(ride.participation === "join" || ride.seat_price == null) && <span>{fareLabel(ride)}</span>}
       </div>
+      {ride.participation !== "join" && ride.seat_price != null && (
+        <p data-testid={testId ? `${testId}-price` : undefined} className="flex items-baseline gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2">
+          <span className="font-heading text-3xl font-extrabold text-emerald-300">{formatMoney(ride.seat_price, ride.currency)}</span>
+          <span className="text-sm font-semibold text-emerald-200">per seat</span>
+        </p>
+      )}
       {action}
     </div>
   );

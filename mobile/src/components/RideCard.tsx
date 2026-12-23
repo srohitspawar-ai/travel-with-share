@@ -92,8 +92,13 @@ export default function RideCard({ ride, action, testID, invite = false, selecte
         <Meta icon="clock" text={formatDeparture(ride.departure_at)} />
         <Meta icon="map-pin" text={`${formatKm(ride.route.distance_km)}${ride.route.source === "estimate" ? " (est.)" : ""}`} />
         <Meta icon="users" text={ride.participation === "join" ? `needs ${ride.seats_total} seat${ride.seats_total > 1 ? "s" : ""}` : `${ride.seats_available}/${ride.seats_total} seats free`} />
-        <T v="tiny">{fareLabel(ride)}</T>
+        {ride.participation === "join" || ride.seat_price == null ? <T v="tiny">{fareLabel(ride)}</T> : null}
       </View>
+      {ride.participation !== "join" && ride.seat_price != null ? (
+        <View testID={testID ? `${testID}-price` : undefined} style={{ borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: tint(C.emeraldText, 0.4), backgroundColor: tint(C.emeraldText, 0.1) }}>
+          <T v="h2" color={C.emeraldText} style={{ fontSize: 26 }}>{`${formatMoney(ride.seat_price, ride.currency)} per seat`}</T>
+        </View>
+      ) : null}
       {action}
     </Card>
   );
