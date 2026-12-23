@@ -131,6 +131,13 @@ async def reverse_place(lat: float, lng: float) -> dict:
             return await gmaps.reverse_place(lat, lng)
         except (gmaps.GoogleMapsError, httpx.HTTPError, ValueError) as exc:
             logger.warning("Google reverse geocoding failed, using OpenStreetMap: %s", exc)
+    if geoapify.enabled():
+        try:
+            out = await geoapify.reverse_place(lat, lng)
+            if out:
+                return out
+        except (geoapify.GeoapifyError, httpx.HTTPError, ValueError, KeyError) as exc:
+            logger.warning("Geoapify reverse failed, using OpenStreetMap: %s", type(exc).__name__)
     r = await _nominatim("/reverse", {"lat": round(lat, 6), "lon": round(lng, 6), "zoom": 18})
     if not r or "error" in r:
         return {"label": f"{lat:.5f}, {lng:.5f}", "name": "Pinned location", "lat": lat, "lng": lng, "place_type": "other"}
