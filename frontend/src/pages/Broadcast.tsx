@@ -83,6 +83,7 @@ export default function Broadcast() {
   const navigate = useNavigate();
   const qc = useQueryClient();
 
+  const blocker = useQuery({ queryKey: ["rides", "blocker"], queryFn: () => apiGet<{ reason: string | null }>("/rides/blocker") });
   const [name, setName] = useState(user?.firstName || user?.fullName || user?.primaryEmailAddress?.emailAddress.split("@")[0] || "");
   const [params] = useSearchParams();
   const initialP = (params.get("as") as Participation | null) ?? "will_book";
@@ -225,6 +226,15 @@ export default function Broadcast() {
     ...(pickup ? [{ point: pickup.point, color: "#0EA5E9", label: "Pickup" }] : []),
     ...(destination ? [{ point: destination.point, color: "#10B981", label: "Destination" }] : []),
   ];
+
+  if (blocker.data?.reason)
+    return (
+      <div className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5" data-testid="broadcast-blocked">
+        <h1 className="font-heading text-xl font-bold text-white">Finish your current ride first</h1>
+        <p className="text-sm text-amber-100">{blocker.data.reason}</p>
+        <Link to="/my-rides" className="flex h-12 items-center justify-center rounded-xl bg-sky-500 font-semibold text-white hover:bg-sky-400">Go to My rides</Link>
+      </div>
+    );
 
   return (
     <div className="space-y-4" data-testid="broadcast-page">

@@ -46,7 +46,7 @@ export default function JoinRideButton({ result, from, to, seats, testID }: { re
             <T v="h2">{JOIN_EN}</T>
             <T v="h3" color={C.emeraldText}>{JOIN_MR}</T>
             <T v="small">
-              Ask {ride.owner_name} to share the ride on {formatDeparture(ride.departure_at)}. They can accept or decline; then you can chat and agree pickup and fare. Phone numbers are shared only if you both agree.
+              Ask {ride.owner_name} to share the ride on {formatDeparture(ride.departure_at)}. They can accept or decline; once they accept, the ride is confirmed and you can chat. Phone numbers are shared only if you both agree.
             </T>
             <View style={{ backgroundColor: C.input, borderRadius: 12, padding: 12, gap: 4 }}>
               <T v="small" color={C.text}>{`Get on: ${(from ?? ride.pickup).label}`}</T>

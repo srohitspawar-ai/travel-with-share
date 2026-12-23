@@ -27,7 +27,7 @@ export default function Privacy() {
       </ul>
       <H>How we use it</H>
       <p>
-        To match you with travellers on similar routes, show your ride to them, let both sides agree a pickup and fare, send alerts and keep the service
+        To match you with travellers on similar routes, show your ride to them, confirm shared rides, send alerts and keep the service
         safe. Other travellers see your display name, ride details and rating — never your email address. We do not sell your data or show ads.
       </p>
       <H>Services we use</H>

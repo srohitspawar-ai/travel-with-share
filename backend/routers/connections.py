@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pymongo import ReturnDocument
 
 from clerk_auth import require_user
+from lib.busy import JOINED, PUBLISHED, drop_auto_ride, joined_ride, own_ride
 from lib.db import db
 from lib.fare import calculate
 from lib.matching import VEHICLES, breakdown, pair_allowed
@@ -99,6 +100,8 @@ def _other(conn: Connection, uid: str) -> tuple[str, str]:
 async def _create(mine: Ride, theirs: Ride, user_id: str, message: str | None) -> Connection:
     if theirs.owner_id == user_id:
         raise HTTPException(status_code=400, detail="You cannot send a request to your own ride")
+    if await joined_ride(user_id):
+        raise HTTPException(status_code=409, detail=JOINED)
     if mine.status != "active" or theirs.status != "active" or theirs.seats_available < 1:
         raise HTTPException(status_code=409, detail="One of these rides is no longer open")
     if not pair_allowed(mine.participation, theirs.participation):
@@ -161,6 +164,10 @@ async def express_interest(body: InterestCreate, user: dict = Depends(require_us
         return await _create(mine, theirs, user["user_id"], body.message)
     if theirs.owner_id == user["user_id"]:
         raise HTTPException(status_code=400, detail="You cannot send a request to your own ride")
+    if await joined_ride(user["user_id"]):
+        raise HTTPException(status_code=409, detail=JOINED)
+    if await own_ride(user["user_id"]):
+        raise HTTPException(status_code=409, detail=PUBLISHED)
     # No ride of my own yet: mirror theirs. Joiner broadcasts get a planned cab, others get a join request.
     participation = "will_book" if theirs.participation == "join" else "join"
     my_gender = await gender_of(user["user_id"])
@@ -195,6 +202,7 @@ async def express_interest(body: InterestCreate, user: dict = Depends(require_us
     doc["pickup_geo"] = {"type": "Point", "coordinates": [mine.pickup.point.lng, mine.pickup.point.lat]}
     doc["destination_geo"] = {"type": "Point", "coordinates": [mine.destination.point.lng, mine.destination.point.lat]}
     doc["announced"] = True
+    doc["from_interest"] = True
     await db.rides.insert_one(doc)
     return await _create(mine, theirs, user["user_id"], body.message)
 
@@ -221,6 +229,20 @@ async def get_request(conn_id: str, user: dict = Depends(require_user)):
     return await _get_for_participant(conn_id, user["user_id"])
 
 
+async def _cancel_other_requests(user_id: str, keep: str) -> None:
+    """Once a traveller has a seat, their other waiting requests are withdrawn."""
+    others = await db.connections.find(
+        {"$or": [{"requester_id": user_id}, {"host_id": user_id}], "status": {"$in": ["pending", "accepted"]}, "id": {"$ne": keep}}, {"_id": 0}
+    ).to_list(100)
+    for d in others:
+        other = Connection(**d)
+        await _save(other.id, {"status": "cancelled"})
+        if other.requester_id == user_id:
+            await drop_auto_ride(other.from_ride.id)
+        to, name = _other(other, user_id)
+        await notify(to, "cancelled", f"{name} has joined another ride", "Their request with you was withdrawn.", f"/requests/{other.id}")
+
+
 @router.post("/{conn_id}/accept", response_model=Connection)
 async def accept(conn_id: str, user: dict = Depends(require_user)):
     """The owner accepting is the whole agreement: the seat is reserved and the ride is confirmed."""
@@ -231,6 +253,9 @@ async def accept(conn_id: str, user: dict = Depends(require_user)):
         raise HTTPException(status_code=409, detail=f"Request is already {conn.status}")
     booker_id, vehicle_ride_id = _resolve_booker(conn, "host")
     vehicle, passenger = (conn.to_ride, conn.from_ride) if vehicle_ride_id == conn.to_ride.id else (conn.from_ride, conn.to_ride)
+    passenger_user = conn.requester_id if passenger.id == conn.from_ride.id else conn.host_id
+    if await joined_ride(passenger_user):
+        raise HTTPException(status_code=409, detail="This rider has already joined another ride")
     party = passenger.seats_total if passenger.participation == "join" else 1
     if not await reserve(vehicle.id, passenger.id, party):
         raise HTTPException(status_code=409, detail="Not enough seats left on this ride")
@@ -240,6 +265,7 @@ async def accept(conn_id: str, user: dict = Depends(require_user)):
         "pickup_point": passenger.pickup_point.model_dump() if passenger.pickup_point else None,
     })
     await notify(conn.requester_id, "confirmed", f"{conn.host_name} accepted — ride confirmed", "Open the ride to see the details and chat.", f"/requests/{conn_id}")
+    await _cancel_other_requests(passenger_user, conn_id)
     return saved
 
 
@@ -251,6 +277,7 @@ async def decline(conn_id: str, user: dict = Depends(require_user)):
     if conn.status != "pending":
         raise HTTPException(status_code=409, detail=f"Request is already {conn.status}")
     await notify(conn.requester_id, "declined", f"{conn.host_name} declined your request", "Try another traveller heading your way.", "/matches")
+    await drop_auto_ride(conn.from_ride.id)
     return await _save(conn_id, {"status": "declined"})
 
 
@@ -264,6 +291,7 @@ async def cancel(conn_id: str, user: dict = Depends(require_user)):
     other, me_name = _other(conn, user["user_id"])
     await notify(other, "cancelled", f"{me_name} cancelled the shared journey", "The request is no longer active.", f"/requests/{conn_id}")
     saved = await _save(conn_id, {"status": "cancelled"})
+    await drop_auto_ride(conn.from_ride.id)
     if conn.status == "confirmed":
         await resplit(conn.vehicle_ride_id or conn.to_ride.id)
     return saved
