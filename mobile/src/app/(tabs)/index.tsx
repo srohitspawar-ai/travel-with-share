@@ -125,12 +125,12 @@ export default function FindRide() {
               action={
                 <View style={{ gap: 10 }}>
                   <View style={styles.wrapRow}>
-                    {r.on_the_way ? (
+                    {r.on_the_way || r.part_of_route ? (
                       <View testID={`find-result-on-the-way-${r.ride.id}`} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: tint(C.indigo, 0.18) }}>
-                        <T v="tiny" color="#C7D2FE">Passes your route</T>
+                        <T v="tiny" color="#C7D2FE">{r.part_of_route ? "Covers part of your route" : "Passes your route"}</T>
                       </View>
                     ) : null}
-                    <T v="tiny">{`Start ${formatKm(r.from_km)} from you · drop ${formatKm(r.to_km)} from your destination`}</T>
+                    <T v="tiny">{r.part_of_route ? `Shares about ${formatKm(r.shared_km ?? 0)} of your route` : `Start ${formatKm(r.from_km)} from you · drop ${formatKm(r.to_km)} from your destination`}</T>
                   </View>
                   {r.share_cost_per_seat != null ? (
                     <T v="small" testID={`find-result-cost-${r.ride.id}`}>

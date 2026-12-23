@@ -141,6 +141,30 @@ def _nearest(p: tuple[float, float], line: list[tuple[float, float]]) -> tuple[i
     return best_i, best_d
 
 
+SAME_ROAD_KM = 2.0  # how close two routes must run to count as the same stretch
+
+
+def _shared_km(ride_line: list[tuple[float, float]], mine: list[tuple[float, float]]) -> float:
+    """Longest stretch of `mine` (km) that the ride also drives, in the same direction."""
+    cum = [0.0]
+    for p, q in zip(mine, mine[1:]):
+        cum.append(cum[-1] + haversine_km(p, q))
+    tol = max(SAME_ROAD_KM, cum[-1] / max(len(mine) - 1, 1))
+    pad = tol / 90  # km → degrees, generous; skips points that cannot be close
+    west, east = min(p[0] for p in mine) - pad, max(p[0] for p in mine) + pad
+    south, north = min(p[1] for p in mine) - pad, max(p[1] for p in mine) + pad
+    best, first, last = 0.0, None, -1
+    for pt in ride_line:
+        i, d = _nearest(pt, mine) if west <= pt[0] <= east and south <= pt[1] <= north else (0, float("inf"))
+        if d > tol or i < last:  # left the route, or heading back the other way
+            first, last = None, -1
+        if d <= tol:
+            first = i if first is None else first
+            last = i
+            best = max(best, cum[i] - cum[first])
+    return best
+
+
 def share_cost(ride: Ride, seats: int) -> tuple[float | None, str | None]:
     """Expected cost per seat after joining: trip cost ÷ (owner + already confirmed + you)."""
     if ride.booked_fare:
@@ -171,7 +195,8 @@ async def search_rides(
 ):
     """Published rides (booked cab, planned cab or own car) going the same way — no booking or
     vehicle needed to search. A ride matches when your origin and destination are near its
-    start / end OR on its road route, in the right order."""
+    start / end OR on its road route, in the right order. Rides that only share a
+    stretch of YOUR road route are returned too, flagged `part_of_route`."""
     await release_due_rides()
     now = utcnow()
     query: dict = {
@@ -198,7 +223,10 @@ async def search_rides(
     docs = await db.rides.find(query, {"_id": 0}).sort("departure_at", 1).to_list(500)
 
     a, b = (from_lng, from_lat), (to_lng, to_lat)
-    hits: list[tuple[Ride, float, float, bool]] = []
+    my_route = await road_route(a, b)
+    mine_line = [a, *resample([tuple(c) for c in my_route["geometry"]] or [a, b], 200), b]
+    min_shared = min(5.0, 0.5 * sum(haversine_km(p, q) for p, q in zip(mine_line, mine_line[1:])))
+    hits: list[tuple[Ride, float, float, bool, float | None]] = []
     for d in docs:
         ride = Ride(**d)
         # Time of day in the app's time zone, with or without a travel date.
@@ -211,11 +239,15 @@ async def search_rides(
         ia, da = _nearest(a, line)
         ib, db_ = _nearest(b, line)
         if da > from_radius_km or db_ > to_radius_km or ia >= ib:
+            shared = _shared_km(resample(line, 100), mine_line)
+            if shared > 0 and shared >= min_shared:
+                off_start, off_end = _nearest(start_pt, mine_line)[1], _nearest(end_pt, mine_line)[1]
+                hits.append((ride, round(off_start, 2), round(off_end, 2), True, round(shared, 1)))
             continue
         # "On the way" = you get on / off partway along the route, not just near its start / end.
         sa, sb = haversine_km(a, start_pt), haversine_km(b, end_pt)
         on_way = (sa > 3 and da < sa - 2) or (sb > 3 and db_ < sb - 2)
-        hits.append((ride, round(da, 2), round(db_, 2), on_way))
+        hits.append((ride, round(da, 2), round(db_, 2), on_way, None))
     await with_ratings([h[0] for h in hits])  # attaches owner ratings in place
     mine = {
         c["to_ride"]["id"]: c
@@ -225,12 +257,12 @@ async def search_rides(
         )
     }
     out = []
-    for ride, fk, tk, ow in hits:
+    for ride, fk, tk, ow, shared in hits:
         cost, basis = share_cost(ride, seats)
         req = mine.get(ride.id)
-        out.append(RideSearchResult(ride=ride, from_km=fk, to_km=tk, on_the_way=ow, share_cost_per_seat=cost, cost_basis=basis,
+        out.append(RideSearchResult(ride=ride, from_km=fk, to_km=tk, on_the_way=ow, part_of_route=shared is not None, shared_km=shared, share_cost_per_seat=cost, cost_basis=basis,
                                     my_request_id=req["id"] if req else None, my_request_status=req["status"] if req else None))
-    out.sort(key=lambda r: (r.ride.departure_at, r.from_km + r.to_km))
+    out.sort(key=lambda r: (r.part_of_route, r.ride.departure_at, r.from_km + r.to_km))
     return out
 
 

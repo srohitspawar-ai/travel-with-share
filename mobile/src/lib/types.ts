@@ -285,6 +285,8 @@ export interface RideSearchResult {
   from_km: number;
   to_km: number;
   on_the_way: boolean;
+  part_of_route: boolean;
+  shared_km: number | null;
   share_cost_per_seat: number | null;
   cost_basis: "booked" | "estimate" | "fuel" | null;
   my_request_id: string | null;
