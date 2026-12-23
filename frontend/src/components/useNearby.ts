@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiGet } from "@/lib/api";
 import { errorMessage } from "@/lib/format";
+import { nearbyDirect } from "@/lib/nearbyDirect";
 import type { NearbyPlace, Place, PlaceType } from "@/lib/types";
 
 export const NEARBY = {
@@ -26,7 +27,9 @@ export function useNearby(value: Place | null, onChange: (p: Place) => void) {
   const search = useMutation({
     mutationFn: async ({ type, around }: { type: NearbyType; around: () => Promise<Place> }) => {
       const center = await around();
-      const items = await apiGet<NearbyPlace[]>(`/geo/nearby?type=${type}&lat=${center.point.lat}&lng=${center.point.lng}`);
+      const items = await apiGet<NearbyPlace[]>(`/geo/nearby?type=${type}&lat=${center.point.lat}&lng=${center.point.lng}`).catch(() =>
+        nearbyDirect(type, center.point.lat, center.point.lng),
+      );
       return { type, around: center, items };
     },
   });

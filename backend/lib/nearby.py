@@ -5,7 +5,6 @@ OpenStreetMap (Overpass) is the main source. Geoapify is the backup when GEOAPIF
 
 import logging
 import os
-import re
 
 import httpx
 
@@ -18,7 +17,7 @@ OVERPASS_URL = os.environ.get("OVERPASS_URL", "https://overpass-api.de/api/inter
 RADIUS_KM = {"airport": 100, "railway": 30, "bus_stop": 10}
 MAX_RESULTS = {"airport": 10, "railway": 30, "bus_stop": 40}
 
-_client = httpx.AsyncClient(timeout=25, headers={"User-Agent": "TravelWithShare/1.0 (ride-sharing app)"})
+_client = httpx.AsyncClient(timeout=10, headers={"User-Agent": "TravelWithShare/1.0 (ride-sharing app)"})
 _cache: dict[str, list[dict]] = {}
 
 
@@ -38,15 +37,11 @@ def _query(kind: str, lat: float, lng: float) -> str:
     return f"[out:json][timeout:20];{body}"
 
 
-def _rank(kind: str, name: str, tags: dict) -> int:
+def _rank(kind: str, tags: dict) -> int:
     """Lower is more relevant; distance breaks ties."""
     if kind == "airport":
         return 0 if tags.get("iata") else 1  # airports with flight codes before airfields
-    if kind == "railway":
-        if re.search(r"\b(junction|jn|terminus|central)\b", name, re.I):
-            return 0
-        return 2 if tags.get("railway") == "halt" else 1
-    return 0 if tags.get("amenity") == "bus_station" else 1
+    return 0  # stations and bus stops: nearest first
 
 
 def parse(kind: str, lat: float, lng: float, elements: list[dict]) -> list[dict]:
@@ -59,7 +54,7 @@ def parse(kind: str, lat: float, lng: float, elements: list[dict]) -> list[dict]
             continue
         km = haversine_km((lng, lat), (at["lon"], at["lat"]))
         label = f"{name} ({tags['iata']})" if kind == "airport" and tags.get("iata") else name
-        found.append((_rank(kind, name, tags), km, label, name, float(at["lat"]), float(at["lon"])))
+        found.append((_rank(kind, tags), km, label, name, float(at["lat"]), float(at["lon"])))
     found.sort()
     out, seen = [], set()
     for _, km, label, name, la, lo in found:
