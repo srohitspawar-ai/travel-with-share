@@ -4,6 +4,7 @@ import type { Href } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
 import ProfileCard from "@/components/ProfileCard";
+import ConnectedRides from "@/components/ConnectedRides";
 import RideCard from "@/components/RideCard";
 import ShareRideButton from "@/components/ShareRideButton";
 import { Btn, Card, Empty, Loading, Notice, Row, Screen, T } from "@/components/ui";
@@ -67,6 +68,7 @@ export default function MyRides() {
         {!pushSupported ? <Notice color={C.sky} testID="push-note">Phone notifications arrive in the installed app. In Expo Go, check the bell for alerts.</Notice> : null}
       </Card>
       <ProfileCard />
+      <ConnectedRides />
       <Row>
         <Btn testID="open-calculator-button" label="Fare split calculator" icon="percent" variant="outline" onPress={() => router.push("/calculator")} style={{ flex: 1 }} />
         <Btn testID="open-alerts-button" label="Alerts" icon="bell" variant="outline" onPress={() => router.push("/notifications")} />

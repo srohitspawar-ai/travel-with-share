@@ -151,9 +151,7 @@ export default function FindRide() {
             />
           ))}
         </View>
-      ) : (
-        <Btn testID="find-explore-link" label="Or browse everyone who's travelling" icon="compass" variant="outline" onPress={() => router.push("/explore")} />
-      )}
+      ) : null}
     </Screen>
   );
 }

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import RideCard, { EmptyState } from "@/components/RideCard";
 import ProfileCard from "@/components/ProfileCard";
+import ConnectedRides from "@/components/ConnectedRides";
 import DeleteAccountCard from "@/components/DeleteAccountCard";
 import ShareRideButton from "@/components/ShareRideButton";
 import { apiGet, apiPatch } from "@/lib/api";
@@ -30,6 +31,8 @@ export default function MyRides() {
         <p className="text-sm text-slate-400">Everything you've broadcast.</p>
       </div>
       <ProfileCard />
+      <ConnectedRides />
+      <h2 className="font-heading text-sm font-semibold tracking-wide text-slate-400 uppercase">Your broadcasts</h2>
       {q.isError && <p className="text-sm text-rose-300">Could not load your rides.</p>}
       {q.data && q.data.length === 0 && <EmptyState testId="my-rides-empty" title="No rides yet" body="Broadcast your first ride to start matching." cta={{ to: "/broadcast", label: "Broadcast a ride" }} />}
       <div className="space-y-3">

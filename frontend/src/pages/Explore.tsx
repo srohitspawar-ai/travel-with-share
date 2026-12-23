@@ -1,16 +1,7 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
-import { Show, SignInButton, useUser } from "@clerk/react";
-import { useQuery } from "@tanstack/react-query";
+import { Link, Navigate } from "react-router-dom";
+import { Show, SignInButton } from "@clerk/react";
 import { ArrowRight, Calculator, GitFork, Plane, Radio, Route, ShieldCheck, Train } from "lucide-react";
-import { apiGet } from "@/lib/api";
 import { APP_NAME } from "@/lib/format";
-import RideCard, { EmptyState } from "@/components/RideCard";
-import InterestButton from "@/components/InterestButton";
-import { cn } from "@/lib/utils";
-import { PARTICIPATION } from "@/lib/format";
-import type { Participation } from "@/lib/types";
-import type { Connection, Ride } from "@/lib/types";
 
 function Landing() {
   return (
@@ -66,95 +57,11 @@ function Landing() {
   );
 }
 
-function Dashboard() {
-  const { user } = useUser();
-  const mine = useQuery({ queryKey: ["rides", "mine"], queryFn: () => apiGet<Ride[]>("/rides/mine") });
-  const [kind, setKind] = useState<"all" | "organisers" | "joiners">("all");
-  const open = useQuery({ queryKey: ["rides", "open", kind], queryFn: () => apiGet<Ride[]>(`/rides/open${kind === "all" ? "" : `?kind=${kind}`}`) });
-  const conns = useQuery({ queryKey: ["connections", "all"], queryFn: () => apiGet<Connection[]>("/connections?box=all") });
-
-  const active = (mine.data ?? []).filter((r) => r.status === "active" || r.status === "full");
-  const next = active.length ? [...active].sort((a, b) => a.departure_at.localeCompare(b.departure_at))[0] : null;
-  const needsMe = (conns.data ?? []).filter(
-    (c) => (c.status === "pending" && c.host_id === user?.id) || (c.status === "accepted" && c.fare_proposal && !c.fare_agreed_by.includes(user?.id ?? "")),
-  ).length;
-
-  return (
-    <div className="space-y-6" data-testid="explore-page">
-      <section className="space-y-1">
-        <p className="text-sm text-slate-400">Hello{user?.firstName ? `, ${user.firstName}` : ""}</p>
-        <h1 className="font-heading text-2xl font-extrabold text-white">Where are you heading?</h1>
-      </section>
-
-      <div className="grid grid-cols-2 gap-2">
-        {(["will_book", "booked", "join", "own_car"] as Participation[]).map((p) => (
-          <Link key={p} to={p === "join" ? "/" : `/broadcast?as=${p}`} data-testid={`explore-quick-${p}`} className="rounded-xl border border-slate-800 bg-[#111827] p-3 text-sm transition-colors hover:border-sky-500/60">
-            <span className="font-semibold text-white">{PARTICIPATION[p].title}</span>
-            <span className="block text-[11px] text-slate-400">{PARTICIPATION[p].short}</span>
-          </Link>
-        ))}
-      </div>
-
-      <Link to="/broadcast" data-testid="explore-broadcast-cta" className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-sky-600 to-sky-500 p-4 text-white shadow-lg shadow-sky-900/30 transition-transform active:scale-[0.99]">
-        <div>
-          <p className="font-heading text-lg font-bold">Broadcast a ride</p>
-          <p className="text-sm text-sky-100">From an airport, station, bus stop, home or office</p>
-        </div>
-        <Radio className="size-7" />
-      </Link>
-
-      <div className="grid grid-cols-2 gap-3">
-        <div data-testid="explore-active-rides-count" className="rounded-2xl border border-slate-800 bg-[#111827] p-3">
-          <p className="text-xs text-slate-400">My active rides</p>
-          <p className="font-heading text-2xl font-bold">{mine.isError ? "—" : active.length}</p>
-        </div>
-        <Link to="/requests" data-testid="explore-action-needed-count" className="rounded-2xl border border-slate-800 bg-[#111827] p-3 transition-colors hover:border-slate-600">
-          <p className="text-xs text-slate-400">Requests need you</p>
-          <p className="font-heading text-2xl font-bold text-amber-300">{conns.isError ? "—" : needsMe}</p>
-        </Link>
-      </div>
-
-      {next && (
-        <section className="space-y-2">
-          <h2 className="font-heading text-sm font-semibold tracking-wide text-slate-400 uppercase">Your next ride</h2>
-          <RideCard
-            ride={next}
-            testId="explore-next-ride-card"
-            action={
-              <Link to={`/matches?ride=${next.id}`} data-testid="explore-next-ride-matches-link" className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 text-sm font-semibold text-white transition-colors hover:bg-emerald-400">
-                See matches <ArrowRight className="size-4" />
-              </Link>
-            }
-          />
-        </section>
-      )}
-
-      <section className="space-y-2">
-        <h2 className="font-heading text-sm font-semibold tracking-wide text-slate-400 uppercase">Who's going your way?</h2>
-        <div className="flex flex-wrap gap-1.5">
-          {([["all", "Everyone"], ["organisers", "Booking / booked / driving"], ["joiners", "Looking to join"]] as const).map(([k, l]) => (
-            <button key={k} type="button" data-testid={`explore-filter-${k}`} onClick={() => setKind(k)} className={cn("min-h-9 rounded-full border px-3 text-xs font-medium transition-colors", kind === k ? "border-sky-500 bg-sky-500/15 text-sky-300" : "border-slate-700 text-slate-400")}>{l}</button>
-          ))}
-        </div>
-        {open.isError && <p className="text-sm text-slate-400">Could not load broadcasts right now.</p>}
-        {open.data && open.data.length === 0 && (
-          <EmptyState testId="explore-open-empty" title="No broadcasts yet" body="Be the first — broadcast your ride and anyone heading the same way can find you." cta={{ to: "/broadcast", label: "Broadcast now" }} />
-        )}
-        <div className="space-y-3">
-          {open.data?.map((r) => (
-            <RideCard key={r.id} ride={r} invite testId={`explore-open-ride-${r.id}`} action={<InterestButton ride={r} testId={`explore-interest-${r.id}`} />} />
-          ))}
-        </div>
-      </section>
-    </div>
-  );
-}
-
 export default function Explore() {
   return (
     <>
       <Show when="signed-in">
-        <Dashboard />
+        <Navigate to="/" replace />
       </Show>
       <Show when="signed-out">
         <Landing />
