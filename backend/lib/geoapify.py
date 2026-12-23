@@ -10,6 +10,7 @@ from typing import Optional
 import httpx
 
 AUTOCOMPLETE = "https://api.geoapify.com/v1/geocode/autocomplete"
+REVERSE = "https://api.geoapify.com/v1/geocode/reverse"
 
 # httpx logs full request URLs at INFO, and Geoapify takes its key in the URL.
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -54,6 +55,18 @@ async def nearby(kind: str, lat: float, lng: float, radius_km: int, limit: int) 
         {"lat": p["lat"], "lon": p["lon"], "tags": {**(p.get("datasource", {}).get("raw") or {}), "name": p.get("name", "")}}
         for p in (f["properties"] for f in res.json().get("features", []))
     ]
+
+
+async def reverse_place(lat: float, lng: float) -> Optional[dict]:
+    res = await _client.get(REVERSE, params={"lat": lat, "lon": lng, "lang": "en", "format": "json", "apiKey": _key()})
+    if res.status_code != 200:
+        raise GeoapifyError(f"Geoapify reverse failed ({res.status_code})")
+    results = res.json().get("results", [])
+    if not results:
+        return None
+    r = results[0]
+    label = r.get("formatted") or f"{lat:.5f}, {lng:.5f}"
+    return {"label": label, "name": r.get("name") or label.split(",")[0], "lat": lat, "lng": lng, "place_type": _place_type(r.get("category", ""))}
 
 
 async def search_places(q: str, near: Optional[tuple[float, float]] = None, limit: int = 6) -> list[dict]:
