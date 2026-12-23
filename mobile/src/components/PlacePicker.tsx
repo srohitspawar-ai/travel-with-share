@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { useMutation } from "@tanstack/react-query";
 import * as Location from "expo-location";
 import { Feather } from "@expo/vector-icons";
@@ -9,6 +9,7 @@ import { C, tint } from "@/lib/theme";
 import { toast } from "@/lib/toast";
 import type { GeoPoint, Place, PlaceResult, PlaceType } from "@/lib/types";
 import { Btn, Chip, Field, Row, styles, T } from "./ui";
+import { NEARBY, samePoint, useNearby } from "./useNearby";
 
 const TYPES = Object.keys(PLACE_TYPE_LABELS) as PlaceType[];
 
@@ -22,6 +23,7 @@ export function resultToPlace(r: PlaceResult): Place {
 
 export default function PlacePicker({ id, title, accent, value, onChange, pickingOnMap, onPickOnMap, near }: { id: string; title: string; accent: string; value: Place | null; onChange: (p: Place | null) => void; pickingOnMap?: boolean; onPickOnMap?: () => void; near?: GeoPoint | null }) {
   const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
   const search = useMutation({
     mutationFn: (query: string) => apiGet<PlaceResult[]>(`/geo/search?q=${encodeURIComponent(query)}${near ? `&lat=${near.lat}&lng=${near.lng}` : ""}`),
     onError: (e) => toast.error(errorMessage(e, "Place search failed")),
@@ -36,6 +38,7 @@ export default function PlacePicker({ id, title, accent, value, onChange, pickin
     onSuccess: (r) => onChange(resultToPlace(r)),
     onError: () => toast.error("Could not read your location — allow location access or search instead"),
   });
+  const nearby = useNearby(value, onChange);
   const run = () => {
     if (q.trim().length >= 2) search.mutate(q.trim());
   };
@@ -51,15 +54,34 @@ export default function PlacePicker({ id, title, accent, value, onChange, pickin
           <Row style={{ alignItems: "flex-start" }}>
             <Feather name="map-pin" size={16} color={accent} style={{ marginTop: 2 }} />
             <T testID={`${id}-selected-label`} style={{ flex: 1 }}>{value.label}</T>
-            <Pressable testID={`${id}-clear-button`} accessibilityLabel="Change place" onPress={() => onChange(null)} hitSlop={10}>
+            <Pressable testID={`${id}-clear-button`} accessibilityLabel="Change place" onPress={() => { nearby.reset(); onChange(null); }} hitSlop={10}>
               <Feather name="x" size={18} color={C.muted} />
             </Pressable>
           </Row>
           <View style={styles.wrapRow}>
             {TYPES.map((t) => (
-              <Chip key={t} testID={`${id}-type-${t}`} label={PLACE_TYPE_LABELS[t]} active={value.place_type === t} onPress={() => onChange({ ...value, place_type: t })} />
+              <Chip key={t} testID={`${id}-type-${t}`} label={PLACE_TYPE_LABELS[t]} active={value.place_type === t} onPress={() => nearby.pickType(t)} />
             ))}
           </View>
+          {nearby.loading ? <T v="tiny">Searching nearby…</T> : null}
+          {nearby.message ? <T v="tiny" testID={`${id}-nearby-message`} color={C.amber}>{nearby.message}</T> : null}
+          {nearby.list ? (
+            <View testID={`${id}-nearby-select`} style={{ borderWidth: 1, borderColor: C.line, borderRadius: 14, overflow: "hidden" }}>
+              <Pressable testID={`${id}-nearby-toggle`} accessibilityLabel={`Choose from nearby ${NEARBY[nearby.list.type].plural}`} onPress={() => setOpen(!open)} style={{ padding: 12, flexDirection: "row", gap: 8, alignItems: "center" }}>
+                <T style={{ flex: 1 }}>{`${nearby.list.items.length} nearby ${NEARBY[nearby.list.type].plural}`}</T>
+                <Feather name={open ? "chevron-up" : "chevron-down"} size={18} color={C.muted} />
+              </Pressable>
+              {open ? (
+                <ScrollView nestedScrollEnabled style={{ maxHeight: 240 }}>
+                  {nearby.list.items.map((p, i) => (
+                    <Pressable key={`${p.lat},${p.lng}`} testID={`${id}-nearby-option-${i}`} onPress={() => { nearby.choose(i); setOpen(false); }} style={{ padding: 12, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: samePoint(p, value) ? tint(C.sky, 0.15) : C.input }}>
+                      <T v="small">{`${p.name} · ${p.distance_km} km`}</T>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              ) : null}
+            </View>
+          ) : null}
         </View>
       ) : (
         <>

@@ -218,6 +218,10 @@ export interface PlaceResult {
   place_type: PlaceType;
 }
 
+export interface NearbyPlace extends PlaceResult {
+  distance_km: number;
+}
+
 export interface ArrivalInfo {
   kind: "flight" | "train";
   number: string;
