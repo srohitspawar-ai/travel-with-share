@@ -88,7 +88,7 @@ function Dashboard() {
 
       <div className="grid grid-cols-2 gap-2">
         {(["will_book", "booked", "join", "own_car"] as Participation[]).map((p) => (
-          <Link key={p} to={`/broadcast?as=${p}`} data-testid={`explore-quick-${p}`} className="rounded-xl border border-slate-800 bg-[#111827] p-3 text-sm transition-colors hover:border-sky-500/60">
+          <Link key={p} to={p === "join" ? "/" : `/broadcast?as=${p}`} data-testid={`explore-quick-${p}`} className="rounded-xl border border-slate-800 bg-[#111827] p-3 text-sm transition-colors hover:border-sky-500/60">
             <span className="font-semibold text-white">{PARTICIPATION[p].title}</span>
             <span className="block text-[11px] text-slate-400">{PARTICIPATION[p].short}</span>
           </Link>
