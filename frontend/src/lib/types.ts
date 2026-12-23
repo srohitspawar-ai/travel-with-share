@@ -34,6 +34,7 @@ export interface RouteInfo {
 }
 
 export interface RideCreate {
+  vehicle_type?: "car" | "bike";
   owner_name: string;
   participation: Participation;
   mode: RideMode;
@@ -71,6 +72,7 @@ export interface Ride {
   estimated_fare: number | null;
   fuel_cost_per_km: number | null;
   vehicle_note: string | null;
+  vehicle_type?: "car" | "bike";
   preferences: RidePreferences;
   currency: string;
   route: RouteInfo;
