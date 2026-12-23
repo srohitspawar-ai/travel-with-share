@@ -25,6 +25,7 @@ export default function Broadcast() {
   const router = useRouter();
   const qc = useQueryClient();
   const params = useLocalSearchParams<{ as?: string }>();
+  const blocker = useQuery({ queryKey: ["rides", "blocker"], queryFn: () => apiGet<{ reason: string | null }>("/rides/blocker") });
   const defaultName = useDisplayName();
   const [name, setName] = useState(defaultName);
   const [participation, setParticipation] = useState<Participation>("will_book");
@@ -158,6 +159,14 @@ export default function Broadcast() {
   const points = useMemo(() => [...(pickup ? [{ point: pickup.point, color: C.sky, label: "Pickup" }] : []), ...(destination ? [{ point: destination.point, color: C.emerald, label: "Destination" }] : [])], [pickup, destination]);
   const circles = useMemo(() => [...(pickup ? [{ center: pickup.point, radius_m: pickupRadius, color: C.sky }] : []), ...(destination ? [{ center: destination.point, radius_m: destRadius, color: C.emerald }] : [])], [pickup, destination, pickupRadius, destRadius]);
   const lines = useMemo(() => (route.data ? [{ coords: route.data.geometry, color: C.sky, dashed: route.data.source === "estimate" }] : []), [route.data]);
+
+  if (blocker.data?.reason)
+    return (
+      <Screen testID="broadcast-screen">
+        <Notice color={C.amber} testID="broadcast-blocked">{blocker.data.reason}</Notice>
+        <Btn label="Go to My rides" onPress={() => router.push("/more")} />
+      </Screen>
+    );
 
   return (
     <Screen testID="broadcast-screen">

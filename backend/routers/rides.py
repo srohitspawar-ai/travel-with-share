@@ -12,6 +12,7 @@ from lib.db import db
 from lib.matching import breakdown, radius_query
 from lib.notify import announce_matches, notify, release_due_rides
 from lib.osm import road_route
+from lib.busy import publish_block
 from lib.resplit import resplit
 from lib.seats import release
 from lib.fare import calculate
@@ -56,6 +57,9 @@ async def broadcast_ride(body: RideCreate, user: dict = Depends(require_user)):
     if (body.pickup.point.lat, body.pickup.point.lng) == (body.destination.point.lat, body.destination.point.lng):
         raise HTTPException(status_code=400, detail="Pickup and destination must be different")
 
+    if reason := await publish_block(user["user_id"]):
+        raise HTTPException(status_code=409, detail=reason)
+
     gender = await gender_of(user["user_id"])
     if body.women_only and gender != "female":
         raise HTTPException(status_code=400, detail="Women-only rides can be broadcast by women — set your profile first")
@@ -96,6 +100,12 @@ async def broadcast_ride(body: RideCreate, user: dict = Depends(require_user)):
     if ride.visible_from is None:
         await announce_matches(ride)
     return ride
+
+
+@router.get("/blocker")
+async def publish_blocker(user: dict = Depends(require_user)) -> dict:
+    """Why this user cannot publish right now, or null."""
+    return {"reason": await publish_block(user["user_id"])}
 
 
 @router.get("/mine", response_model=list[Ride])
@@ -329,6 +339,10 @@ async def _complete_connections(ride: Ride, user_id: str) -> None:
     for oc in confirmed:
         other_id = oc["host_id"] if oc["requester_id"] == user_id else oc["requester_id"]
         await notify(other_id, "completed", f"{ride.owner_name} marked the ride completed", "Open the journey to rate your co-traveller.", f"/requests/{oc['id']}")
+        # When the vehicle's ride is over, the passenger's is too, so they are free for the next one.
+        if (oc.get("vehicle_ride_id") or oc["to_ride"]["id"]) == ride.id:
+            passenger = oc["from_ride"]["id"] if oc["to_ride"]["id"] == ride.id else oc["to_ride"]["id"]
+            await db.rides.update_one({"id": passenger, "status": {"$in": ["active", "full"]}}, {"$set": {"status": "completed"}})
     await db.connections.update_many(
         _ride_connections(ride.id, ["pending", "accepted"]), {"$set": {"status": "cancelled", "updated_at": utcnow()}}
     )
