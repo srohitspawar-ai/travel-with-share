@@ -8,9 +8,7 @@ import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { errorMessage, PLACE_TYPE_LABELS } from "@/lib/format";
 import type { GeoPoint, NearbyPlace, Place, PlaceResult, PlaceType } from "@/lib/types";
-import { isNearbyType, NEARBY, NEARBY_TYPES, type NearbyType, samePoint, useNearby } from "@/components/useNearby";
-
-const TYPES = Object.keys(PLACE_TYPE_LABELS) as PlaceType[];
+import { NEARBY, NEARBY_TYPES, type NearbyType, samePoint, useNearby } from "@/components/useNearby";
 
 export function reversePlace(p: GeoPoint) {
   return apiGet<PlaceResult>(`/geo/reverse?lat=${p.lat}&lng=${p.lng}`);
@@ -69,13 +67,8 @@ export default function PlacePicker({
     return resultToPlace(first);
   };
 
-  const pickType = (type: PlaceType) => {
+  const pickType = (type: NearbyType) => {
     search.reset();
-    if (!isNearbyType(type)) {
-      nearby.reset();
-      if (value) onChange({ ...value, place_type: type });
-      return;
-    }
     setWanted(type);
     const here = nearby.around;
     const text = q.trim();
@@ -110,15 +103,15 @@ export default function PlacePicker({
         {title}
       </div>
 
-      {(value || showNearby) && (
+      {showNearby && (
         <div className="flex flex-wrap gap-1.5" data-testid={`${id}-types`}>
-          {(value ? TYPES : NEARBY_TYPES).map((t) => (
+          {NEARBY_TYPES.map((t) => (
             <button
               key={t}
               type="button"
               data-testid={`${id}-type-${t}`}
               aria-pressed={active === t}
-              onClick={() => (showNearby ? pickType(t) : value && onChange({ ...value, place_type: t }))}
+              onClick={() => pickType(t)}
               className={cn(
                 "min-h-9 rounded-full border px-3 text-xs font-medium transition-colors",
                 active === t ? "border-sky-500 bg-sky-500/15 text-sky-300" : "border-slate-700 text-slate-400 hover:text-slate-200",

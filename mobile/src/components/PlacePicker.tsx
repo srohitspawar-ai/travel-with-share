@@ -9,9 +9,7 @@ import { C, tint } from "@/lib/theme";
 import { toast } from "@/lib/toast";
 import type { GeoPoint, Place, PlaceResult, PlaceType } from "@/lib/types";
 import { Btn, Chip, Field, Row, styles, T } from "./ui";
-import { isNearbyType, NEARBY, NEARBY_TYPES, type NearbyType, samePoint, useNearby } from "./useNearby";
-
-const TYPES = Object.keys(PLACE_TYPE_LABELS) as PlaceType[];
+import { NEARBY, NEARBY_TYPES, type NearbyType, samePoint, useNearby } from "./useNearby";
 
 export function reversePlace(p: GeoPoint) {
   return apiGet<PlaceResult>(`/geo/reverse?lat=${p.lat}&lng=${p.lng}`);
@@ -48,13 +46,8 @@ export default function PlacePicker({ id, title, accent, value, onChange, pickin
     return resultToPlace(first);
   };
 
-  const pickType = (type: PlaceType) => {
+  const pickType = (type: NearbyType) => {
     search.reset();
-    if (!isNearbyType(type)) {
-      nearby.reset();
-      if (value) onChange({ ...value, place_type: type });
-      return;
-    }
     setWanted(type);
     const here = nearby.around;
     const text = q.trim();
@@ -88,10 +81,10 @@ export default function PlacePicker({ id, title, accent, value, onChange, pickin
         <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: accent }} />
         <T v="h3">{title}</T>
       </Row>
-      {value || showNearby ? (
+      {showNearby ? (
         <View style={styles.wrapRow}>
-          {(value ? TYPES : NEARBY_TYPES).map((t) => (
-            <Chip key={t} testID={`${id}-type-${t}`} label={PLACE_TYPE_LABELS[t]} active={active === t} onPress={() => (showNearby ? pickType(t) : value && onChange({ ...value, place_type: t }))} />
+          {NEARBY_TYPES.map((t) => (
+            <Chip key={t} testID={`${id}-type-${t}`} label={PLACE_TYPE_LABELS[t]} active={active === t} onPress={() => pickType(t)} />
           ))}
         </View>
       ) : null}
