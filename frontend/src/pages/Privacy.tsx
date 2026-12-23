@@ -20,7 +20,7 @@ export default function Privacy() {
       <ul className="list-disc space-y-1 pl-5">
         <li><b>Account:</b> your name, email address and profile photo from your sign-in (email or Google).</li>
         <li><b>Rides you broadcast:</b> pickup and destination places, departure time, seats, fare details, vehicle note and optional flight/train number.</li>
-        <li><b>Location:</b> only when you tap "Use my location" to set a pickup point, or "Share my live location" on a shared ride. Live location is seen only by your ride partner, only while that page is open; we keep just your latest position, removed when you stop (or automatically within about an hour). We do not track your location in the background.</li>
+        <li><b>Location:</b> only when you tap "Use my location" to set a pickup point, or "Share my live location" on a shared ride. Live location is seen only by your ride partner, only while that page is open; we keep just your latest position, removed when you stop (or automatically within about an hour). We use it to complete the ride when you reach the drop place. We do not track your location in the background.</li>
         <li><b>Gender (optional, self-declared):</b> used only to offer women-only rides.</li>
         <li><b>Requests, chat messages and ratings</b> you exchange with other travellers.</li>
         <li><b>Alert token:</b> from the installed app, or from your browser if you turn on phone alerts.</li>
