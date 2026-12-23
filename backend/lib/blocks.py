@@ -1,7 +1,6 @@
 """Blocking works both ways: neither traveller sees or can contact the other."""
 
 from lib.db import db
-from lib.notify import notify
 
 
 async def blocked_ids(user_id: str) -> list[str]:
@@ -11,6 +10,8 @@ async def blocked_ids(user_id: str) -> list[str]:
 
 async def cancel_parcels_between(a: str, b: str) -> None:
     """End parcels that are not picked up yet. A parcel already in the carrier's hands stays."""
+    from lib.notify import notify  # imported here: lib.notify itself imports this file
+
     pair = {"$or": [{"sender_id": a, "carrier_id": b}, {"sender_id": b, "carrier_id": a}], "status": {"$in": ["requested", "accepted"]}}
     for p in await db.parcels.find(pair, {"_id": 0, "id": 1}).to_list(50):
         before = await db.parcels.find_one_and_update({"id": p["id"], "status": {"$in": ["requested", "accepted"]}}, {"$set": {"status": "cancelled"}})
