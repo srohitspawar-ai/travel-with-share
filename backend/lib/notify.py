@@ -10,10 +10,10 @@ from models.rides import Notification, Ride, utcnow
 logger = logging.getLogger(__name__)
 
 
-async def notify(user_id: str, kind: str, title: str, body: str, link: str) -> None:
+async def notify(user_id: str, kind: str, title: str, body: str, link: str, ride_id: str | None = None) -> None:
     try:
         await db.notifications.insert_one(
-            Notification(user_id=user_id, kind=kind, title=title, body=body, link=link).model_dump()
+            Notification(user_id=user_id, kind=kind, title=title, body=body, link=link, ride_id=ride_id).model_dump()
         )
     except Exception:  # alerts are best-effort — never fail the user's action
         logger.exception("notify failed")
@@ -62,6 +62,7 @@ async def announce_matches(ride: Ride) -> int:
             other.owner_id, "match", f"New match: {ride.owner_name}",
             f"Heading to {_short(ride.destination.label)} · {round(bd.route_overlap_pct)}% route overlap",
             f"/matches?ride={other.id}",
+            ride_id=ride.id,
         )
     if count:
         await notify(

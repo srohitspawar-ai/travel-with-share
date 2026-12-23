@@ -14,9 +14,46 @@ router = APIRouter(prefix="/notifications", tags=["notifications"])
 async def list_notifications(user: dict = Depends(require_user)):
     await release_due_rides()
     uid = user["user_id"]
-    docs = await db.notifications.find({"user_id": uid}, {"_id": 0}).sort("created_at", -1).to_list(50)
-    unread = await db.notifications.count_documents({"user_id": uid, "read": False})
-    return NotificationList(unread=unread, items=[Notification(**d) for d in docs])
+    # Read alerts are not shown again; neither are old alerts about a ride that is over.
+    docs = await db.notifications.find({"user_id": uid, "read": False}, {"_id": 0}).sort("created_at", -1).to_list(200)
+    docs = await _current(docs)
+    return NotificationList(unread=len(docs), items=[Notification(**d) for d in docs[:50]])
+
+
+def _after(link: str, prefix: str) -> str | None:
+    return link[len(prefix):] if link.startswith(prefix) else None
+
+
+async def _current(docs: list[dict]) -> list[dict]:
+    """Drop alerts about cancelled or deleted rides and requests. The alert saying so is kept."""
+    conn_ids = [c for d in docs if (c := _after(d["link"], "/requests/"))]
+    conns = []
+    if conn_ids:
+        conns = await db.connections.find(
+            {"id": {"$in": conn_ids}}, {"_id": 0, "id": 1, "status": 1, "from_ride.id": 1, "to_ride.id": 1}
+        ).to_list(200)
+    ride_ids = [r for d in docs for r in (_after(d["link"], "/matches?ride="), d.get("ride_id")) if r]
+    ride_ids += [c[side]["id"] for c in conns for side in ("from_ride", "to_ride")]
+    gone, deleted = set(), set()
+    if ride_ids:
+        async for r in db.rides.find({"id": {"$in": ride_ids}}, {"_id": 0, "id": 1, "status": 1, "deleted_at": 1}):
+            if r.get("deleted_at"):
+                deleted.add(r["id"])
+            if r.get("deleted_at") or r.get("status") == "cancelled":
+                gone.add(r["id"])
+    closed = {
+        c["id"] for c in conns
+        if c["status"] in ("cancelled", "declined") or {c["from_ride"]["id"], c["to_ride"]["id"]} & deleted
+    }
+    return [
+        d for d in docs
+        if d["kind"] in ("cancelled", "declined")
+        or not (
+            _after(d["link"], "/requests/") in closed
+            or _after(d["link"], "/matches?ride=") in gone
+            or d.get("ride_id") in gone
+        )
+    ]
 
 
 @router.post("/read-all", response_model=NotificationList)

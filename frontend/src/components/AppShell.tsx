@@ -26,7 +26,7 @@ function RequestsDot() {
   const n = data.filter((c) => c.status === "pending" || c.status === "accepted").length;
   if (!n) return null;
   return (
-    <span data-testid="nav-requests-badge" className="absolute -top-1 right-2 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[10px] font-semibold leading-4 text-white">
+    <span data-testid="nav-requests-badge" className="absolute -top-1.5 left-3 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[10px] font-semibold leading-4 text-white">
       {n}
     </span>
   );
@@ -88,9 +88,11 @@ export default function AppShell() {
                   )
                 }
               >
-                <Icon className="size-5" />
+                <span className="relative">
+                  <Icon className="size-5" />
+                  {id === "requests" && <RequestsDot />}
+                </span>
                 {label}
-                {id === "requests" && <RequestsDot />}
               </NavLink>
             ))}
           </div>

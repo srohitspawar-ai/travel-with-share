@@ -43,7 +43,7 @@ export default function Notifications() {
       {unread > 0 ? <Btn testID="notifications-mark-all-read" label="Mark all read" icon="check" variant="outline" onPress={() => markAll.mutate()} /> : null}
       {q.isLoading ? <Loading /> : null}
       {q.isError ? <T v="small">Alerts are unavailable right now.</T> : null}
-      {q.data?.items.length === 0 ? <Empty testID="notifications-empty" title="No alerts yet" body="New matches, requests and messages will appear here." /> : null}
+      {q.data?.items.length === 0 ? <Empty testID="notifications-empty" title="No new alerts" body="New matches, requests and messages will appear here." /> : null}
       <View testID="notifications-list" style={{ gap: 8 }}>
         {q.data?.items.map((n) => (
           <Pressable

@@ -70,7 +70,7 @@ export default function NotificationBell() {
           )}
         </div>
         <ul data-testid="notifications-list" className="max-h-96 overflow-y-auto">
-          {q.data?.items.length === 0 && <li className="p-4 text-center text-sm text-slate-400">No alerts yet. New matches and requests will appear here.</li>}
+          {q.data?.items.length === 0 && <li className="p-4 text-center text-sm text-slate-400">No new alerts.</li>}
           {q.isError && <li className="p-4 text-center text-sm text-slate-400">Alerts are unavailable right now.</li>}
           {q.data?.items.map((n) => {
             const Icon = ICONS[n.kind] ?? Bell;
