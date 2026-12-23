@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUser } from "@clerk/react";
 import { toast } from "sonner";
-import { ChevronDown, Loader2, Plane, Radio, TrainFront } from "lucide-react";
+import { CalendarClock, Car, CarTaxiFront, Check, ChevronDown, Loader2, Plane, UserPlus, Radio, TrainFront } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import MapView from "@/components/MapView";
@@ -27,6 +28,22 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <h2 className="font-heading text-sm font-bold tracking-wide text-slate-300 uppercase">{title}</h2>
       {children}
     </section>
+  );
+}
+
+const PARTICIPATION_ICONS = {
+  will_book: { Icon: CalendarClock, style: "bg-amber-500/15 text-amber-300" },
+  booked: { Icon: CarTaxiFront, style: "bg-sky-500/15 text-sky-300" },
+  join: { Icon: UserPlus, style: "bg-fuchsia-500/15 text-fuchsia-300" },
+  own_car: { Icon: Car, style: "bg-emerald-500/15 text-emerald-300" },
+};
+
+function ParticipationIcon({ p }: { p: Participation }) {
+  const { Icon, style } = PARTICIPATION_ICONS[p];
+  return (
+    <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", style)}>
+      <Icon className="size-5" />
+    </span>
   );
 }
 
@@ -101,6 +118,8 @@ export default function Broadcast() {
   const profile = useProfile();
   const isWoman = profile.data?.gender === "female";
   const [womenOnly, setWomenOnly] = useState(false);
+
+  const showMap = useCallback((el: HTMLDivElement | null) => el?.scrollIntoView({ block: "nearest" }), []);
 
   const live = useMutation({
     mutationFn: () => apiGet<FlightStatus>(`/travel/flight-status?flight=${encodeURIComponent(arrivalNumber.trim())}&date=${arrivalAt.slice(0, 10)}`),
@@ -213,45 +232,29 @@ export default function Broadcast() {
         <p className="text-sm text-slate-400">Broadcast your journey — let's travel together and share the fare!</p>
       </div>
 
-      <div className="sticky top-14 z-[500] -mx-4 bg-[#090D14]/95 px-4 pb-2 backdrop-blur">
-        <MapView
-          testId="broadcast-map"
-          className={cn("h-56 transition-shadow", picking && "ring-2 ring-amber-500")}
-          points={points}
-          circles={[
-            ...(pickup ? [{ center: pickup.point, radius_m: pickupRadius, color: "#0EA5E9" }] : []),
-            ...(destination ? [{ center: destination.point, radius_m: destRadius, color: "#10B981" }] : []),
-          ]}
-          lines={route.data ? [{ coords: route.data.geometry, color: "#0EA5E9", dashed: route.data.source === "estimate" }] : []}
-          onMapClick={picking ? (p) => mapPick.mutate(p) : undefined}
-        />
-        <p data-testid="broadcast-route-summary" className="mt-1.5 text-xs text-slate-400">
-          {mapPick.isPending
-            ? "Identifying the spot…"
-            : picking
-              ? `Tap the map to set the ${picking}`
-              : route.data
-                ? `${formatKm(route.data.distance_km)} · ~${Math.round(route.data.duration_min)} min by road${route.data.source === "estimate" ? " (estimated — routing unavailable)" : ""}`
-                : "Choose pickup and destination to preview the route"}
-        </p>
-      </div>
-
       <Section title="How are you travelling?">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {PARTICIPATIONS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              data-testid={`broadcast-participation-${p}`}
-              aria-pressed={participation === p}
-              onClick={() => chooseParticipation(p)}
-              className={cn("min-h-14 rounded-xl border px-3 py-2 text-left text-sm transition-colors", participation === p ? "border-sky-500 bg-sky-500/15 text-sky-100" : "border-slate-700 text-slate-300 hover:border-slate-500")}
-            >
-              <span className="font-semibold">{PARTICIPATION[p].title}</span>
-              <span className="block text-[11px] text-slate-400">{PARTICIPATION[p].short}</span>
-            </button>
-          ))}
-        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger data-testid="broadcast-participation-select" className="flex w-full items-center gap-3 rounded-xl border border-sky-500/60 bg-gradient-to-r from-sky-500/20 to-emerald-500/10 p-3 text-left transition-colors hover:border-sky-400">
+            <ParticipationIcon p={participation} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-white">{PARTICIPATION[participation].title}</span>
+              <span className="block text-[11px] text-slate-400">{PARTICIPATION[participation].short}</span>
+            </span>
+            <ChevronDown className="size-5 shrink-0 text-sky-300" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="z-[600] p-1.5">
+            {PARTICIPATIONS.map((p) => (
+              <DropdownMenuItem key={p} data-testid={`broadcast-participation-${p}`} onClick={() => chooseParticipation(p)} className="gap-3 rounded-lg p-2.5">
+                <ParticipationIcon p={p} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">{PARTICIPATION[p].title}</span>
+                  <span className="block text-[11px] text-slate-400">{PARTICIPATION[p].short}</span>
+                </span>
+                {participation === p && <Check className="size-4 text-sky-400" />}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
         {participation === "own_car" && (
           <div className="space-y-2">
             <p className="text-sm font-medium text-slate-200">What are you driving?</p>
@@ -282,6 +285,30 @@ export default function Broadcast() {
       <Section title="Route">
         <PlacePicker id="pickup" title="Pickup" accent="#0EA5E9" value={pickup} onChange={setPickup} pickingOnMap={picking === "pickup"} onPickOnMap={() => setPicking(picking === "pickup" ? null : "pickup")} near={destination?.point} />
         <PlacePicker id="destination" title="Destination" accent="#10B981" value={destination} onChange={setDestination} pickingOnMap={picking === "destination"} onPickOnMap={() => setPicking(picking === "destination" ? null : "destination")} near={pickup?.point} />
+        {picking && (
+          <div ref={showMap} className="scroll-mb-24 space-y-1.5">
+            <MapView
+              testId="broadcast-map"
+              className="h-72 ring-2 ring-amber-500"
+              points={points}
+              circles={[
+                ...(pickup ? [{ center: pickup.point, radius_m: pickupRadius, color: "#0EA5E9" }] : []),
+                ...(destination ? [{ center: destination.point, radius_m: destRadius, color: "#10B981" }] : []),
+              ]}
+              lines={route.data ? [{ coords: route.data.geometry, color: "#0EA5E9", dashed: route.data.source === "estimate" }] : []}
+              onMapClick={(p) => mapPick.mutate(p)}
+            />
+            <div className="flex items-center justify-between gap-2 text-xs text-amber-300">
+              <span>{mapPick.isPending ? "Identifying the spot…" : `Tap the map to set the ${picking}`}</span>
+              <button type="button" data-testid="broadcast-map-close" onClick={() => setPicking(null)} className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-slate-300 hover:text-white">Close map</button>
+            </div>
+          </div>
+        )}
+        {route.data && (
+          <p data-testid="broadcast-route-summary" className="text-xs text-slate-400">
+            {formatKm(route.data.distance_km)} · ~{Math.round(route.data.duration_min)} min by road{route.data.source === "estimate" ? " (estimated — routing unavailable)" : ""}
+          </p>
+        )}
       </Section>
 
       <Collapsible title="Arriving by flight or train?" note={arrivalOn ? "Arrival mode is on" : "Optional"}>

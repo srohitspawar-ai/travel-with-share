@@ -80,6 +80,7 @@ export default function MapView({
       <MapContainer center={INDIA_CENTER} zoom={5} className="h-full w-full" scrollWheelZoom={false} attributionControl>
         <TileLayer
           key={tiles.url}
+          className={tiles === OSM_TILES ? "osm-dark" : ""}
           attribution={tiles.attribution}
           url={tiles.url}
           maxZoom={19}
