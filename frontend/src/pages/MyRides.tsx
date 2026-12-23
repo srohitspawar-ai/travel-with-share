@@ -39,16 +39,17 @@ export default function MyRides() {
             ride={r}
             testId={`my-ride-${r.id}`}
             action={
-              r.status === "active" || r.status === "full" ? (
+              <div className="space-y-2">
+              {(r.status === "active" || r.status === "full") ? (
                 <div className="space-y-2">
                 {r.status === "active" && <ShareRideButton id={r.id} participation={r.participation} from={r.pickup.label} to={r.destination.label} testId={`my-ride-share-${r.id}`} />}
                 <div className="flex gap-2">
                   <Link to={`/matches?ride=${r.id}`} data-testid={`my-ride-matches-${r.id}`} className="flex h-10 flex-1 items-center justify-center rounded-lg bg-emerald-500 text-sm font-semibold text-white transition-colors hover:bg-emerald-400">Matches</Link>
                   <Button data-testid={`my-ride-complete-${r.id}`} variant="outline" disabled={update.isPending} onClick={() => update.mutate({ id: r.id, body: { status: "completed" } })} className="h-10 border-slate-700">Completed</Button>
-                  <Button data-testid={`my-ride-cancel-${r.id}`} variant="ghost" disabled={update.isPending} onClick={() => update.mutate({ id: r.id, body: { status: "cancelled" } })} className="h-10 text-rose-300">Cancel</Button>
                 </div>
                 </div>
-              ) : undefined
+              ) : null}
+              </div>
             }
           />
         ))}

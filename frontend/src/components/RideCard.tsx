@@ -1,7 +1,12 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, Car, Clock, MapPin, Plane, ShieldCheck, Star, TrainFront, Users } from "lucide-react";
+import { useUser } from "@clerk/react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { apiDelete, apiPatch } from "@/lib/api";
+import { ArrowRight, Car, Clock, EllipsisVertical, MapPin, Plane, ShieldCheck, Star, TrainFront, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatDeparture, formatKm, formatMoney, PARTICIPATION, PLACE_TYPE_LABELS, vehicleLabel } from "@/lib/format";
+import { errorMessage, formatDeparture, formatKm, formatMoney, PARTICIPATION, PLACE_TYPE_LABELS, vehicleLabel } from "@/lib/format";
 import type { ConnectionStatus, Ride, RideStatus } from "@/lib/types";
 
 const RIDE_STATUS_STYLE: Record<RideStatus, string> = {
@@ -45,8 +50,8 @@ export function RouteLines({ pickup, destination, pickupType, destType }: { pick
   );
 }
 
-export function fareLabel(r: Pick<Ride, "participation" | "booked_fare" | "estimated_fare" | "fuel_cost_per_km" | "currency">): string {
-  if (r.participation === "own_car") return `Fuel ${formatMoney(r.fuel_cost_per_km ?? 0, r.currency)}/km`;
+export function fareLabel(r: Pick<Ride, "participation" | "booked_fare" | "estimated_fare" | "fuel_cost_per_km" | "vehicle_type" | "currency">): string {
+  if (r.participation === "own_car") return `${r.vehicle_type === "bike" ? "Bike" : "Car"} · Fuel ${formatMoney(r.fuel_cost_per_km ?? 0, r.currency)}/km`;
   if (r.participation === "will_book") return `Est. fare ~${formatMoney(r.estimated_fare ?? 0, r.currency)}`;
   if (r.participation === "join") return "Will share the fare";
   return `Booked fare ${formatMoney(r.booked_fare ?? 0, r.currency)}`;
@@ -55,6 +60,35 @@ export function fareLabel(r: Pick<Ride, "participation" | "booked_fare" | "estim
 export function ParticipationBadge({ participation, testId }: { participation: Ride["participation"]; testId?: string }) {
   const p = PARTICIPATION[participation];
   return <StatusPill testId={testId} className={p.style}>{p.badge}</StatusPill>;
+}
+
+/** ⋮ menu, shown only to the ride owner. The backend checks ownership again. */
+function OwnerMenu({ ride }: { ride: Ride }) {
+  const { user } = useUser();
+  const qc = useQueryClient();
+  const change = useMutation({
+    mutationFn: (kind: "cancel" | "delete") =>
+      kind === "cancel" ? apiPatch(`/rides/${ride.id}`, { status: "cancelled" }) : apiDelete(`/rides/${ride.id}`),
+    onSuccess: (_, kind) => {
+      toast.success(kind === "cancel" ? "Ride cancelled" : "Ride deleted");
+      qc.invalidateQueries({ queryKey: ["rides"] });
+      qc.invalidateQueries({ queryKey: ["connections"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  if (!user || user.id !== ride.owner_id) return null;
+  const open = ride.status === "active" || ride.status === "full";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger aria-label="Ride options" data-testid={`ride-menu-${ride.id}`} disabled={change.isPending} className="flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800">
+        <EllipsisVertical className="size-5" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-40">
+        <DropdownMenuItem disabled={!open} onClick={() => window.confirm("Cancel this ride? Travellers will be told.") && change.mutate("cancel")}>Cancel Ride</DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" onClick={() => window.confirm("Delete this ride? This removes it from your list too.") && change.mutate("delete")}>Delete Ride</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 export default function RideCard({ ride, action, testId, invite = false }: { ride: Ride; action?: React.ReactNode; testId?: string; invite?: boolean }) {
@@ -78,9 +112,12 @@ export default function RideCard({ ride, action, testId, invite = false }: { rid
             </p>
           </div>
         </div>
+        <div className="flex items-start gap-1">
         <div className="flex flex-col items-end gap-1">
           <ParticipationBadge participation={ride.participation} testId={testId ? `${testId}-participation` : undefined} />
           {ride.status !== "active" && <StatusPill className={RIDE_STATUS_STYLE[ride.status]}>{ride.status === "full" ? (ride.participation === "join" ? "ride found" : "full") : ride.status}</StatusPill>}
+        </div>
+        <OwnerMenu ride={ride} />
         </div>
       </div>
       <RouteLines
