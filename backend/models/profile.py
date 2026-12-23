@@ -41,6 +41,19 @@ class RatingSummary(BaseModel):
     count: int = 0
 
 
+class Review(BaseModel):
+    stars: int
+    comment: Optional[str] = None
+    by: str  # reviewer's first name
+    created_at: datetime
+
+
+class ReviewList(BaseModel):
+    average: Optional[float] = None
+    count: int = 0
+    items: list[Review] = Field(default_factory=list)
+
+
 class PublicRide(BaseModel):
     """What a shared WhatsApp link shows before sign-in — no user ids."""
     id: str

@@ -1,5 +1,6 @@
+import ReviewsButton from "@/components/Reviews";
 import { Link } from "react-router-dom";
-import { ArrowRight, Bike, Car, Clock, MapPin, Plane, ShieldCheck, Star, TrainFront, Users } from "lucide-react";
+import { ArrowRight, Bike, Car, Clock, MapPin, Plane, ShieldCheck, TrainFront, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import RideMenu from "@/components/RideMenu";
 import { badgeLabel, formatDeparture, formatKm, formatMoney, PARTICIPATION, PLACE_TYPE_LABELS, vehicleLabel } from "@/lib/format";
@@ -69,15 +70,13 @@ export default function RideCard({ ride, action, testId, invite = false }: { rid
           <div>
             <p className="text-sm font-semibold text-white">
               {ride.owner_name}
-              {ride.owner_rating != null && (
-                <span data-testid={testId ? `${testId}-rating` : undefined} className="ml-1.5 inline-flex items-center gap-0.5 text-[11px] font-medium text-amber-300">
-                  <Star className="size-3 fill-amber-300" /> {ride.owner_rating} ({ride.owner_rating_count})
-                </span>
-              )}
             </p>
             <p className="flex items-center gap-1 text-[11px] text-slate-400">
               {ride.vehicle_type === "bike" ? <Bike className="size-3" /> : <Car className="size-3" />} {vehicleLabel(ride.participation, ride.mode, ride.vehicle_type)}
             </p>
+            {ride.owner_rating != null && (
+              <ReviewsButton path={`/users/${ride.owner_id}/reviews`} average={ride.owner_rating} count={ride.owner_rating_count} name={ride.owner_name} testId={testId ? `${testId}-rating` : undefined} />
+            )}
           </div>
         </div>
         <div className="flex items-start gap-1">

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Star } from "lucide-react";
+import ReviewsButton from "@/components/Reviews";
 import { apiGet } from "@/lib/api";
 import type { Partner } from "@/lib/types";
 
@@ -18,7 +18,7 @@ export default function PartnerCard({ connectionId }: { connectionId: string }) 
       <div className="min-w-0">
         <p className="font-heading font-bold text-white">{p.name}</p>
         {p.rating != null && (
-          <p className="flex items-center gap-1 text-xs text-amber-300"><Star className="size-3 fill-current" /> {p.rating.toFixed(1)} ({p.rating_count})</p>
+          <ReviewsButton path={`/users/${p.user_id}/reviews`} average={p.rating} count={p.rating_count} name={p.name} testId="partner-reviews" />
         )}
         {p.vehicle_number && <p data-testid="partner-vehicle-number" className="mt-1 inline-block rounded border border-slate-600 px-2 font-mono text-sm text-white">{p.vehicle_number}</p>}
       </div>
