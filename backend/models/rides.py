@@ -315,6 +315,7 @@ class Notification(BaseModel):
     title: str
     body: str
     link: str
+    ride_id: Optional[str] = None  # another traveller's ride the alert is about
     read: bool = False
     created_at: datetime = Field(default_factory=utcnow)
 

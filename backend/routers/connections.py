@@ -358,6 +358,10 @@ async def co_riders(conn_id: str, user: dict = Depends(require_user)):
 @router.get("/{conn_id}/messages", response_model=list[ChatMessage])
 async def list_messages(conn_id: str, user: dict = Depends(require_user)):
     await _get_for_participant(conn_id, user["user_id"])
+    # Seeing the chat counts as reading its message alerts.
+    await db.notifications.update_many(
+        {"user_id": user["user_id"], "kind": "message", "link": f"/requests/{conn_id}", "read": False}, {"$set": {"read": True}}
+    )
     docs = await db.messages.find({"connection_id": conn_id}, {"_id": 0}).sort("created_at", 1).to_list(500)
     return [ChatMessage(**d) for d in docs]
 
