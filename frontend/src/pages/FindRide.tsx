@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Show, SignInButton } from "@clerk/react";
 import { motion } from "motion/react";
-import { ArrowDownUp, CalendarDays, Loader2, Minus, Plus, Radio, Route as RouteIcon, Search } from "lucide-react";
+import { ArrowDownUp, CalendarDays, Loader2, Minus, Plus, Route as RouteIcon, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import JoinRideButton from "@/components/JoinRideButton";
 import PlacePicker from "@/components/PlacePicker";
@@ -141,8 +141,7 @@ export default function FindRide() {
           {results.data?.length === 0 && (
             <div data-testid="find-results-empty" className="space-y-3 rounded-2xl border border-dashed border-slate-700 p-5 text-sm text-slate-400">
               <p className="font-semibold text-slate-200">No published rides on this route yet.</p>
-              <p>Try a wider search distance or another date — or publish your own trip so drivers and cab-sharers going your way can find you.</p>
-              <Link to="/broadcast?as=join" data-testid="find-publish-link" className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-300"><Radio className="size-4" /> Publish that I'm looking for a ride</Link>
+              <p>Try a wider search distance or another date.</p>
             </div>
           )}
           {results.data?.map((r, i) => (

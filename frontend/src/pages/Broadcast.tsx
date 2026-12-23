@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { CAB_PROVIDERS, currencySymbol, errorMessage, formatKm, formatMoney, MODE_LABELS, PARTICIPATION, toLocalInputValue } from "@/lib/format";
 import type { ArrivalInfo, FareEstimate, FlightStatus, GeoPoint, Participation, Place, Ride, RideCreate, RideMode, RouteInfo, VehicleType } from "@/lib/types";
 
-const PARTICIPATIONS: Participation[] = ["will_book", "booked", "join", "own_car"];
+const PARTICIPATIONS: Participation[] = ["will_book", "booked", "own_car"];
 const EXIT_BUFFERS = [15, 30, 45, 60];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -277,7 +277,6 @@ export default function Broadcast() {
           </p>
         )}
         {participation === "booked" && <p className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-2.5 text-xs text-sky-200">{APP_NOTE}</p>}
-        {participation === "join" && <p className="rounded-lg border border-fuchsia-500/30 bg-fuchsia-500/10 p-2.5 text-xs text-fuchsia-200">You don't need a car or booking — we'll match you with travellers who are booking a cab, already booked one, or driving your way.</p>}
       </Section>
 
       <Section title="Route">
@@ -370,7 +369,7 @@ export default function Broadcast() {
             <Input id="name" data-testid="broadcast-name-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="h-11 border-slate-700 bg-slate-900" />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs text-slate-400">{participation === "join" ? "Seats needed" : "Seats to share"}</Label>
+            <Label className="text-xs text-slate-400">Seats to share</Label>
             <div className="flex h-11 items-center justify-between rounded-lg border border-slate-700 bg-slate-900 px-2">
               <button type="button" data-testid="broadcast-seats-decrement" onClick={() => setSeats(Math.max(1, seats - 1))} className="size-8 rounded-md text-lg text-slate-300 hover:bg-slate-800">−</button>
               <span data-testid="broadcast-seats-value" className="font-mono">{Math.min(seats, maxSeats)}</span>
@@ -443,7 +442,7 @@ export default function Broadcast() {
 
       <Button data-testid="broadcast-submit-button" onClick={submit} disabled={create.isPending} className="h-12 w-full rounded-xl bg-sky-500 text-base font-semibold text-white hover:bg-sky-400">
         {create.isPending ? <Loader2 className="size-5 animate-spin" /> : <Radio className="size-5" />}
-        {participation === "join" ? "Broadcast — find me a ride" : "Broadcast — who wants to join me?"}
+        Broadcast — who wants to join me?
       </Button>
     </div>
   );
