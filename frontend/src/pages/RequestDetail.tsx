@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUser } from "@clerk/react";
 import { toast } from "sonner";
-import { ArrowLeft, CheckCircle2, Handshake, Loader2, MapPin, PenLine, Star } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Handshake, Loader2, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import FareCalculatorForm, { defaultFareInput, FareLiveResult, FareResultView, useFareResult } from "@/components/FareCalculator";
 import { CONN_STATUS_STYLE, ParticipationBadge, RouteLines, StatusPill } from "@/components/RideCard";
@@ -103,7 +103,9 @@ export default function RequestDetail() {
     enabled: !!c && c.status === "accepted",
   });
 
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<"place" | "fare" | null>(null);
+  const [newPlace, setNewPlace] = useState<Place | null>(null);
+  const [newFare, setNewFare] = useState(false);
   const [bookerChoice, setBookerChoice] = useState<Side>("host");
   const [fare, setFare] = useState<FareInput | null>(null);
   const calc = useFareResult(fare ?? defaultFareInput());
@@ -118,33 +120,29 @@ export default function RequestDetail() {
     qc.invalidateQueries({ queryKey: ["connections"] });
     qc.invalidateQueries({ queryKey: ["rides"] });
   };
-  const propose = useMutation({
-    mutationFn: (input: FareInput) => apiPost<Connection>(`/connections/${id}/fare`, { input, booker: bookerChoice }),
+  // One button: sends whatever is new, agrees to whatever the other traveller sent.
+  const submit = useMutation({
+    mutationFn: async () => {
+      let u = c!;
+      const place = newPlace ?? u.pickup_point ?? u.to_ride.pickup_point;
+      if (newPlace || !u.pickup_point) u = await apiPost<Connection>(`/connections/${id}/pickup`, { place });
+      else if (!u.pickup_agreed_by.includes(me)) u = await apiPost<Connection>(`/connections/${id}/pickup/agree`);
+      if (u.status !== "accepted") return u;
+      const booker = u.booker_id ? (u.booker_id === u.host_id ? "host" : "requester") : bookerChoice;
+      if (newFare || !u.fare_proposal) return apiPost<Connection>(`/connections/${id}/fare`, { input: fare, booker });
+      return u.fare_agreed_by.includes(me) ? u : apiPost<Connection>(`/connections/${id}/fare/agree`);
+    },
     onSuccess: (u) => {
       refresh(u);
-      setEditing(false);
-      toast.success("Fare proposed — waiting for the other traveller to agree");
+      setNewPlace(null);
+      setNewFare(false);
+      setEditing(null);
+      toast.success(u.status === "confirmed" ? "Ride confirmed! Seat reserved." : "Sent");
     },
-    onError: (e) => toast.error(errorMessage(e, "Could not propose the fare")),
-  });
-  const agree = useMutation({
-    mutationFn: () => apiPost<Connection>(`/connections/${id}/fare/agree`),
-    onSuccess: (u) => {
-      refresh(u);
-      toast.success(u.status === "confirmed" ? "Ride confirmed! Seat reserved." : "You agreed to the fare");
+    onError: (e) => {
+      qc.invalidateQueries({ queryKey: ["connection", id] });
+      toast.error(errorMessage(e, "Could not send the ride plan"));
     },
-    onError: (e) => toast.error(errorMessage(e, "Could not agree to the fare")),
-  });
-
-  const pickup = useMutation({
-    mutationFn: (place: Place) => apiPost<Connection>(`/connections/${id}/pickup`, { place }),
-    onSuccess: (u) => { refresh(u); toast.success("Pickup point suggested"); },
-    onError: (e) => toast.error(errorMessage(e, "Could not suggest the pickup point")),
-  });
-  const agreePickup = useMutation({
-    mutationFn: () => apiPost<Connection>(`/connections/${id}/pickup/agree`),
-    onSuccess: (u) => { refresh(u); toast.success(u.status === "confirmed" ? "Journey confirmed!" : "You agreed to the pickup point"); },
-    onError: (e) => toast.error(errorMessage(e, "Could not agree to the pickup point")),
   });
   const [bookedProvider, setBookedProvider] = useState<RideMode>("uber");
   const [bookedFare, setBookedFare] = useState("");
@@ -198,8 +196,16 @@ export default function RequestDetail() {
       text: `${samePickup ? "Meet at" : r.id === myRide.id ? "My pickup:" : `${other}'s pickup:`} ${r.pickup_point!.label.split(",")[0]}`,
     }));
   const proposal = c.fare_proposal;
+  const place = newPlace ?? c.pickup_point ?? c.to_ride.pickup_point;
   const iAgreed = c.fare_agreed_by.includes(me);
-  const showForm = c.status === "accepted" && (!proposal || editing);
+  const sendPlace = !!newPlace || !c.pickup_point;
+  const sendFare = newFare || !proposal;
+  const sending = !!newPlace || newFare || (!c.pickup_point && !proposal);
+  const waiting = !sendPlace && !sendFare && pickupAgreed && iAgreed;
+  const result = sendFare ? calc.data : proposal!.result;
+  const fareMissing = sendFare && fare.booked_fare === 0;
+  const blocked = !place || fareMissing || (sendFare && (calc.stale || calc.isError));
+  const planLabel = sending || sendPlace || sendFare ? `Send ${newPlace || newFare ? "change" : "plan"} to ${other}` : "Confirm ride";
 
   return (
     <div className="space-y-4" data-testid="request-detail-page">
@@ -247,13 +253,11 @@ export default function RequestDetail() {
         </div>
       )}
 
-      {(c.status === "accepted" || c.status === "confirmed") && <LiveTrack connectionId={c.id} otherName={other} />}
-
       {c.status === "pending" && (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">
           {isHost ? (
             <div className="space-y-3">
-              <p>{c.requester_name} wants to share your ride. Accept to agree on the fare.</p>
+              <p>{c.requester_name} wants to share your ride. Accept to plan the ride together.</p>
               <div className="flex gap-2">
                 <Button data-testid="request-detail-accept" onClick={() => act.mutate({ id: c.id, action: "accept" })} disabled={act.isPending} className="flex-1 bg-emerald-500 text-white hover:bg-emerald-400">Accept</Button>
                 <Button data-testid="request-detail-decline" variant="outline" onClick={() => act.mutate({ id: c.id, action: "decline" })} disabled={act.isPending} className="flex-1 border-slate-700">Decline</Button>
@@ -299,89 +303,79 @@ export default function RequestDetail() {
       {c.status === "confirmed" && <RatePanel c={c} me={me} other={other} />}
 
       {c.status === "accepted" && (
-        <section data-testid="pickup-panel" className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-heading font-bold text-white"><MapPin className="size-5 text-sky-400" /> Where will you meet?</h2>
-            <p className="text-xs text-slate-400">{c.pickup_agreed_by.length}/2 agreed</p>
-          </div>
-          {c.pickup_point ? (
-            <div className="space-y-2">
-              <p data-testid="pickup-current" className="rounded-lg bg-slate-900 p-3 text-sm text-slate-100">{c.pickup_point.label}</p>
-              {pickupAgreed ? (
-                <p data-testid="pickup-waiting-other" className="text-xs text-slate-400">You agreed. Waiting for {other}.</p>
-              ) : (
-                <Button data-testid="pickup-agree-button" onClick={() => agreePickup.mutate()} disabled={agreePickup.isPending} className="w-full bg-emerald-500 text-white hover:bg-emerald-400">Agree to meet here</Button>
-              )}
+        <section data-testid="ride-plan" className="space-y-4 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+          <h2 className="font-heading text-lg font-bold text-white">Ride plan</h2>
+
+          <div className="space-y-2">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs text-slate-400">Meet at</p>
+                <p data-testid="plan-place" className="text-sm text-slate-100">{place?.label ?? "Choose a meeting place"}</p>
+              </div>
+              <button type="button" data-testid="plan-change-place" onClick={() => setEditing(editing === "place" ? null : "place")} className="min-h-9 shrink-0 text-sm font-semibold text-sky-300">{editing === "place" ? "Close" : "Change"}</button>
             </div>
-          ) : (
-            <p className="text-sm text-slate-400">Tap a place to suggest it. You both need to agree.</p>
+            {editing === "place" && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {pickupChoices.map((p) => (
+                    <button key={p.id} type="button" data-testid={`pickup-suggest-${p.id}`} onClick={() => { setNewPlace(p.place); setEditing(null); }} className="min-h-10 rounded-full border border-slate-700 px-4 text-left text-sm text-slate-200 hover:border-sky-500">
+                      {p.text}
+                    </button>
+                  ))}
+                </div>
+                <PlacePicker id="pickup" title="Or search another place" showNearby={false} accent="#0EA5E9" value={null} onChange={(p) => { if (p) { setNewPlace(p); setEditing(null); } }} pickingOnMap={false} onPickOnMap={() => toast.info("Search a gate, pillar or landmark instead")} near={c.to_ride.pickup_point?.point} />
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2 border-t border-slate-800 pt-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs text-slate-400">{(sendFare ? fare.fare_is_estimate : proposal!.input.fare_is_estimate) ? "Estimated total fare" : "Total fare"}</p>
+                <p data-testid="plan-total" className="font-heading text-2xl font-bold text-white">{fareMissing ? "Not set" : result ? formatMoney(result.total, c.currency) : "…"}</p>
+              </div>
+              <button type="button" data-testid="plan-change-fare" onClick={() => { if (editing === "fare") return setEditing(null); if (!newFare && proposal) setFare(proposal.input); setEditing("fare"); }} className="min-h-9 shrink-0 text-sm font-semibold text-sky-300">{editing === "fare" ? "Done" : "Change"}</button>
+            </div>
+            {!fareMissing && result?.shares.map((sh, i) => (
+              <p key={i} className="flex justify-between text-sm text-slate-300"><span>{sh.name === myRide.owner_name ? "You pay" : `${sh.name} pays`}</span><span className="font-mono">{formatMoney(sh.total, c.currency)}</span></p>
+            ))}
+            {editing === "fare" && (
+              <div data-testid="fare-proposal-form" className="space-y-4 pt-2">
+                {(co.data?.length ?? 0) > 0 && (
+                  <p data-testid="fare-group-note" className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-xs text-emerald-200">
+                    Group split: {co.data!.map((r) => r.name).join(", ")} already confirmed on this ride, so the fare is shared between {fare.passengers.length} travellers.
+                  </p>
+                )}
+                <FareCalculatorForm value={fare} onChange={(f) => { setFare(f); setNewFare(true); }} lockMode />
+                <FareLiveResult input={fare} />
+              </div>
+            )}
+          </div>
+
+          {bothPlanning && !proposal && (
+            <div data-testid="booker-panel" className="space-y-2 border-t border-slate-800 pt-3">
+              <p className="text-xs text-slate-400">Who will book the cab?</p>
+              <div className="grid grid-cols-2 gap-2">
+                {(["host", "requester"] as const).map((sd) => (
+                  <button key={sd} type="button" data-testid={`booker-choice-${sd}`} onClick={() => { setBookerChoice(sd); setFare(initialFare(c, co.data ?? [], sd)); }} className={cn("min-h-11 rounded-xl border text-sm", bookerChoice === sd ? "border-amber-500 bg-amber-500/15 text-amber-100" : "border-slate-700 text-slate-300")}>
+                    {(sd === "host" ? c.host_id : c.requester_id) === me ? "I'll book" : `${sd === "host" ? c.host_name : c.requester_name} books`}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
-          <div className="flex flex-wrap gap-1.5">
-            {pickupChoices.map((p) => (
-              <button key={p.id} type="button" data-testid={`pickup-suggest-${p.id}`} onClick={() => pickup.mutate(p.place)} disabled={pickup.isPending} className="min-h-10 rounded-full border border-slate-700 px-4 text-left text-sm text-slate-200 hover:border-sky-500">
-                {p.text}
-              </button>
-            ))}
-          </div>
-          <PlacePicker id="pickup" title="Or search another place" showNearby={false} accent="#0EA5E9" value={null} onChange={(p) => p && pickup.mutate(p)} pickingOnMap={false} onPickOnMap={() => toast.info("Search a gate, pillar or landmark instead")} near={c.to_ride.pickup_point?.point} />
-        </section>
-      )}
 
-      {c.status === "accepted" && bothPlanning && !proposal && (
-        <section data-testid="booker-panel" className="space-y-2 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
-          <h2 className="font-heading font-bold text-white">Who will book the cab?</h2>
-          <p className="text-xs text-slate-400">Neither of you has booked yet. Pick the booker — the fare stays an estimate until they book.</p>
-          <div className="grid grid-cols-2 gap-2">
-            {(["host", "requester"] as const).map((sd) => (
-              <button key={sd} type="button" data-testid={`booker-choice-${sd}`} onClick={() => { setBookerChoice(sd); setFare(initialFare(c, co.data ?? [], sd)); }} className={cn("min-h-11 rounded-xl border text-sm", bookerChoice === sd ? "border-amber-500 bg-amber-500/15 text-amber-100" : "border-slate-700 text-slate-300")}>
-                {(sd === "host" ? c.host_id : c.requester_id) === me ? "I'll book" : `${sd === "host" ? c.host_name : c.requester_name} books`}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {c.status === "accepted" && proposal && !editing && (
-        <section data-testid="fare-proposal-panel" className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-heading font-bold text-white">{proposal.input.fare_is_estimate ? "Estimated fare" : "Fare"} proposed by {proposal.proposed_by === me ? "you" : proposal.proposed_by_name}</h2>
-            <p className="text-xs text-slate-400">{c.fare_agreed_by.length}/2 agreed</p>
-          </div>
-          <FareResultView result={proposal.result} testId="proposal-fare" />
-          {iAgreed ? (
-            <p data-testid="fare-waiting-other" className="rounded-lg bg-slate-900 p-3 text-sm text-slate-300">You agreed. Waiting for {other} to agree — or they can counter-propose.</p>
+          {waiting ? (
+            <p data-testid="plan-waiting" className="rounded-xl bg-slate-900 p-3 text-center text-sm text-slate-300">Sent. Waiting for {other} to tap Confirm.</p>
           ) : (
-            <Button data-testid="fare-agree-button" onClick={() => agree.mutate()} disabled={agree.isPending} className="h-12 w-full rounded-xl bg-emerald-500 text-base font-semibold text-white hover:bg-emerald-400">
-              {agree.isPending ? <Loader2 className="size-5 animate-spin" /> : <Handshake className="size-5" />} Agree to {proposal.input.fare_is_estimate ? "estimated " : ""}{formatMoney(proposal.result.total, c.currency)}
+            <Button data-testid="plan-submit" onClick={() => submit.mutate()} disabled={submit.isPending || blocked} className="h-12 w-full rounded-xl bg-emerald-500 text-base font-semibold text-white hover:bg-emerald-400">
+              {submit.isPending ? <Loader2 className="size-5 animate-spin" /> : <Handshake className="size-5" />} {planLabel}
             </Button>
           )}
-          <Button data-testid="fare-counter-button" variant="outline" onClick={() => { setFare(proposal.input); setEditing(true); }} className="w-full border-slate-700">
-            <PenLine className="size-4" /> {iAgreed ? "Change my proposal" : "Counter-propose a different fare"}
-          </Button>
         </section>
       )}
 
-      {showForm && (
-        <section data-testid="fare-proposal-form" className="space-y-4 rounded-2xl border border-slate-800 bg-[#111827] p-4">
-          <div>
-            <h2 className="font-heading font-bold text-white">{proposal ? "Counter-proposal" : "Propose the shared fare"}</h2>
-            <p className="text-xs text-slate-400">Pre-filled from the host ride and the matched detour. Adjust tolls, waiting and distances, then propose — the other traveller must agree before the ride is confirmed.</p>
-          </div>
-          {(co.data?.length ?? 0) > 0 && (
-            <p data-testid="fare-group-note" className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-xs text-emerald-200">
-              Group split: {co.data!.map((r) => r.name).join(", ")} already confirmed on this ride, so the fare is shared between {fare.passengers.length} travellers.
-            </p>
-          )}
-          <FareCalculatorForm value={fare} onChange={setFare} lockMode />
-          <FareLiveResult input={fare} />
-          <div className="flex gap-2">
-            {proposal && <Button variant="outline" onClick={() => setEditing(false)} className="border-slate-700">Back</Button>}
-            <Button data-testid="fare-propose-button" onClick={() => propose.mutate(fare)} disabled={propose.isPending || calc.stale || calc.isError} className="h-12 flex-1 rounded-xl bg-sky-500 text-base font-semibold text-white hover:bg-sky-400">
-              {(propose.isPending || calc.stale) && <Loader2 className="size-5 animate-spin" />} {calc.stale ? "Updating total…" : `Propose ${calc.data ? formatMoney(calc.data.total, c.currency) : "this fare"}`}
-            </Button>
-          </div>
-        </section>
-      )}
+      {(c.status === "accepted" || c.status === "confirmed") && <LiveTrack connectionId={c.id} otherName={other} />}
 
       {(c.status === "accepted" || c.status === "confirmed") && <ContactPanel connectionId={c.id} otherName={other} />}
       {(c.status === "accepted" || c.status === "confirmed") && <ChatPanel connectionId={c.id} me={me} otherName={other} />}

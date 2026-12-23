@@ -226,7 +226,7 @@ async def accept(conn_id: str, user: dict = Depends(require_user)):
         raise HTTPException(status_code=403, detail="Only the ride owner can accept this request")
     if conn.status != "pending":
         raise HTTPException(status_code=409, detail=f"Request is already {conn.status}")
-    await notify(conn.requester_id, "accepted", f"{conn.host_name} accepted — let's go together", "Chat, agree a pickup point and the fare to confirm.", f"/requests/{conn_id}")
+    await notify(conn.requester_id, "accepted", f"{conn.host_name} accepted — let's go together", "Check the ride plan and confirm.", f"/requests/{conn_id}")
     return await _save(conn_id, {"status": "accepted"})
 
 
