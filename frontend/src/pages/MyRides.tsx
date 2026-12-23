@@ -1,23 +1,32 @@
 import { Link } from "react-router-dom";
+import { useUser } from "@clerk/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import RideCard, { EmptyState } from "@/components/RideCard";
 import ProfileCard from "@/components/ProfileCard";
 import BlockedList from "@/components/BlockedList";
-import ConnectedRides from "@/components/ConnectedRides";
 import DeleteAccountCard from "@/components/DeleteAccountCard";
 import ShareRideButton from "@/components/ShareRideButton";
 import { apiGet, apiPatch } from "@/lib/api";
-import { errorMessage } from "@/lib/format";
-import type { Ride, RideUpdate } from "@/lib/types";
+import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
+import type { Connection, Ride, RideUpdate } from "@/lib/types";
+
+const HEADING = "font-heading text-sm font-semibold tracking-wide text-slate-400 uppercase";
+
+/** The ride whose vehicle or cab is shared: whoever owns it is the publisher, the other joined. */
+function vehicleRideId(c: Connection) {
+  return c.vehicle_ride_id ?? (c.to_ride.participation !== "join" ? c.to_ride.id : c.from_ride.id);
+}
 
 export default function MyRides() {
   const qc = useQueryClient();
+  const me = useUser().user?.id;
   const q = useQuery({ queryKey: ["rides", "mine"], queryFn: () => apiGet<Ride[]>("/rides/mine") });
+  const conns = useQuery({ queryKey: ["connections", "all"], queryFn: () => apiGet<Connection[]>("/connections?box=all"), refetchInterval: 30_000 });
   const update = useMutation({
     mutationFn: ({ id, body }: { id: string; body: RideUpdate }) => apiPatch<Ride>(`/rides/${id}`, body),
-    onSuccess: (r) => {
+    onSuccess: () => {
       toast.success("Ride marked completed");
       qc.invalidateQueries({ queryKey: ["rides"] });
       qc.invalidateQueries({ queryKey: ["connections"] });
@@ -25,38 +34,82 @@ export default function MyRides() {
     onError: (e) => toast.error(errorMessage(e)),
   });
 
+  const rides = q.data ?? [];
+  const mine = new Map(rides.map((r) => [r.id, r]));
+  const shared = (conns.data ?? []).filter((c) => c.status === "confirmed" || c.status === "accepted");
+  // Rides I joined: the vehicle belongs to the other person.
+  const joined = shared.filter((c) => !mine.has(vehicleRideId(c)));
+  const myPassengerRides = new Set(joined.flatMap((c) => [c.from_ride.id, c.to_ride.id]));
+  const published = rides.filter((r) => !r.from_interest && !myPassengerRides.has(r.id));
+  const loaded = q.data && conns.data;
+
   return (
     <div className="space-y-4" data-testid="my-rides-page">
-      <div>
-        <h1 className="font-heading text-2xl font-extrabold text-white">My rides</h1>
-        <p className="text-sm text-slate-400">Everything you've broadcast.</p>
-      </div>
+      <h1 className="font-heading text-2xl font-extrabold text-white">My rides</h1>
+      {(q.isError || conns.isError) && <p className="text-sm text-rose-300">Could not load your rides.</p>}
+      {loaded && !joined.length && !published.length && <EmptyState testId="my-rides-empty" title="No rides yet" body="Publish a ride, or find one and join it." cta={{ to: "/", label: "Find a ride" }} />}
+
+      {loaded && joined.length > 0 && (
+        <section className="space-y-3" data-testid="joined-rides">
+          <h2 className={HEADING}>Rides I joined</h2>
+          {joined.map((c) => {
+            const iAmHost = c.host_id === me;
+            const owner = iAmHost ? c.requester_name : c.host_name;
+            const ride = vehicleRideId(c) === c.to_ride.id ? c.to_ride : c.from_ride;
+            const done = [c.from_ride.id, c.to_ride.id].some((id) => mine.get(id)?.status === "completed");
+            return (
+              <div key={c.id} data-testid={`joined-ride-${c.id}`} className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="font-heading font-bold text-white">{owner}'s ride</p>
+                  <span className="shrink-0 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-xs text-emerald-200">{done ? "Completed" : c.status === "confirmed" ? "Confirmed" : "Accepted"}</span>
+                </div>
+                <p className="text-sm text-slate-300">{ride.pickup_label.split(",")[0]} → {ride.destination_label.split(",")[0]} · {formatDeparture(ride.departure_at)}</p>
+                {c.seat_price != null && <p className="text-sm text-slate-300">You pay <b className="font-heading text-xl text-emerald-300">{formatMoney(c.seat_price * c.party_size, c.currency)}</b></p>}
+                <Link to={`/requests/${c.id}`} data-testid={`joined-ride-open-${c.id}`} className="flex h-11 items-center justify-center rounded-lg bg-sky-500 text-sm font-semibold text-white hover:bg-sky-400">Open ride and chat</Link>
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {loaded && published.length > 0 && (
+        <section className="space-y-3" data-testid="published-rides">
+          <h2 className={HEADING}>Rides I published</h2>
+          {published.map((r) => {
+            const riders = shared.filter((c) => vehicleRideId(c) === r.id);
+            const open = r.status === "active" || r.status === "full";
+            return (
+              <RideCard
+                key={r.id}
+                ride={r}
+                testId={`my-ride-${r.id}`}
+                action={
+                  <div className="space-y-2">
+                    {riders.length > 0 && <p className="text-sm font-semibold text-white">Who joined</p>}
+                    {riders.map((c) => (
+                      <Link key={c.id} to={`/requests/${c.id}`} data-testid={`my-ride-rider-${c.id}`} className="flex h-11 items-center justify-between rounded-lg border border-slate-700 px-3 text-sm text-white hover:bg-slate-800">
+                        <b>{c.host_id === me ? c.requester_name : c.host_name}</b>
+                        <span className="text-sky-300">Open and chat →</span>
+                      </Link>
+                    ))}
+                    {open && !riders.length && <p className="text-sm text-slate-400">No one has joined yet.</p>}
+                    {r.status === "active" && <ShareRideButton id={r.id} participation={r.participation} from={r.pickup.label} to={r.destination.label} testId={`my-ride-share-${r.id}`} />}
+                    {open && (
+                      <div className="flex gap-2">
+                        {r.status === "active" && <Link to={`/matches?ride=${r.id}`} data-testid={`my-ride-matches-${r.id}`} className="flex h-10 flex-1 items-center justify-center rounded-lg bg-emerald-500 text-sm font-semibold text-white hover:bg-emerald-400">Matches</Link>}
+                        <Button data-testid={`my-ride-complete-${r.id}`} variant="outline" disabled={update.isPending} onClick={() => update.mutate({ id: r.id, body: { status: "completed" } })} className="h-10 flex-1 border-slate-700">Completed</Button>
+                      </div>
+                    )}
+                  </div>
+                }
+              />
+            );
+          })}
+        </section>
+      )}
+
       <ProfileCard />
       <BlockedList />
-      <ConnectedRides />
-      <h2 className="font-heading text-sm font-semibold tracking-wide text-slate-400 uppercase">Your broadcasts</h2>
-      {q.isError && <p className="text-sm text-rose-300">Could not load your rides.</p>}
-      {q.data && q.data.length === 0 && <EmptyState testId="my-rides-empty" title="No rides yet" body="Broadcast your first ride to start matching." cta={{ to: "/broadcast", label: "Broadcast a ride" }} />}
-      <div className="space-y-3">
-        {q.data?.map((r) => (
-          <RideCard
-            key={r.id}
-            ride={r}
-            testId={`my-ride-${r.id}`}
-            action={
-              r.status === "active" || r.status === "full" ? (
-                <div className="space-y-2">
-                {r.status === "active" && <ShareRideButton id={r.id} participation={r.participation} from={r.pickup.label} to={r.destination.label} testId={`my-ride-share-${r.id}`} />}
-                <div className="flex gap-2">
-                  <Link to={`/matches?ride=${r.id}`} data-testid={`my-ride-matches-${r.id}`} className="flex h-10 flex-1 items-center justify-center rounded-lg bg-emerald-500 text-sm font-semibold text-white transition-colors hover:bg-emerald-400">Matches</Link>
-                  <Button data-testid={`my-ride-complete-${r.id}`} variant="outline" disabled={update.isPending} onClick={() => update.mutate({ id: r.id, body: { status: "completed" } })} className="h-10 border-slate-700">Completed</Button>
-                </div>
-                </div>
-              ) : undefined
-            }
-          />
-        ))}
-      </div>
       <DeleteAccountCard />
     </div>
   );

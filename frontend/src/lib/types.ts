@@ -62,6 +62,7 @@ export interface RideUpdate {
 }
 
 export interface Ride {
+  from_interest?: boolean;
   vehicle_type: VehicleType | null;
   id: string;
   owner_id: string;
