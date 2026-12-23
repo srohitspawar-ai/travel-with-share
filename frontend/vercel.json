@@ -1,0 +1,17 @@
+
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://travel-with-share-backend.onrender.com/api/:path*"
+    },
+    {
+      "source": "/__clerk/:path*",
+      "destination": "https://travel-with-share-backend.onrender.com/api/__clerk/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
