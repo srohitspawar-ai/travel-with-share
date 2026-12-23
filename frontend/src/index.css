@@ -142,7 +142,7 @@
 /* Leaflet sits under the sticky header / bottom nav */
 .leaflet-container { background: #0B1120; font-family: var(--font-sans); }
 /* Dark-mode the free OSM raster tiles without a paid dark style */
-.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.6); }
+.osm-dark { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.6); }
 .leaflet-control-attribution { background: rgba(9,13,20,.75) !important; color: #94A3B8 !important; font-size: 9px; }
 .leaflet-control-attribution a { color: #7DD3FC !important; }
 @keyframes radar-ping { 0% { transform: scale(.6); opacity: .7 } 100% { transform: scale(1.6); opacity: 0 } }
