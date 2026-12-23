@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { errorMessage, PLACE_TYPE_LABELS } from "@/lib/format";
-import type { GeoPoint, Place, PlaceResult, PlaceType } from "@/lib/types";
+import type { GeoPoint, NearbyPlace, Place, PlaceResult, PlaceType } from "@/lib/types";
+import { NEARBY, samePoint, useNearby } from "@/components/useNearby";
 
 const TYPES = Object.keys(PLACE_TYPE_LABELS) as PlaceType[];
 
@@ -55,6 +56,8 @@ export default function PlacePicker({
     onError: () => toast.error("Could not read your location — allow location access or search instead"),
   });
 
+  const nearby = useNearby(value, onChange);
+
   const run = () => {
     if (q.trim().length >= 2) search.mutate(q.trim());
   };
@@ -73,7 +76,7 @@ export default function PlacePicker({
             <p data-testid={`${id}-selected-label`} className="min-w-0 flex-1 text-sm leading-snug text-slate-200">
               {value.label}
             </p>
-            <button type="button" data-testid={`${id}-clear-button`} aria-label="Change place" onClick={() => onChange(null)} className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white">
+            <button type="button" data-testid={`${id}-clear-button`} aria-label="Change place" onClick={() => { nearby.reset(); onChange(null); }} className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white">
               <X className="size-4" />
             </button>
           </div>
@@ -83,7 +86,7 @@ export default function PlacePicker({
                 key={t}
                 type="button"
                 data-testid={`${id}-type-${t}`}
-                onClick={() => onChange({ ...value, place_type: t })}
+                onClick={() => nearby.pickType(t)}
                 className={cn(
                   "rounded-full border px-2.5 py-1 text-xs transition-colors",
                   value.place_type === t ? "border-sky-500 bg-sky-500/15 text-sky-300" : "border-slate-700 text-slate-400 hover:text-slate-200",
@@ -93,6 +96,25 @@ export default function PlacePicker({
               </button>
             ))}
           </div>
+          {nearby.loading && (
+            <p className="flex items-center gap-2 text-xs text-slate-400"><Loader2 className="size-3.5 animate-spin" /> Searching nearby…</p>
+          )}
+          {nearby.message && <p data-testid={`${id}-nearby-message`} className="text-xs text-amber-300">{nearby.message}</p>}
+          {nearby.list && (
+            <select
+              data-testid={`${id}-nearby-select`}
+              aria-label={`Nearby ${NEARBY[nearby.list.type].plural}`}
+              value={nearby.list.items.findIndex((p: NearbyPlace) => samePoint(p, value))}
+              onChange={(e) => nearby.choose(Number(e.target.value))}
+              className="h-11 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 text-sm text-white [color-scheme:dark]"
+            >
+              {nearby.list.items.map((p, i) => (
+                <option key={`${p.lat},${p.lng}`} value={i}>
+                  {p.name} · {p.distance_km} km
+                </option>
+              ))}
+            </select>
+          )}
         </div>
       ) : (
         <>

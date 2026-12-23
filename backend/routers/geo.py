@@ -1,12 +1,13 @@
 """Place search, reverse geocoding and road-route preview (Google Maps when the key is set, else OpenStreetMap)."""
 
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from clerk_auth import require_user
 from lib import gmaps
+from lib.nearby import NearbyError, nearby_places
 from lib.osm import UpstreamError, reverse_place, road_route, search_places
 from models.rides import PlaceType, RouteInfo
 
@@ -42,6 +43,23 @@ async def search(
         return await search_places(q.strip(), near)
     except (UpstreamError, Exception) as exc:  # upstream down / rate limited
         raise HTTPException(status_code=503, detail=f"Place search is temporarily unavailable: {exc}")
+
+
+class NearbyPlace(PlaceResult):
+    distance_km: float
+
+
+@router.get("/nearby", response_model=list[NearbyPlace])
+async def nearby(
+    type: Literal["airport", "railway", "bus_stop"],
+    lat: float = Query(ge=-90, le=90),
+    lng: float = Query(ge=-180, le=180),
+    _user: dict = Depends(require_user),
+):
+    try:
+        return await nearby_places(type, lat, lng)
+    except NearbyError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
 
 
 @router.get("/reverse", response_model=PlaceResult)
