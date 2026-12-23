@@ -16,7 +16,7 @@ import type { Place } from "@/lib/types";
 
 const FIELD = "h-11 border-slate-700 bg-slate-900";
 
-function SendForm({ trip }: { trip: Trip }) {
+function SendForm({ trip, from, to }: { trip: Trip; from: Place; to: Place }) {
   const navigate = useNavigate();
   const { user } = useUser();
   const [f, setF] = useState({ what: "", weight: "", value: "", phone: "", receiver: "", receiverPhone: "" });
@@ -28,7 +28,7 @@ function SendForm({ trip }: { trip: Trip }) {
       apiPost<ParcelSummary>(`/goods/trips/${trip.id}/parcels`, {
         what: f.what.trim(), weight_kg: Number(f.weight), value: Number(f.value || 0), photo,
         sender_name: user?.firstName || user?.fullName || "Sender", sender_phone: f.phone.trim(),
-        receiver_name: f.receiver.trim(), receiver_phone: f.receiverPhone.trim(), nothing_banned: ok,
+        receiver_name: f.receiver.trim(), receiver_phone: f.receiverPhone.trim(), nothing_banned: ok, pickup: from, drop: to,
       }),
     onSuccess: (p) => {
       toast.success("Request sent to the carrier");
@@ -82,7 +82,7 @@ export default function SendTab() {
           <p className="text-sm text-slate-300">{t.pickup.label.split(",")[0]} → {t.destination.label.split(",")[0]} · {formatDeparture(t.departure_at)}</p>
           <p className="text-sm text-slate-300">{t.free_kg} kg free · <b className="font-heading text-xl text-emerald-300">{formatMoney(t.price, "INR")}</b> per parcel</p>
           {t.note && <p className="text-xs text-slate-400">{t.note}</p>}
-          {chosen === t.id ? <SendForm trip={t} /> : <Button data-testid={`goods-choose-${t.id}`} onClick={() => setChosen(t.id)} className="h-11 w-full bg-sky-500 text-white hover:bg-sky-400">Send with this vehicle</Button>}
+          {!from || !to ? <p className="text-xs text-amber-200">Choose From and To above to send with this vehicle.</p> : chosen === t.id ? <SendForm trip={t} from={from} to={to} /> : <Button data-testid={`goods-choose-${t.id}`} onClick={() => setChosen(t.id)} className="h-11 w-full bg-sky-500 text-white hover:bg-sky-400">Send with this vehicle</Button>}
         </div>
       ))}
     </div>

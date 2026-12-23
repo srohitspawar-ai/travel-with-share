@@ -88,6 +88,8 @@ class ParcelCreate(BaseModel):
     receiver_name: str = Field(min_length=2, max_length=60)
     receiver_phone: str = Phone
     nothing_banned: bool
+    pickup: Optional[Place] = None  # where on the route; the trip's ends if left out
+    drop: Optional[Place] = None
 
 
 ParcelStatus = Literal["requested", "accepted", "picked", "delivered", "declined", "cancelled"]
