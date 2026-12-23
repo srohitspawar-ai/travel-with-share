@@ -139,6 +139,9 @@
     }
 }
 
+/* iOS Safari gives date and time inputs their own width, which spills out of the form. */
+input[type="date"], input[type="time"], input[type="datetime-local"] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; }
+
 /* Leaflet sits under the sticky header / bottom nav */
 .leaflet-container { background: #0B1120; font-family: var(--font-sans); }
 /* Dark-mode the free OSM raster tiles without a paid dark style */

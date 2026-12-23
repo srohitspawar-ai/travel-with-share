@@ -16,7 +16,7 @@ class RideSearchResult(BaseModel):
     part_of_route: bool = False  # the ride covers only a stretch of the searcher's route
     shared_km: Optional[float] = None  # length of that stretch
     share_cost_per_seat: Optional[float] = None  # expected cost per seat once you join
-    cost_basis: Optional[Literal["booked", "estimate", "fuel"]] = None
+    cost_basis: Optional[Literal["seat", "booked", "estimate", "fuel"]] = None
     my_request_id: Optional[str] = None  # I already asked to join this ride (open request)
     my_request_status: Optional[Literal["pending", "accepted", "confirmed"]] = None
 

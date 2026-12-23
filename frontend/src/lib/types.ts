@@ -312,7 +312,7 @@ export interface RideSearchResult {
   part_of_route: boolean;
   shared_km: number | null;
   share_cost_per_seat: number | null;
-  cost_basis: "booked" | "estimate" | "fuel" | null;
+  cost_basis: "seat" | "booked" | "estimate" | "fuel" | null;
   my_request_id: string | null;
   my_request_status: "pending" | "accepted" | "confirmed" | null;
 }

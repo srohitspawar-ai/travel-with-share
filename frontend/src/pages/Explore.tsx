@@ -34,7 +34,7 @@ function Landing() {
         {[
           [Radio, "Broadcast your ride", "Own car, or already booked Ola, Uber or Rapido — post where you're going and when."],
           [GitFork, "Smart route matching", "Destination radius 100 m – 20 km, separate pickup radius, route overlap, direction and detour limits."],
-          [ShieldCheck, "Mutual acceptance", "Nobody joins a ride until both travellers accept and agree on the final fare."],
+          [ShieldCheck, "Mutual acceptance", "Nobody joins a ride until the ride owner accepts."],
           [Calculator, "Fair fare in ₹", "Split by distance, with tolls, fuel, extra route distance and waiting charges paid fairly."],
         ].map(([Icon, title, body]) => {
           const I = Icon as typeof Radio;

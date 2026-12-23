@@ -16,7 +16,7 @@ import { C, tint } from "@/lib/theme";
 import type { Place, RideSearchResult } from "@/lib/types";
 
 const RADII = [2, 5, 10, 20, 50];
-const BASIS: Record<string, string> = { booked: "from the booked fare", estimate: "from the cab estimate", fuel: "fuel share" };
+const BASIS: Record<string, string> = { seat: "price set by the ride owner", booked: "from the booked fare", estimate: "from the cab estimate", fuel: "fuel share" };
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 type DateChoice = "any" | "today" | "tomorrow" | "pick";
@@ -136,13 +136,13 @@ export default function FindRide() {
                     <T v="small" testID={`find-result-cost-${r.ride.id}`}>
                       {"Expected sharing cost "}
                       <T v="mono" color={C.emeraldText} style={{ fontSize: 17 }}>{formatMoney(r.share_cost_per_seat, r.ride.currency)}</T>
-                      {` / seat · ${BASIS[r.cost_basis ?? "estimate"]} — final amount agreed together`}
+                      {` / seat · ${BASIS[r.cost_basis ?? "estimate"]}`}
                     </T>
                   ) : (
-                    <T v="small">Cost to be agreed together</T>
+                    <T v="small">No price set — ask in chat</T>
                   )}
                   {r.my_request_id ? (
-                    <Btn testID={`find-open-request-${r.ride.id}`} label={r.my_request_status === "pending" ? "Request sent · waiting — Open" : r.my_request_status === "accepted" ? "Accepted — chat & agree fare" : "Confirmed — travelling together"} icon="arrow-right" variant="outline" onPress={() => router.push(`/requests/${r.my_request_id}` as Href)} />
+                    <Btn testID={`find-open-request-${r.ride.id}`} label={r.my_request_status === "pending" ? "Request sent · waiting — Open" : r.my_request_status === "accepted" ? "Accepted — waiting to be confirmed" : "Confirmed — travelling together"} icon="arrow-right" variant="outline" onPress={() => router.push(`/requests/${r.my_request_id}` as Href)} />
                   ) : (
                     <JoinRideButton result={r} from={query.from} to={query.to} seats={query.seats} testID={`find-join-${r.ride.id}`} />
                   )}
