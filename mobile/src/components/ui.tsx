@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { StyleProp, TextInputProps, TextStyle, ViewStyle } from "react-native";
 import { useRouter } from "expo-router";
@@ -53,6 +54,22 @@ export function Section({ title, children, testID }: { title: string; children: 
     <Card testID={testID}>
       <T v="label">{title}</T>
       {children}
+    </Card>
+  );
+}
+
+export function Collapsible({ title, note, children, testID }: { title: string; note: string; children: React.ReactNode; testID: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Card>
+      <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <T v="label">{title}</T>
+          <T v="tiny">{note}</T>
+        </View>
+        <Feather name={open ? "chevron-up" : "chevron-down"} size={16} color={C.muted} />
+      </Pressable>
+      {open ? children : null}
     </Card>
   );
 }

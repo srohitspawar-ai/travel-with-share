@@ -8,13 +8,13 @@ import MapView from "@/components/MapView";
 import PlacePicker, { resultToPlace, reversePlace } from "@/components/PlacePicker";
 import { useProfile } from "@/components/ProfileCard";
 import RadiusSelector from "@/components/RadiusSelector";
-import { Btn, Chip, Chips, Field, Notice, Row, Screen, Section, styles, T, Toggle } from "@/components/ui";
+import { Btn, Chip, Chips, Collapsible, Field, Notice, Row, Screen, Section, styles, T, Toggle } from "@/components/ui";
 import { apiGet, apiPost } from "@/lib/api";
 import { useDisplayName } from "@/lib/auth";
 import { CAB_PROVIDERS, currencySymbol, errorMessage, formatKm, formatMoney, MODE_LABELS, PARTICIPATION, PARTICIPATIONS, windowLabel } from "@/lib/format";
 import { C } from "@/lib/theme";
 import { toast } from "@/lib/toast";
-import type { ArrivalInfo, FareEstimate, FlightStatus, GeoPoint, Participation, Place, Ride, RideCreate, RideMode, RouteInfo } from "@/lib/types";
+import type { ArrivalInfo, FareEstimate, FlightStatus, GeoPoint, Participation, Place, Ride, RideCreate, RideMode, RouteInfo, VehicleType } from "@/lib/types";
 
 const DETOURS = [0.5, 1, 2, 3, 5, 10];
 const WINDOWS = [15, 30, 60, 120, 240];
@@ -37,6 +37,8 @@ export default function Broadcast() {
   const [picking, setPicking] = useState<"pickup" | "destination" | null>(null);
   const [departure, setDeparture] = useState(() => new Date(Date.now() + 30 * 60_000));
   const [seats, setSeats] = useState(2);
+  const [vehicle, setVehicle] = useState<VehicleType>("car");
+  const maxSeats = participation === "own_car" && vehicle === "bike" ? 1 : 6;
   const [bookedFare, setBookedFare] = useState("");
   const [fuelCost, setFuelCost] = useState("8");
   const [vehicleNote, setVehicleNote] = useState("");
@@ -58,7 +60,7 @@ export default function Broadcast() {
   const chooseParticipation = (p: Participation) => {
     setParticipation(p);
     setMode(p === "own_car" ? "own_car" : p === "join" ? "none" : p === "booked" ? (CAB_PROVIDERS.includes(mode) ? mode : "uber") : CAB_PROVIDERS.includes(mode) ? mode : "undecided");
-    if (p === "join") setSeats(1);
+    if (p === "join" || (p === "own_car" && vehicle === "bike")) setSeats(1);
   };
   useEffect(() => {
     if (params.as && (PARTICIPATIONS as string[]).includes(params.as)) chooseParticipation(params.as as Participation);
@@ -139,7 +141,8 @@ export default function Broadcast() {
       departure_at: arrivalOn ? new Date(arrivalAt.getTime() + exitBuffer * 60_000).toISOString() : departure.toISOString(),
       arrival: arrivalOn ? { kind: arrivalKind, number: arrivalNumber.trim().toUpperCase(), arrival_at: arrivalAt.toISOString(), source: arrivalSource, status: arrivalStatus } : null,
       women_only: isWoman && womenOnly,
-      seats_total: seats,
+      seats_total: Math.min(seats, maxSeats),
+      vehicle_type: participation === "own_car" ? vehicle : null,
       booked_fare: participation === "booked" ? Number(bookedFare) : null,
       estimated_fare: participation === "will_book" ? Number(estimatedFare) : null,
       fuel_cost_per_km: participation === "own_car" ? Number(fuelCost) : null,
@@ -170,6 +173,12 @@ export default function Broadcast() {
         {PARTICIPATIONS.map((p) => (
           <Toggle key={p} testID={`broadcast-participation-${p}`} title={PARTICIPATION[p].title} sub={PARTICIPATION[p].short} value={participation === p} onChange={() => chooseParticipation(p)} color={C.sky} />
         ))}
+        {participation === "own_car" ? (
+          <View style={{ gap: 8 }}>
+            <T v="h3">What are you driving?</T>
+            <Chips id="broadcast-vehicle" options={["car", "bike"] as VehicleType[]} value={vehicle} onChange={(v) => { setVehicle(v); if (v === "bike") setSeats(1); }} label={(v) => (v === "car" ? "Car" : "Bike · 1 seat")} />
+          </View>
+        ) : null}
         {participation === "will_book" || participation === "booked" ? (
           <View style={{ gap: 8 }}>
             <T v="h3">{participation === "booked" ? "Which cab did you book?" : "Which cab will you book?"}</T>
@@ -186,7 +195,7 @@ export default function Broadcast() {
         <PlacePicker id="destination" title="Destination" accent={C.emerald} value={destination} onChange={setDestination} pickingOnMap={picking === "destination"} onPickOnMap={() => setPicking(picking === "destination" ? null : "destination")} near={pickup?.point} />
       </Section>
 
-      <Section title="Arriving by flight or train?">
+      <Collapsible testID="arrival-section" title="Arriving by flight or train?" note={arrivalOn ? "Arrival mode is on" : "Optional"}>
         <Toggle testID="arrival-mode-toggle" title="Airport / station arrival mode" sub="Post now — your ride broadcasts automatically when you land" value={arrivalOn} onChange={setArrivalOn} />
         {arrivalOn ? (
           <View style={{ gap: 12 }}>
@@ -204,7 +213,7 @@ export default function Broadcast() {
             <Chips id="arrival-exit" options={EXIT_BUFFERS} value={exitBuffer} onChange={setExitBuffer} label={(v) => `${v} min`} color={C.indigo} />
           </View>
         ) : null}
-      </Section>
+      </Collapsible>
 
       <Section title="When & who">
         {!arrivalOn ? <DateTimeField testID="broadcast-departure-input" label="Departure" value={departure} onChange={setDeparture} /> : null}
@@ -213,8 +222,8 @@ export default function Broadcast() {
           <T v="tiny">{participation === "join" ? "Seats needed" : "Seats to share"}</T>
           <Row>
             <Btn testID="broadcast-seats-decrement" label="−" variant="outline" onPress={() => setSeats(Math.max(1, seats - 1))} style={{ width: 48 }} />
-            <T v="h2" testID="broadcast-seats-value" style={{ minWidth: 30, textAlign: "center" }}>{String(seats)}</T>
-            <Btn testID="broadcast-seats-increment" label="+" variant="outline" onPress={() => setSeats(Math.min(6, seats + 1))} style={{ width: 48 }} />
+            <T v="h2" testID="broadcast-seats-value" style={{ minWidth: 30, textAlign: "center" }}>{String(Math.min(seats, maxSeats))}</T>
+            <Btn testID="broadcast-seats-increment" label="+" variant="outline" disabled={seats >= maxSeats} onPress={() => setSeats(Math.min(maxSeats, seats + 1))} style={{ width: 48 }} />
           </Row>
         </View>
         {participation === "booked" ? <Field testID="broadcast-booked-fare-input" label={`Booked fare (${sym})`} keyboardType="decimal-pad" mono value={bookedFare} onChangeText={setBookedFare} placeholder="As shown in the app" /> : null}
@@ -241,6 +250,9 @@ export default function Broadcast() {
         ) : (
           <Notice color={C.fuchsia}>Women-only rides: set "Woman" in My rides → profile to offer or join them.</Notice>
         )}
+      </Section>
+
+      <Collapsible testID="advanced-section" title="Advanced matching" note="Search radius, detour and time flexibility">
         <RadiusSelector id="destination" label="Destination search radius" value={destRadius} onChange={setDestRadius} color={C.emerald} />
         <RadiusSelector id="pickup" label="Pickup search radius" value={pickupRadius} onChange={setPickupRadius} color={C.sky} />
         <T v="h3">Maximum extra detour</T>
@@ -251,7 +263,7 @@ export default function Broadcast() {
             <Chip key={w} testID={`broadcast-window-${w}`} label={windowLabel(w)} active={windowMin === w} onPress={() => setWindowMin(w)} />
           ))}
         </View>
-      </Section>
+      </Collapsible>
 
       <Btn testID="broadcast-submit-button" big icon="radio" loading={create.isPending} label={participation === "join" ? "Broadcast — find me a ride" : "Broadcast — who wants to join me?"} onPress={submit} />
     </Screen>

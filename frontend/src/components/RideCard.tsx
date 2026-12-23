@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, Car, Clock, MapPin, Plane, ShieldCheck, Star, TrainFront, Users } from "lucide-react";
+import { ArrowRight, Bike, Car, Clock, MapPin, Plane, ShieldCheck, Star, TrainFront, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatDeparture, formatKm, formatMoney, PARTICIPATION, PLACE_TYPE_LABELS, vehicleLabel } from "@/lib/format";
+import RideMenu from "@/components/RideMenu";
+import { badgeLabel, formatDeparture, formatKm, formatMoney, PARTICIPATION, PLACE_TYPE_LABELS, vehicleLabel } from "@/lib/format";
 import type { ConnectionStatus, Ride, RideStatus } from "@/lib/types";
 
 const RIDE_STATUS_STYLE: Record<RideStatus, string> = {
@@ -52,9 +53,9 @@ export function fareLabel(r: Pick<Ride, "participation" | "booked_fare" | "estim
   return `Booked fare ${formatMoney(r.booked_fare ?? 0, r.currency)}`;
 }
 
-export function ParticipationBadge({ participation, testId }: { participation: Ride["participation"]; testId?: string }) {
+export function ParticipationBadge({ participation, vehicle, testId }: { participation: Ride["participation"]; vehicle?: Ride["vehicle_type"]; testId?: string }) {
   const p = PARTICIPATION[participation];
-  return <StatusPill testId={testId} className={p.style}>{p.badge}</StatusPill>;
+  return <StatusPill testId={testId} className={p.style}>{badgeLabel(participation, vehicle)}</StatusPill>;
 }
 
 export default function RideCard({ ride, action, testId, invite = false }: { ride: Ride; action?: React.ReactNode; testId?: string; invite?: boolean }) {
@@ -74,13 +75,16 @@ export default function RideCard({ ride, action, testId, invite = false }: { rid
               )}
             </p>
             <p className="flex items-center gap-1 text-[11px] text-slate-400">
-              <Car className="size-3" /> {vehicleLabel(ride.participation, ride.mode)}
+              {ride.vehicle_type === "bike" ? <Bike className="size-3" /> : <Car className="size-3" />} {vehicleLabel(ride.participation, ride.mode, ride.vehicle_type)}
             </p>
           </div>
         </div>
-        <div className="flex flex-col items-end gap-1">
-          <ParticipationBadge participation={ride.participation} testId={testId ? `${testId}-participation` : undefined} />
-          {ride.status !== "active" && <StatusPill className={RIDE_STATUS_STYLE[ride.status]}>{ride.status === "full" ? (ride.participation === "join" ? "ride found" : "full") : ride.status}</StatusPill>}
+        <div className="flex items-start gap-1">
+          <div className="flex flex-col items-end gap-1">
+            <ParticipationBadge participation={ride.participation} vehicle={ride.vehicle_type} testId={testId ? `${testId}-participation` : undefined} />
+            {ride.status !== "active" && <StatusPill className={RIDE_STATUS_STYLE[ride.status]}>{ride.status === "full" ? (ride.participation === "join" ? "ride found" : "full") : ride.status}</StatusPill>}
+          </div>
+          <RideMenu ride={ride} />
         </div>
       </div>
       <RouteLines

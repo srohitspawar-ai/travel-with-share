@@ -57,3 +57,4 @@ class PublicRide(BaseModel):
     status: str
     owner_rating: Optional[float] = None
     owner_rating_count: int = 0
+    vehicle_type: Optional[str] = None

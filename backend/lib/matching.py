@@ -110,6 +110,7 @@ def radius_query(mine: Ride, prefs: RidePreferences, user_id: str, earliest: dat
     return {
         **gender_filter(mine),
         "status": "active",
+        "deleted_at": None,
         "seats_available": {"$gt": 0},
         "owner_id": {"$ne": user_id},
         "participation": {"$in": compatible_participations(mine.participation)},

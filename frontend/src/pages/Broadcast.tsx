@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUser } from "@clerk/react";
 import { toast } from "sonner";
-import { Loader2, Plane, Radio, TrainFront } from "lucide-react";
+import { ChevronDown, Loader2, Plane, Radio, TrainFront } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,7 +14,7 @@ import { useProfile } from "@/components/ProfileCard";
 import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { CAB_PROVIDERS, currencySymbol, errorMessage, formatKm, formatMoney, MODE_LABELS, PARTICIPATION, toLocalInputValue } from "@/lib/format";
-import type { ArrivalInfo, FareEstimate, FlightStatus, GeoPoint, Participation, Place, Ride, RideCreate, RideMode, RouteInfo } from "@/lib/types";
+import type { ArrivalInfo, FareEstimate, FlightStatus, GeoPoint, Participation, Place, Ride, RideCreate, RideMode, RouteInfo, VehicleType } from "@/lib/types";
 
 const PARTICIPATIONS: Participation[] = ["will_book", "booked", "join", "own_car"];
 const DETOURS = [0.5, 1, 2, 3, 5, 10];
@@ -27,6 +27,21 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <h2 className="font-heading text-sm font-bold tracking-wide text-slate-300 uppercase">{title}</h2>
       {children}
     </section>
+  );
+}
+
+function Collapsible({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
+  return (
+    <details className="group rounded-2xl border border-slate-800 bg-[#111827] p-4">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+        <span>
+          <span className="font-heading block text-sm font-bold tracking-wide text-slate-300 uppercase">{title}</span>
+          <span className="text-[11px] text-slate-400">{note}</span>
+        </span>
+        <ChevronDown className="size-4 text-slate-400 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="mt-3 space-y-3">{children}</div>
+    </details>
   );
 }
 
@@ -66,6 +81,8 @@ export default function Broadcast() {
   const [picking, setPicking] = useState<"pickup" | "destination" | null>(null);
   const [departure, setDeparture] = useState(() => toLocalInputValue(new Date(Date.now() + 30 * 60_000)));
   const [seats, setSeats] = useState(2);
+  const [vehicle, setVehicle] = useState<VehicleType>("car");
+  const maxSeats = participation === "own_car" && vehicle === "bike" ? 1 : 6;
   const [bookedFare, setBookedFare] = useState<string>("");
   const [fuelCost, setFuelCost] = useState<string>("8");
   const [vehicleNote, setVehicleNote] = useState("");
@@ -120,7 +137,7 @@ export default function Broadcast() {
   const chooseParticipation = (p: Participation) => {
     setParticipation(p);
     setMode(p === "own_car" ? "own_car" : p === "join" ? "none" : p === "booked" ? (CAB_PROVIDERS.includes(mode) ? mode : "uber") : CAB_PROVIDERS.includes(mode) ? mode : "undecided");
-    if (p === "join") setSeats(1);
+    if (p === "join" || (p === "own_car" && vehicle === "bike")) setSeats(1);
   };
 
   const mapPick = useMutation({
@@ -173,7 +190,8 @@ export default function Broadcast() {
         ? { kind: arrivalKind, number: arrivalNumber.trim().toUpperCase(), arrival_at: new Date(arrivalAt).toISOString(), source: arrivalSource, status: arrivalStatus }
         : null,
       women_only: isWoman && womenOnly,
-      seats_total: seats,
+      seats_total: Math.min(seats, maxSeats),
+      vehicle_type: participation === "own_car" ? vehicle : null,
       booked_fare: participation === "booked" ? Number(bookedFare) : null,
       estimated_fare: participation === "will_book" ? Number(estimatedFare) : null,
       fuel_cost_per_km: participation === "own_car" ? Number(fuelCost) : null,
@@ -234,6 +252,12 @@ export default function Broadcast() {
             </button>
           ))}
         </div>
+        {participation === "own_car" && (
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-slate-200">What are you driving?</p>
+            <Chips id="broadcast-vehicle" options={["car", "bike"] as VehicleType[]} value={vehicle} onChange={(v) => { setVehicle(v); if (v === "bike") setSeats(1); }} label={(v) => (v === "car" ? "Car" : "Bike · 1 seat")} />
+          </div>
+        )}
         {(participation === "will_book" || participation === "booked") && (
           <div className="space-y-2">
             <p className="text-sm font-medium text-slate-200">{participation === "booked" ? "Which cab did you book?" : "Which cab will you book?"}</p>
@@ -260,7 +284,7 @@ export default function Broadcast() {
         <PlacePicker id="destination" title="Destination" accent="#10B981" value={destination} onChange={setDestination} pickingOnMap={picking === "destination"} onPickOnMap={() => setPicking(picking === "destination" ? null : "destination")} near={pickup?.point} />
       </Section>
 
-      <Section title="Arriving by flight or train?">
+      <Collapsible title="Arriving by flight or train?" note={arrivalOn ? "Arrival mode is on" : "Optional"}>
         <button
           type="button"
           data-testid="arrival-mode-toggle"
@@ -308,7 +332,7 @@ export default function Broadcast() {
             </div>
           </div>
         )}
-      </Section>
+      </Collapsible>
 
       <Section title="When & who">
         <div className="grid grid-cols-2 gap-3">
@@ -324,8 +348,8 @@ export default function Broadcast() {
             <Label className="text-xs text-slate-400">{participation === "join" ? "Seats needed" : "Seats to share"}</Label>
             <div className="flex h-11 items-center justify-between rounded-lg border border-slate-700 bg-slate-900 px-2">
               <button type="button" data-testid="broadcast-seats-decrement" onClick={() => setSeats(Math.max(1, seats - 1))} className="size-8 rounded-md text-lg text-slate-300 hover:bg-slate-800">−</button>
-              <span data-testid="broadcast-seats-value" className="font-mono">{seats}</span>
-              <button type="button" data-testid="broadcast-seats-increment" onClick={() => setSeats(Math.min(6, seats + 1))} className="size-8 rounded-md text-lg text-slate-300 hover:bg-slate-800">+</button>
+              <span data-testid="broadcast-seats-value" className="font-mono">{Math.min(seats, maxSeats)}</span>
+              <button type="button" data-testid="broadcast-seats-increment" disabled={seats >= maxSeats} onClick={() => setSeats(Math.min(maxSeats, seats + 1))} className="size-8 rounded-md text-lg text-slate-300 hover:bg-slate-800">+</button>
             </div>
           </div>
           {participation === "booked" && (
@@ -377,6 +401,9 @@ export default function Broadcast() {
             <p className="text-xs text-fuchsia-200/80">Women-only rides: set "Woman" in <Link to="/my-rides" data-testid="women-only-profile-link" className="underline">My rides → profile</Link> to offer or join them.</p>
           )}
         </div>
+      </Section>
+
+      <Collapsible title="Advanced matching" note="Search radius, detour and time flexibility">
         <RadiusSelector id="destination" label="Destination search radius" value={destRadius} onChange={setDestRadius} accent="emerald" />
         <RadiusSelector id="pickup" label="Pickup search radius" value={pickupRadius} onChange={setPickupRadius} accent="sky" />
         <div className="space-y-2">
@@ -387,7 +414,7 @@ export default function Broadcast() {
           <p className="text-sm font-medium text-slate-200">Departure flexibility</p>
           <Chips id="broadcast-window" options={WINDOWS} value={windowMin} onChange={setWindowMin} label={(v) => (v < 60 ? `±${v} min` : `±${v / 60} h`)} />
         </div>
-      </Section>
+      </Collapsible>
 
       <Button data-testid="broadcast-submit-button" onClick={submit} disabled={create.isPending} className="h-12 w-full rounded-xl bg-sky-500 text-base font-semibold text-white hover:bg-sky-400">
         {create.isPending ? <Loader2 className="size-5 animate-spin" /> : <Radio className="size-5" />}

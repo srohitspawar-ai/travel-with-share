@@ -208,11 +208,11 @@ export default function RequestDetail() {
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl border border-slate-800 bg-[#111827] p-4">
-          <p className="mb-2 flex items-center justify-between text-[11px] tracking-wide text-slate-500 uppercase">{c.host_name} <ParticipationBadge participation={c.to_ride.participation} /></p>
+          <p className="mb-2 flex items-center justify-between text-[11px] tracking-wide text-slate-500 uppercase">{c.host_name} <ParticipationBadge participation={c.to_ride.participation} vehicle={c.to_ride.vehicle_type} /></p>
           <RouteLines pickup={c.to_ride.pickup_label} destination={c.to_ride.destination_label} />
         </div>
         <div className="rounded-2xl border border-slate-800 bg-[#111827] p-4">
-          <p className="mb-2 flex items-center justify-between text-[11px] tracking-wide text-slate-500 uppercase">{c.requester_name} <ParticipationBadge participation={c.from_ride.participation} /></p>
+          <p className="mb-2 flex items-center justify-between text-[11px] tracking-wide text-slate-500 uppercase">{c.requester_name} <ParticipationBadge participation={c.from_ride.participation} vehicle={c.from_ride.vehicle_type} /></p>
           <RouteLines pickup={c.from_ride.pickup_label} destination={c.from_ride.destination_label} />
         </div>
       </div>

@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Textarea } from "@/components/ui/textarea";
 import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { errorMessage, PARTICIPATION } from "@/lib/format";
+import { errorMessage, badgeLabel } from "@/lib/format";
 import type { Connection, InterestCreate, Participation, Ride } from "@/lib/types";
 
 const VEHICLES: Participation[] = ["booked", "own_car"];
@@ -64,7 +64,7 @@ export default function InterestButton({ ride, fromRideId, testId }: { ride: Rid
           <DialogHeader>
             <DialogTitle>Travel together with {ride.owner_name}?</DialogTitle>
             <DialogDescription>
-              {ride.owner_name} {PARTICIPATION[ride.participation].badge.toLowerCase()}. If they accept, you can chat, agree a pickup point and the fare before confirming.
+              {ride.owner_name} {badgeLabel(ride.participation, ride.vehicle_type).toLowerCase()}. If they accept, you can chat, agree a pickup point and the fare before confirming.
             </DialogDescription>
           </DialogHeader>
           {!fromRideId && (
@@ -77,7 +77,7 @@ export default function InterestButton({ ride, fromRideId, testId }: { ride: Rid
               {usable.map((r) => (
                 <button key={r.id} type="button" data-testid={`interest-option-${r.id}`} onClick={() => setChoice(r.id)} className={cn("w-full rounded-xl border p-3 text-left text-sm", choice === r.id ? "border-sky-500 bg-sky-500/10 text-sky-100" : "border-slate-700 text-slate-300")}>
                   <b>My broadcast: {r.pickup.label.split(",")[0]} → {r.destination.label.split(",")[0]}</b>
-                  <span className="block text-xs text-slate-400">{PARTICIPATION[r.participation].badge}</span>
+                  <span className="block text-xs text-slate-400">{badgeLabel(r.participation, r.vehicle_type)}</span>
                 </button>
               ))}
             </div>

@@ -60,12 +60,19 @@ def _summary(r: Ride) -> RideSummary:
         fuel_cost_per_km=r.fuel_cost_per_km,
         seats_total=r.seats_total,
         pickup_point=r.pickup,
+        vehicle_type=r.vehicle_type,
     )
+
+
+async def _deleted_ride_ids(docs: list[dict]) -> set[str]:
+    ids = [d[side]["id"] for d in docs for side in ("from_ride", "to_ride")]
+    rows = db.rides.find({"id": {"$in": ids}, "deleted_at": {"$ne": None}}, {"_id": 0, "id": 1})
+    return {r["id"] async for r in rows}
 
 
 async def _get_for_participant(conn_id: str, user_id: str) -> Connection:
     doc = await db.connections.find_one({"id": conn_id}, {"_id": 0})
-    if not doc or user_id not in (doc["requester_id"], doc["host_id"]):
+    if not doc or user_id not in (doc["requester_id"], doc["host_id"]) or await _deleted_ride_ids([doc]):
         raise HTTPException(status_code=404, detail="Request not found")
     return Connection(**doc)
 
@@ -201,7 +208,8 @@ async def list_requests(
     else:
         q = {"$or": [{"host_id": uid}, {"requester_id": uid}]}
     docs = await db.connections.find(q, {"_id": 0}).sort("updated_at", -1).to_list(200)
-    return [Connection(**d) for d in docs]
+    gone = await _deleted_ride_ids(docs)
+    return [Connection(**d) for d in docs if d["from_ride"]["id"] not in gone and d["to_ride"]["id"] not in gone]
 
 
 @router.get("/{conn_id}", response_model=Connection)

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Circle, CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import type { LatLngBoundsExpression, LatLngExpression } from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -22,6 +22,14 @@ export interface MapLine {
 }
 
 const INDIA_CENTER: LatLngExpression = [20.5937, 78.9629];
+
+const GEOAPIFY_KEY = (import.meta.env.VITE_GEOAPIFY_API_KEY as string | undefined)?.trim() ?? "";
+const OSM_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const OSM_TILES = { url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: OSM_CREDIT };
+const GEOAPIFY_TILES = {
+  url: `https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}.png?apiKey=${encodeURIComponent(GEOAPIFY_KEY)}`,
+  attribution: `Powered by <a href="https://www.geoapify.com/">Geoapify</a> | ${OSM_CREDIT}`,
+};
 
 function FitBounds({ bounds }: { bounds: [number, number][] }) {
   const map = useMap();
@@ -58,6 +66,9 @@ export default function MapView({
     ...points.map((p) => [p.point.lat, p.point.lng] as [number, number]),
     ...lines.flatMap((l) => l.coords.map(([lng, lat]) => [lat, lng] as [number, number])),
   ];
+  // Geoapify when a key is set; back to OpenStreetMap if its tiles fail to load.
+  const [geoapifyFailed, setGeoapifyFailed] = useState(false);
+  const tiles = GEOAPIFY_KEY && !geoapifyFailed ? GEOAPIFY_TILES : OSM_TILES;
   if (GOOGLE_MAPS_BROWSER_KEY)
     return (
       <div data-testid={testId} data-map-provider="google" className={`relative overflow-hidden rounded-2xl border border-slate-800 ${className}`}>
@@ -65,12 +76,14 @@ export default function MapView({
       </div>
     );
   return (
-    <div data-testid={testId} data-map-provider="openstreetmap" className={`relative overflow-hidden rounded-2xl border border-slate-800 ${className}`}>
+    <div data-testid={testId} data-map-provider={tiles === GEOAPIFY_TILES ? "geoapify" : "openstreetmap"} className={`relative overflow-hidden rounded-2xl border border-slate-800 ${className}`}>
       <MapContainer center={INDIA_CENTER} zoom={5} className="h-full w-full" scrollWheelZoom={false} attributionControl>
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          key={tiles.url}
+          attribution={tiles.attribution}
+          url={tiles.url}
           maxZoom={19}
+          eventHandlers={tiles === GEOAPIFY_TILES ? { tileerror: () => setGeoapifyFailed(true) } : {}}
         />
         {circles.map((c, i) => (
           <Circle key={`c${i}`} center={[c.center.lat, c.center.lng]} radius={c.radius_m} pathOptions={{ color: c.color, fillColor: c.color, fillOpacity: 0.12, weight: 1.5 }} />

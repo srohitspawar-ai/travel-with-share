@@ -2,15 +2,18 @@ import { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { Feather } from "@expo/vector-icons";
-import { formatDeparture } from "@/lib/format";
+import { formatDeparture, formatTime } from "@/lib/format";
 import { C } from "@/lib/theme";
 import { Btn, styles, T } from "./ui";
 
 /** Native date + time picker (Android: date then time dialogs; iOS: inline spinner). */
-export default function DateTimeField({ label, value, onChange, testID }: { label: string; value: Date; onChange: (d: Date) => void; testID: string }) {
+export default function DateTimeField({ label, value, onChange, testID, timeOnly = false }: { label: string; value: Date; onChange: (d: Date) => void; testID: string; timeOnly?: boolean }) {
+  const shown = timeOnly ? formatTime(value.toISOString()) : formatDeparture(value.toISOString());
   const [iosOpen, setIosOpen] = useState(false);
   const open = () => {
-    if (Platform.OS === "android") {
+    if (Platform.OS === "android" && timeOnly) {
+      DateTimePickerAndroid.open({ value, mode: "time", onChange: (e, t) => e.type === "set" && t && onChange(t) });
+    } else if (Platform.OS === "android") {
       DateTimePickerAndroid.open({
         value,
         mode: "date",
@@ -37,18 +40,18 @@ export default function DateTimeField({ label, value, onChange, testID }: { labe
       <T v="tiny">{label}</T>
       {Platform.OS === "web" ? (
         <View style={styles.inputWrap}>
-          <T v="mono" style={{ padding: 12 }} testID={testID}>{formatDeparture(value.toISOString())}</T>
+          <T v="mono" style={{ padding: 12 }} testID={testID}>{shown}</T>
         </View>
       ) : (
         <Pressable testID={testID} onPress={open} style={[styles.inputWrap, { paddingHorizontal: 12, minHeight: 44, gap: 8 }]}>
           <Feather name="calendar" size={16} color={C.muted} />
-          <T v="mono" style={{ flex: 1 }}>{formatDeparture(value.toISOString())}</T>
+          <T v="mono" style={{ flex: 1 }}>{shown}</T>
           <T v="tiny" color={C.skyText}>Change</T>
         </Pressable>
       )}
       {Platform.OS === "ios" && iosOpen ? (
         <>
-          <DateTimePicker value={value} mode="datetime" display="spinner" themeVariant="dark" onChange={(_, d) => d && onChange(d)} />
+          <DateTimePicker value={value} mode={timeOnly ? "time" : "datetime"} display="spinner" themeVariant="dark" onChange={(_, d) => d && onChange(d)} />
           <Btn label="Done" variant="outline" onPress={() => setIosOpen(false)} />
         </>
       ) : null}
