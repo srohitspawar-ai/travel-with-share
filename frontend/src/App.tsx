@@ -12,6 +12,7 @@ import Calculator from "@/pages/Calculator";
 import MyRides from "@/pages/MyRides";
 import SharedRide from "@/pages/SharedRide";
 import Privacy from "@/pages/Privacy";
+import TrackTrip from "@/pages/TrackTrip";
 import { SignInPage, SignUpPage } from "@/pages/AuthPages";
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="/calculator" element={<Calculator />} />
           <Route path="/ride/:id" element={<SharedRide />} />
           <Route path="/privacy" element={<Privacy />} />
+          <Route path="/track/:token" element={<TrackTrip />} />
           <Route path="/broadcast" element={<RequireAuth><Broadcast /></RequireAuth>} />
           <Route path="/matches" element={<RequireAuth><Matches /></RequireAuth>} />
           <Route path="/requests" element={<RequireAuth><Requests /></RequireAuth>} />

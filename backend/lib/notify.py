@@ -3,6 +3,8 @@
 import asyncio
 import logging
 
+from lib.autoclose import close_old_rides
+from lib.blocks import blocked_ids
 from lib.db import db
 from lib.matching import breakdown, radius_query
 from models.rides import Notification, Ride, utcnow
@@ -52,8 +54,11 @@ async def announce_matches(ride: Ride) -> int:
     query["visible_from"] = {"$not": {"$gt": now}}
     docs = await db.rides.find(query, {"_id": 0}).limit(100).to_list(100)
     count = 0
+    blocked = set(await blocked_ids(ride.owner_id))
     for d in docs:
         other = Ride(**d)
+        if other.owner_id in blocked:
+            continue
         bd, ok = breakdown(ride, other, ride.preferences)
         if not ok:
             continue
@@ -76,6 +81,7 @@ async def announce_matches(ride: Ride) -> int:
 async def release_due_rides() -> None:
     """Arrival-mode rides become visible at landing time: announce them once.
     Called lazily from polling endpoints (no background scheduler needed)."""
+    await close_old_rides()
     now = utcnow()
     due = await db.rides.find(
         {"status": "active", "deleted_at": None, "visible_from": {"$lte": now}, "announced": {"$ne": True}}, {"_id": 0}

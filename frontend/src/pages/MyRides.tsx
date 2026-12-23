@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import RideCard, { EmptyState } from "@/components/RideCard";
 import ProfileCard from "@/components/ProfileCard";
+import BlockedList from "@/components/BlockedList";
 import ConnectedRides from "@/components/ConnectedRides";
 import DeleteAccountCard from "@/components/DeleteAccountCard";
 import ShareRideButton from "@/components/ShareRideButton";
@@ -31,6 +32,7 @@ export default function MyRides() {
         <p className="text-sm text-slate-400">Everything you've broadcast.</p>
       </div>
       <ProfileCard />
+      <BlockedList />
       <ConnectedRides />
       <h2 className="font-heading text-sm font-semibold tracking-wide text-slate-400 uppercase">Your broadcasts</h2>
       {q.isError && <p className="text-sm text-rose-300">Could not load your rides.</p>}

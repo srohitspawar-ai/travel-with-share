@@ -49,6 +49,7 @@ export interface RideCreate {
   estimated_fare?: number | null;
   fuel_cost_per_km?: number | null;
   vehicle_note?: string | null;
+  vehicle_number?: string | null;
   preferences: RidePreferences;
   currency: string;
   arrival?: ArrivalInfo | null;
@@ -386,4 +387,36 @@ export interface AccountDeleted {
   ok: boolean;
   cancelled_requests: number;
   website_login_removed: boolean;
+}
+
+export interface Partner {
+  name: string;
+  photo_url: string | null;
+  vehicle_number: string | null;
+  rating: number | null;
+  rating_count: number;
+}
+
+export interface StartState {
+  needed: boolean;
+  role: "rider" | "driver";
+  code: string | null;
+  started: boolean;
+}
+
+export interface Blocked {
+  id: string;
+  name: string;
+}
+
+export interface TripView {
+  name: string;
+  partner_name: string;
+  vehicle: string | null;
+  start_label: string;
+  destination_label: string;
+  start: GeoPoint;
+  destination: GeoPoint;
+  route: [number, number][];
+  position: GeoPoint | null;
 }

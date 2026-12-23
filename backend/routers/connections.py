@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pymongo import ReturnDocument
 
 from clerk_auth import require_user
+from lib.blocks import blocked_ids
 from lib.busy import JOINED, PUBLISHED, drop_auto_ride, joined_ride, own_ride
 from lib.db import db
 from lib.fare import calculate
@@ -100,6 +101,8 @@ def _other(conn: Connection, uid: str) -> tuple[str, str]:
 async def _create(mine: Ride, theirs: Ride, user_id: str, message: str | None) -> Connection:
     if theirs.owner_id == user_id:
         raise HTTPException(status_code=400, detail="You cannot send a request to your own ride")
+    if theirs.owner_id in await blocked_ids(user_id):
+        raise HTTPException(status_code=403, detail="You can't send a request to this traveller")
     if await joined_ride(user_id):
         raise HTTPException(status_code=409, detail=JOINED)
     if mine.status != "active" or theirs.status != "active" or theirs.seats_available < 1:
@@ -164,6 +167,8 @@ async def express_interest(body: InterestCreate, user: dict = Depends(require_us
         return await _create(mine, theirs, user["user_id"], body.message)
     if theirs.owner_id == user["user_id"]:
         raise HTTPException(status_code=400, detail="You cannot send a request to your own ride")
+    if theirs.owner_id in await blocked_ids(user["user_id"]):
+        raise HTTPException(status_code=403, detail="You can't send a request to this traveller")
     if await joined_ride(user["user_id"]):
         raise HTTPException(status_code=409, detail=JOINED)
     if await own_ride(user["user_id"]):
