@@ -6,6 +6,7 @@ chosen as booker in the fare proposal. Planned cabs are never shown as booked.
 """
 
 import re
+from datetime import timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -20,7 +21,7 @@ from lib.osm import road_route
 from lib.seats import release, reserve
 from lib.profiles import gender_of
 from models.profile import Rating, RatingCreate
-from models.search import ContactShare, ContactState, SharedContact
+from models.search import ContactShare, ContactState, LivePerson, LocationUpdate, SharedContact, TrackState
 from models.rides import (
     ChatMessage,
     ChatMessageCreate,
@@ -34,6 +35,7 @@ from models.rides import (
     Ride,
     RideSummary,
     RouteInfo,
+    as_utc,
     utcnow,
 )
 from routers.rides import OPEN_STATUSES, get_ride_or_404
@@ -451,3 +453,54 @@ async def withdraw_contact(conn_id: str, user: dict = Depends(require_user)):
     conn = await _get_for_participant(conn_id, uid)
     await db.contact_offers.update_one({"connection_id": conn.id, "user_id": uid}, {"$set": {"phone": None, "withdrawn_at": utcnow()}})
     return await _contact_state(conn, uid)
+
+
+# --- Live location: opt-in, between the two travellers of an accepted request, while the ride is on. ---
+
+LIVE_STALE = timedelta(minutes=2)
+
+
+async def _live_journey(conn_id: str, user_id: str) -> tuple[Connection, Ride]:
+    conn = await _get_for_participant(conn_id, user_id)
+    host = await get_ride_or_404(conn.to_ride.id)
+    other = await get_ride_or_404(conn.from_ride.id)
+    if conn.status not in ("accepted", "confirmed") or {host.status, other.status} & {"completed", "cancelled"}:
+        await db.live_locations.delete_many({"connection_id": conn_id})
+        raise HTTPException(status_code=409, detail="Live tracking is only available while the shared ride is on")
+    return conn, host
+
+
+@router.get("/{conn_id}/location", response_model=TrackState)
+async def get_locations(conn_id: str, user: dict = Depends(require_user)):
+    conn, ride = await _live_journey(conn_id, user["user_id"])
+    names = {conn.host_id: conn.host_name, conn.requester_id: conn.requester_name}
+    docs = await db.live_locations.find({"connection_id": conn_id}, {"_id": 0}).to_list(2)
+    fresh = utcnow() - LIVE_STALE
+    people = [
+        LivePerson(user_id=d["user_id"], name=names.get(d["user_id"], "Traveller"), is_me=d["user_id"] == user["user_id"],
+                   lat=d["lat"], lng=d["lng"], updated_at=as_utc(d["updated_at"]))
+        for d in docs if as_utc(d["updated_at"]) >= fresh
+    ]
+    start, end = ride.pickup.point, ride.destination.point
+    return TrackState(
+        start=LocationUpdate(lat=start.lat, lng=start.lng),
+        destination=LocationUpdate(lat=end.lat, lng=end.lng),
+        route=[list(p) for p in ride.route.geometry],
+        people=people,
+    )
+
+
+@router.post("/{conn_id}/location", status_code=204)
+async def share_location(conn_id: str, body: LocationUpdate, user: dict = Depends(require_user)):
+    await _live_journey(conn_id, user["user_id"])
+    await db.live_locations.update_one(
+        {"connection_id": conn_id, "user_id": user["user_id"]},
+        {"$set": {"lat": body.lat, "lng": body.lng, "updated_at": utcnow()}},
+        upsert=True,
+    )
+
+
+@router.delete("/{conn_id}/location", status_code=204)
+async def stop_sharing_location(conn_id: str, user: dict = Depends(require_user)):
+    await _get_for_participant(conn_id, user["user_id"])
+    await db.live_locations.delete_many({"connection_id": conn_id, "user_id": user["user_id"]})

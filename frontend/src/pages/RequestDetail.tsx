@@ -11,6 +11,7 @@ import PlacePicker from "@/components/PlacePicker";
 import { Input } from "@/components/ui/input";
 import { useConnectionAction } from "@/pages/Requests";
 import ChatPanel from "@/components/ChatPanel";
+import LiveTrack from "@/components/LiveTrack";
 import ContactPanel from "@/components/ContactPanel";
 import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -241,6 +242,8 @@ export default function RequestDetail() {
           ))}
         </div>
       )}
+
+      {(c.status === "accepted" || c.status === "confirmed") && <LiveTrack connectionId={c.id} otherName={other} />}
 
       {c.status === "pending" && (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">

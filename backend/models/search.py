@@ -1,5 +1,6 @@
 """Ride discovery (search published rides) and consent-based contact sharing."""
 
+from datetime import datetime
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -37,3 +38,25 @@ class ContactState(BaseModel):
     my_phone: Optional[str] = None
     other_consented: bool
     contacts: list[SharedContact] = Field(default_factory=list)
+
+
+class LocationUpdate(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+
+
+class LivePerson(BaseModel):
+    user_id: str
+    name: str
+    is_me: bool
+    lat: float
+    lng: float
+    updated_at: datetime
+
+
+class TrackState(BaseModel):
+    """The journey, plus whoever of the two travellers is sharing their position right now."""
+    start: LocationUpdate
+    destination: LocationUpdate
+    route: list[list[float]]  # [[lng, lat]]
+    people: list[LivePerson] = Field(default_factory=list)
