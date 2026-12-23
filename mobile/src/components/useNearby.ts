@@ -9,7 +9,9 @@ export const NEARBY = {
   railway: { plural: "railway stations", radiusKm: 30 },
   bus_stop: { plural: "bus stops", radiusKm: 10 },
 } as const;
-type NearbyType = keyof typeof NEARBY;
+export type NearbyType = keyof typeof NEARBY;
+export const NEARBY_TYPES = Object.keys(NEARBY) as NearbyType[];
+export const isNearbyType = (t: PlaceType): t is NearbyType => t in NEARBY;
 
 export function samePoint(p: NearbyPlace, place: Place | null) {
   return !!place && p.lat === place.point.lat && p.lng === place.point.lng;
@@ -17,30 +19,28 @@ export function samePoint(p: NearbyPlace, place: Place | null) {
 
 const toPlace = (p: NearbyPlace): Place => ({ label: p.name, place_type: p.place_type, point: { lat: p.lat, lng: p.lng } });
 
-/** Tapping Airport / Railway station / Bus stop lists those nearby and selects the best one. */
+/** Lists the airports / stations / bus stops near a place and selects the best one. */
 export function useNearby(value: Place | null, onChange: (p: Place) => void) {
-  // `around` is the place the person first chose, so switching type does not drift from it.
+  // `around` is the place the person started from, so switching type does not drift from it.
   const [found, setFound] = useState<{ type: NearbyType; around: Place; items: NearbyPlace[] } | null>(null);
   const search = useMutation({
-    mutationFn: ({ type, around }: { type: NearbyType; around: Place }) =>
-      apiGet<NearbyPlace[]>(`/geo/nearby?type=${type}&lat=${around.point.lat}&lng=${around.point.lng}`),
+    mutationFn: async ({ type, around }: { type: NearbyType; around: () => Promise<Place> }) => {
+      const center = await around();
+      const items = await apiGet<NearbyPlace[]>(`/geo/nearby?type=${type}&lat=${center.point.lat}&lng=${center.point.lng}`);
+      return { type, around: center, items };
+    },
   });
   // Stale once the field holds something else (cleared, swapped or searched again).
   const current = found && found.items.some((p) => samePoint(p, value)) ? found : null;
 
-  const pickType = (type: PlaceType) => {
-    if (!value) return;
+  const find = (type: NearbyType, around: () => Promise<Place>) => {
     search.reset();
-    if (!(type in NEARBY)) return onChange({ ...value, place_type: type });
-    const t = type as NearbyType;
-    const around = current?.around ?? value;
-    onChange({ ...value, place_type: type });
     search.mutate(
-      { type: t, around },
+      { type, around },
       {
-        onSuccess: (items) => {
-          setFound({ type: t, around, items });
-          onChange(items.length ? toPlace(items[0]) : { ...around, place_type: type });
+        onSuccess: (r) => {
+          setFound(r);
+          if (r.items.length) onChange(toPlace(r.items[0]));
         },
       },
     );
@@ -48,7 +48,9 @@ export function useNearby(value: Place | null, onChange: (p: Place) => void) {
 
   const asked = search.variables;
   return {
-    pickType,
+    find,
+    around: current?.around ?? value,
+    asked: search.isPending ? asked?.type : undefined,
     choose: (i: number) => current && onChange(toPlace(current.items[i])),
     reset: () => {
       search.reset();
@@ -58,7 +60,7 @@ export function useNearby(value: Place | null, onChange: (p: Place) => void) {
     loading: search.isPending,
     message: search.isError
       ? errorMessage(search.error, "Could not search nearby")
-      : search.data?.length === 0 && asked
+      : search.data?.items.length === 0 && asked
         ? `No ${NEARBY[asked.type].plural} found within ${NEARBY[asked.type].radiusKm} km.`
         : null,
   };
