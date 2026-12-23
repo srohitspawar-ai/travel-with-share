@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useUser } from "@clerk/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -7,6 +7,8 @@ import RideCard, { EmptyState } from "@/components/RideCard";
 import ProfileCard from "@/components/ProfileCard";
 import BlockedList from "@/components/BlockedList";
 import EndRide from "@/components/EndRide";
+import MyGoods, { splitGoods, useMyGoods } from "@/components/goods/MyGoods";
+import { cn } from "@/lib/utils";
 import ReviewsButton from "@/components/Reviews";
 import DeleteAccountCard from "@/components/DeleteAccountCard";
 import ShareRideButton from "@/components/ShareRideButton";
@@ -45,22 +47,48 @@ export default function MyRides() {
   const myPassengerRides = new Set(joined.flatMap((c) => [c.from_ride.id, c.to_ride.id]));
   const published = rides.filter((r) => !r.from_interest && !myPassengerRides.has(r.id));
   const loaded = q.data && conns.data;
+  const [params, setParams] = useSearchParams();
+  const type = params.get("type") ?? "all";
+  const goods = useMyGoods();
+  // Opens on what is still going on; finished and cancelled ones are under "Past".
+  const past = params.get("when") === "past";
+  const show = (next: Record<string, string>) => {
+    const all = { type, when: past ? "past" : "active", ...next };
+    setParams({ ...(all.type !== "all" && { type: all.type }), ...(all.when === "past" && { when: "past" }) }, { replace: true });
+  };
+  const shownGoods = splitGoods(goods.trips.data ?? [], goods.parcels.data ?? [], past);
+  const noGoods = !!goods.trips.data && !!goods.parcels.data && !shownGoods.trips.length && !shownGoods.parcels.length;
+  const showRides = type !== "goods";
+  const isDone = (c: Connection) => [c.from_ride.id, c.to_ride.id].some((id) => ["completed", "cancelled"].includes(mine.get(id)?.status ?? ""));
+  const joinedShown = joined.filter((c) => isDone(c) === past);
+  const publishedShown = published.filter((r) => (r.status !== "active" && r.status !== "full") === past);
+  const noRides = !joinedShown.length && !publishedShown.length;
 
   return (
     <div className="space-y-4" data-testid="my-rides-page">
       <h1 className="font-heading text-2xl font-extrabold text-white">My rides</h1>
+      <div className="flex gap-1.5">
+        {[["all", "All"], ["rides", "Rides"], ["goods", "Goods"]].map(([id, label]) => (
+          <button key={id} type="button" data-testid={`my-type-${id}`} onClick={() => show({ type: id })} className={cn("min-h-10 rounded-full border px-4 text-sm", type === id ? "border-sky-500 bg-sky-500/15 text-sky-200" : "border-slate-700 text-slate-300")}>{label}</button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-900 p-1">
+        {[["active", "Active"], ["past", "Past"]].map(([id, label]) => (
+          <button key={id} type="button" data-testid={`my-when-${id}`} onClick={() => show({ when: id })} className={cn("min-h-10 rounded-lg text-sm font-semibold", (id === "past") === past ? "bg-sky-500 text-white" : "text-slate-400")}>{label}</button>
+        ))}
+      </div>
       {reviews.data?.average != null && (
         <p className="flex items-center gap-2 text-sm text-slate-300">
           Your rating: <ReviewsButton path="/me/reviews" average={reviews.data.average} count={reviews.data.count} name="you" testId="my-reviews" />
         </p>
       )}
       {(q.isError || conns.isError) && <p className="text-sm text-rose-300">Could not load your rides.</p>}
-      {loaded && !joined.length && !published.length && <EmptyState testId="my-rides-empty" title="No rides yet" body="Publish a ride, or find one and join it." cta={{ to: "/", label: "Find a ride" }} />}
+      {loaded && noRides && (type === "rides" || (type === "all" && noGoods)) && <EmptyState testId="my-rides-empty" title={past ? "Nothing in the past yet" : "No active rides"} body="Publish a ride, or find one and join it." cta={{ to: "/", label: "Find a ride" }} />}
 
-      {loaded && joined.length > 0 && (
+      {showRides && loaded && joinedShown.length > 0 && (
         <section className="space-y-3" data-testid="joined-rides">
           <h2 className={HEADING}>Rides I joined</h2>
-          {joined.map((c) => {
+          {joinedShown.map((c) => {
             const iAmHost = c.host_id === me;
             const owner = iAmHost ? c.requester_name : c.host_name;
             const ride = vehicleRideId(c) === c.to_ride.id ? c.to_ride : c.from_ride;
@@ -81,10 +109,10 @@ export default function MyRides() {
         </section>
       )}
 
-      {loaded && published.length > 0 && (
+      {showRides && loaded && publishedShown.length > 0 && (
         <section className="space-y-3" data-testid="published-rides">
           <h2 className={HEADING}>Rides I published</h2>
-          {published.map((r) => {
+          {publishedShown.map((r) => {
             const riders = shared.filter((c) => vehicleRideId(c) === r.id);
             const open = r.status === "active" || r.status === "full";
             return (
@@ -116,6 +144,9 @@ export default function MyRides() {
           })}
         </section>
       )}
+
+      {type !== "rides" && <MyGoods past={past} />}
+      {type === "goods" && noGoods && <EmptyState testId="my-goods-empty" title={past ? "No past goods" : "No active goods"} body="Send a parcel, or publish your free space." cta={{ to: "/goods", label: "Open Goods" }} />}
 
       <ProfileCard />
       <BlockedList />

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link, NavLink, Navigate, Outlet } from "react-router-dom";
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Show, SignInButton, UserButton, useUser } from "@clerk/react";
 import { useQuery } from "@tanstack/react-query";
 import { Truck, Inbox, Radio, Route as RouteIcon, Search } from "lucide-react";
@@ -55,6 +55,9 @@ function SavePhoto() {
 }
 
 export default function AppShell() {
+  const navigate = useNavigate();
+  // From the Goods pages, "My rides" opens straight on goods.
+  const onGoods = useLocation().pathname.startsWith("/goods");
   return (
     <div className="min-h-svh bg-[#090D14] text-slate-50">
       <header className="sticky top-0 z-[1000] border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-xl">
@@ -63,11 +66,15 @@ export default function AppShell() {
           <div className="flex items-center gap-3">
             <Show when="signed-in">
               <SavePhoto />
-              <Link to="/my-rides" data-testid="header-my-rides-link" className="rounded-md px-2 py-1 text-sm text-slate-300 transition-colors hover:text-white">
+              <Link to={onGoods ? "/my-rides?type=goods" : "/my-rides"} data-testid="header-my-rides-link" className="rounded-md px-2 py-1 text-sm text-slate-300 transition-colors hover:text-white">
                 My rides
               </Link>
               <NotificationBell />
-              <UserButton />
+              <UserButton>
+                <UserButton.MenuItems>
+                  <UserButton.Action label="My rides" labelIcon={<RouteIcon className="size-4" />} onClick={() => navigate("/my-rides")} />
+                </UserButton.MenuItems>
+              </UserButton>
             </Show>
             <Show when="signed-out">
               <SignInButton>
