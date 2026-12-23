@@ -8,7 +8,7 @@ import { apiGet, apiPost } from "@/lib/api";
 import { errorMessage } from "@/lib/format";
 import type { StartState } from "@/lib/types";
 
-/** Rider tells the code at pickup, ride owner types it. Only for the owner's own bike or car. */
+/** Rider tells the code at pickup, ride owner types it. Used on every ride, so both know they met the right person. */
 export default function StartCode({ connectionId, otherName }: { connectionId: string; otherName: string }) {
   const qc = useQueryClient();
   const key = ["start-code", connectionId];
@@ -24,7 +24,7 @@ export default function StartCode({ connectionId, otherName }: { connectionId: s
     onError: (e) => toast.error(errorMessage(e, "Could not check the code")),
   });
   const s = q.data;
-  if (!s?.needed) return null;
+  if (!s) return null;
   if (s.started)
     return (
       <p data-testid="ride-started" className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3 font-semibold text-emerald-300">
