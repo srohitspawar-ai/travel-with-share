@@ -27,7 +27,6 @@ const TABS: [string, string, keyof typeof Feather.glyphMap][] = [
   ["index", "Find a ride", "search"],
   ["broadcast", "Publish", "radio"],
   ["requests", "Requests", "inbox"],
-  ["explore", "Explore", "compass"],
   ["more", "My rides", "user"],
 ];
 
@@ -51,7 +50,7 @@ export default function TabsLayout() {
       {TABS.map(([name, title, icon]) => (
         <Tabs.Screen key={name} name={name} options={{ title, tabBarButtonTestID: `tab-${name}`, tabBarIcon: ({ color }) => <Feather name={icon} size={20} color={color as string} /> }} />
       ))}
-      {/* Matches stays reachable (/matches from Explore and My rides) without its own tab. */}
+      {/* Matches stays reachable (/matches from My rides) without its own tab. */}
       <Tabs.Screen name="matches" options={{ href: null, title: "Matches" }} />
     </Tabs>
   );

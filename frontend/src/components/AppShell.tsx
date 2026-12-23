@@ -1,7 +1,7 @@
 import { Link, NavLink, Navigate, Outlet } from "react-router-dom";
 import { Show, SignInButton, UserButton } from "@clerk/react";
 import { useQuery } from "@tanstack/react-query";
-import { Calculator, Compass, Inbox, Radio, Route as RouteIcon, Search } from "lucide-react";
+import { Calculator, Inbox, Radio, Route as RouteIcon, Search } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import NotificationBell from "@/components/NotificationBell";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,6 @@ const TABS = [
   { to: "/", label: "Find a ride", icon: Search, id: "find" },
   { to: "/broadcast", label: "Publish", icon: Radio, id: "broadcast" },
   { to: "/requests", label: "Requests", icon: Inbox, id: "requests" },
-  { to: "/explore", label: "Explore", icon: Compass, id: "explore" },
   { to: "/calculator", label: "Fare Split", icon: Calculator, id: "calculator" },
 ];
 
@@ -75,7 +74,7 @@ export default function AppShell() {
 
       <Show when="signed-in">
         <nav className="fixed inset-x-0 bottom-0 z-[1000] border-t border-slate-800/90 bg-slate-950/90 pb-[env(safe-area-inset-bottom)] shadow-2xl backdrop-blur-2xl">
-          <div className="mx-auto grid max-w-3xl grid-cols-5">
+          <div className="mx-auto grid max-w-3xl grid-cols-4">
             {TABS.map(({ to, label, icon: Icon, id }) => (
               <NavLink
                 key={to}
