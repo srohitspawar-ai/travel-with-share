@@ -132,7 +132,7 @@ export default function FindRide() {
                     ) : null}
                     <T v="tiny">{r.part_of_route ? `Shares about ${formatKm(r.shared_km ?? 0)} of your route` : `Start ${formatKm(r.from_km)} from you · drop ${formatKm(r.to_km)} from your destination`}</T>
                   </View>
-                  {r.share_cost_per_seat != null ? (
+                  {r.cost_basis === "seat" ? null : r.share_cost_per_seat != null ? (
                     <T v="small" testID={`find-result-cost-${r.ride.id}`}>
                       {"Expected sharing cost "}
                       <T v="mono" color={C.emeraldText} style={{ fontSize: 17 }}>{formatMoney(r.share_cost_per_seat, r.ride.currency)}</T>

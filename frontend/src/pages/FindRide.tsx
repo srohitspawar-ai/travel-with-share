@@ -199,9 +199,9 @@ export default function FindRide() {
                         </>
                       )}
                     </div>
-                    {r.share_cost_per_seat != null ? (
+                    {r.cost_basis === "seat" ? null : r.share_cost_per_seat != null ? (
                       <p className="text-sm text-slate-300" data-testid={`find-result-cost-${r.ride.id}`}>
-                        {r.cost_basis === "seat" ? "Price" : "Expected sharing cost"} <b className="font-mono text-lg text-emerald-300">{formatMoney(r.share_cost_per_seat, r.ride.currency)}</b>
+                        Expected sharing cost <b className="font-mono text-lg text-emerald-300">{formatMoney(r.share_cost_per_seat, r.ride.currency)}</b>
                         <span className="text-slate-500"> / seat · {BASIS[r.cost_basis ?? "estimate"]}</span>
                       </p>
                     ) : (
