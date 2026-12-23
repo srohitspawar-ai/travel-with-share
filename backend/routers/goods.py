@@ -159,8 +159,9 @@ async def open_trips(
 
 
 @router.get("/trips/mine", response_model=list[Trip])
-async def my_trips(user: dict = Depends(require_user)):
-    docs = await db.goods_trips.find({"carrier_id": user["user_id"], "status": "open"}, {"_id": 0}).sort("departure_at", -1).to_list(20)
+async def my_trips(all: bool = False, user: dict = Depends(require_user)):
+    query = {"carrier_id": user["user_id"]} if all else {"carrier_id": user["user_id"], "status": "open"}
+    docs = await db.goods_trips.find(query, {"_id": 0}).sort("departure_at", -1).to_list(20)
     return await _with_ratings(docs)
 
 
