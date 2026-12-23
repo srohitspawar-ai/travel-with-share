@@ -73,12 +73,12 @@ export default function MapView({
   const tiles = GEOAPIFY_KEY && !geoapifyFailed ? GEOAPIFY_TILES : OSM_TILES;
   if (GOOGLE_MAPS_BROWSER_KEY)
     return (
-      <div data-testid={testId} data-map-provider="google" className={`relative overflow-hidden rounded-2xl border border-slate-800 ${className}`}>
+      <div data-testid={testId} data-map-provider="google" className={`relative isolate overflow-hidden rounded-2xl border border-slate-800 ${className}`}>
         <GoogleMapView points={points} circles={circles} lines={lines} onMapClick={onMapClick} />
       </div>
     );
   return (
-    <div data-testid={testId} data-map-provider={tiles === GEOAPIFY_TILES ? "geoapify" : "openstreetmap"} className={`relative overflow-hidden rounded-2xl border border-slate-800 ${className}`}>
+    <div data-testid={testId} data-map-provider={tiles === GEOAPIFY_TILES ? "geoapify" : "openstreetmap"} className={`relative isolate overflow-hidden rounded-2xl border border-slate-800 ${className}`}>
       <MapContainer center={INDIA_CENTER} zoom={5} className="h-full w-full" scrollWheelZoom={false} attributionControl>
         <TileLayer
           key={tiles.url}
