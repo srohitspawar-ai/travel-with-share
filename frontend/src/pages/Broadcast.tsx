@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import MapView from "@/components/MapView";
 import PlacePicker, { resultToPlace, reversePlace } from "@/components/PlacePicker";
+import { DetourField, WindowField } from "@/components/MatchLimits";
 import RadiusSelector from "@/components/RadiusSelector";
 import { useProfile } from "@/components/ProfileCard";
 import { apiGet, apiPost } from "@/lib/api";
@@ -18,8 +19,6 @@ import { CAB_PROVIDERS, currencySymbol, errorMessage, formatKm, formatMoney, MOD
 import type { ArrivalInfo, FareEstimate, FlightStatus, GeoPoint, Participation, Place, Ride, RideCreate, RideMode, RouteInfo, VehicleType } from "@/lib/types";
 
 const PARTICIPATIONS: Participation[] = ["will_book", "booked", "join", "own_car"];
-const DETOURS = [0.5, 1, 2, 3, 5, 10];
-const WINDOWS = [15, 30, 60, 120, 240];
 const EXIT_BUFFERS = [15, 30, 45, 60];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -431,15 +430,11 @@ export default function Broadcast() {
       </Section>
 
       <Collapsible title="Advanced matching" note="Search radius, detour and time flexibility">
-        <RadiusSelector id="destination" label="Destination search radius" value={destRadius} onChange={setDestRadius} accent="emerald" />
-        <RadiusSelector id="pickup" label="Pickup search radius" value={pickupRadius} onChange={setPickupRadius} accent="sky" />
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-slate-200">Maximum extra detour</p>
-          <Chips id="broadcast-detour" options={DETOURS} value={maxDetour} onChange={setMaxDetour} label={(v) => `${v} km`} />
-        </div>
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-slate-200">Departure flexibility</p>
-          <Chips id="broadcast-window" options={WINDOWS} value={windowMin} onChange={setWindowMin} label={(v) => (v < 60 ? `±${v} min` : `±${v / 60} h`)} />
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <RadiusSelector id="destination" label="Destination search radius" value={destRadius} onChange={setDestRadius} />
+          <RadiusSelector id="pickup" label="Pickup search radius" value={pickupRadius} onChange={setPickupRadius} />
+          <DetourField id="broadcast-detour" value={maxDetour} onChange={setMaxDetour} />
+          <WindowField id="broadcast-window" value={windowMin} onChange={setWindowMin} />
         </div>
       </Collapsible>
 
