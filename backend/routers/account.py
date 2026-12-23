@@ -51,6 +51,12 @@ async def delete_account(user: dict = Depends(require_user)):
     await db.messages.update_many({"sender_id": uid}, {"$set": {"sender_name": DELETED, "text": "(message removed)"}})
     await db.ratings.update_many({"rater_id": uid}, {"$set": {"comment": None}})
     await db.live_locations.delete_many({"user_id": uid})
+    # Goods: remove documents and personal details, close open trips and parcels.
+    await db.goods_carriers.delete_many({"user_id": uid})
+    await db.goods_trips.update_many({"carrier_id": uid}, {"$set": {"status": "cancelled", "carrier_name": DELETED}})
+    await db.parcels.update_many({"$or": [{"sender_id": uid}, {"carrier_id": uid}], "status": {"$in": ["requested", "accepted"]}}, {"$set": {"status": "cancelled"}})
+    await db.parcels.update_many({"sender_id": uid}, {"$set": {"sender_name": DELETED, "sender_phone": "", "receiver_name": "-", "receiver_phone": ""}})
+    await db.parcels.update_many({"carrier_id": uid}, {"$set": {"carrier_name": DELETED}})
     await db.trip_shares.delete_many({"user_id": uid})
     await db.web_push.delete_many({"user_id": uid})
     await db.blocks.delete_many({"$or": [{"user_id": uid}, {"blocked_id": uid}]})
