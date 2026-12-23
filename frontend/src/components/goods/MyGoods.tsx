@@ -14,8 +14,16 @@ export function useMyGoods() {
   return { trips, parcels };
 }
 
-export default function MyGoods() {
+const activeTrip = (t: Trip) => t.status === "open" && new Date(t.departure_at) > new Date();
+const activeParcel = (p: ParcelSummary) => p.status === "requested" || p.status === "accepted" || p.status === "picked";
+
+export function splitGoods(trips: Trip[], parcels: ParcelSummary[], past: boolean) {
+  return { trips: trips.filter((t) => activeTrip(t) !== past), parcels: parcels.filter((p) => activeParcel(p) !== past) };
+}
+
+export default function MyGoods({ past }: { past: boolean }) {
   const { trips, parcels } = useMyGoods();
+  const shown = splitGoods(trips.data ?? [], parcels.data ?? [], past);
   const rows = (title: string, list: ParcelSummary[], testId: string) =>
     list.length > 0 && (
       <section className="space-y-3" data-testid={testId}>
@@ -32,10 +40,10 @@ export default function MyGoods() {
   return (
     <>
       {(trips.isError || parcels.isError) && <p className="text-sm text-rose-300">Could not load your goods.</p>}
-      {!!trips.data?.length && (
+      {shown.trips.length > 0 && (
         <section className="space-y-3" data-testid="goods-published">
           <h2 className={HEADING}>Goods trips I published</h2>
-          {trips.data.map((t) => (
+          {shown.trips.map((t) => (
             <div key={t.id} className={CARD}>
               <p className="flex justify-between gap-2 text-sm font-semibold text-white">
                 {t.pickup.label.split(",")[0]} → {t.destination.label.split(",")[0]}
@@ -47,8 +55,8 @@ export default function MyGoods() {
           ))}
         </section>
       )}
-      {rows("Parcels I carry", parcels.data?.filter((p) => !p.mine) ?? [], "goods-carried")}
-      {rows("Parcels I sent", parcels.data?.filter((p) => p.mine) ?? [], "goods-sent")}
+      {rows("Parcels I carry", shown.parcels.filter((p) => !p.mine), "goods-carried")}
+      {rows("Parcels I sent", shown.parcels.filter((p) => p.mine), "goods-sent")}
     </>
   );
 }
