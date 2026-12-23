@@ -6,6 +6,7 @@ import { Show, SignInButton } from "@clerk/react";
 import { motion } from "motion/react";
 import { Truck, ArrowDownUp, CalendarDays, Loader2, Minus, Plus, Route as RouteIcon, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import ActiveRides from "@/components/ActiveRides";
 import JoinRideButton from "@/components/JoinRideButton";
 import MapView from "@/components/MapView";
 import PlacePicker, { resultToPlace, reversePlace } from "@/components/PlacePicker";
@@ -102,6 +103,10 @@ export default function FindRide() {
         <h1 className="font-heading text-3xl font-extrabold leading-tight text-white sm:text-4xl">Find a ride going your way</h1>
         <p className="max-w-xl text-sm text-slate-400">Search rides other travellers have already published — Pune to Mumbai, airport to office, anywhere — and ask to join.</p>
       </motion.header>
+
+      <Show when="signed-in">
+        <ActiveRides />
+      </Show>
 
       <section className="space-y-4 rounded-3xl border border-slate-800 bg-[#0F172A]/80 p-4 shadow-xl shadow-black/20 backdrop-blur sm:p-5" data-testid="find-ride-form">
         <div className="relative space-y-3">
