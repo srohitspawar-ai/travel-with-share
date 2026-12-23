@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import MapView from "@/components/MapView";
-import RadiusSelector from "@/components/RadiusSelector";
+import MatchSettings from "@/components/MatchSettings";
 import InterestButton from "@/components/InterestButton";
 import ShareRideButton from "@/components/ShareRideButton";
 import RideCard, { CONN_STATUS_STYLE, EmptyState, StatusPill } from "@/components/RideCard";
@@ -18,7 +18,6 @@ import { CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatKm } fro
 import { useDebounced } from "@/lib/useDebounced";
 import type { Connection, ConnectionCreate, Match, Ride, RidePreferences } from "@/lib/types";
 
-const DETOURS = [0.5, 1, 2, 3, 5, 10];
 
 function Metric({ label, value, good, testId }: { label: string; value: string; good: boolean; testId: string }) {
   return (
@@ -197,28 +196,7 @@ export default function Matches() {
           />
 
           <section className="space-y-4 rounded-2xl border border-slate-800 bg-[#111827] p-4">
-            <RadiusSelector key={`d-${ride.id}`} id="match-destination" label="Destination search radius" value={prefs.dest_radius_m} onChange={(m) => setPrefs({ ...prefs, dest_radius_m: m })} accent="emerald" />
-            <RadiusSelector key={`p-${ride.id}`} id="match-pickup" label="Pickup search radius" value={prefs.pickup_radius_m} onChange={(m) => setPrefs({ ...prefs, pickup_radius_m: m })} accent="sky" />
-            <div className="space-y-2">
-              <p className="text-sm font-medium text-slate-200">Maximum extra detour</p>
-              <div className="flex flex-wrap gap-1.5">
-                {DETOURS.map((d) => (
-                  <button key={d} type="button" data-testid={`match-detour-chip-${d}`} onClick={() => setPrefs({ ...prefs, max_detour_km: d })} className={cn("min-h-9 rounded-full border px-3 text-xs font-medium transition-colors", prefs.max_detour_km === d ? "border-amber-500 bg-amber-500/15 text-amber-300" : "border-slate-700 text-slate-400")}>
-                    {d} km
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="space-y-2">
-              <p className="text-sm font-medium text-slate-200">Departure flexibility</p>
-              <div className="flex flex-wrap gap-1.5">
-                {[15, 30, 60, 120, 240, 480].map((w) => (
-                  <button key={w} type="button" data-testid={`match-window-chip-${w}`} onClick={() => setPrefs({ ...prefs, time_window_min: w })} className={cn("min-h-9 rounded-full border px-3 text-xs font-medium transition-colors", prefs.time_window_min === w ? "border-sky-500 bg-sky-500/15 text-sky-300" : "border-slate-700 text-slate-400")}>
-                    {w < 60 ? `±${w} min` : `±${w / 60} h`}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <MatchSettings key={ride.id} id="match" value={prefs} onChange={setPrefs} />
             {dirty && (
               <Button data-testid="matches-save-prefs-button" variant="outline" onClick={() => save.mutate()} disabled={save.isPending} className="w-full border-slate-700">
                 <Save className="size-4" /> Save these settings for this ride

@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import MapView from "@/components/MapView";
 import PlacePicker, { resultToPlace, reversePlace } from "@/components/PlacePicker";
-import RadiusSelector from "@/components/RadiusSelector";
+import MatchSettings, { DEFAULT_MATCH_SETTINGS } from "@/components/MatchSettings";
 import { useProfile } from "@/components/ProfileCard";
 import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -18,8 +18,6 @@ import { CAB_PROVIDERS, currencySymbol, errorMessage, formatKm, formatMoney, MOD
 import type { ArrivalInfo, FareEstimate, FlightStatus, GeoPoint, Participation, Place, Ride, RideCreate, RideMode, RouteInfo, VehicleType } from "@/lib/types";
 
 const PARTICIPATIONS: Participation[] = ["will_book", "booked", "join", "own_car"];
-const DETOURS = [0.5, 1, 2, 3, 5, 10];
-const WINDOWS = [15, 30, 60, 120, 240];
 const EXIT_BUFFERS = [15, 30, 45, 60];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -103,10 +101,10 @@ export default function Broadcast() {
   const [bookedFare, setBookedFare] = useState<string>("");
   const [fuelCost, setFuelCost] = useState<string>("8");
   const [vehicleNote, setVehicleNote] = useState("");
-  const [destRadius, setDestRadius] = useState(1000);
-  const [pickupRadius, setPickupRadius] = useState(500);
-  const [maxDetour, setMaxDetour] = useState(3);
-  const [windowMin, setWindowMin] = useState(60);
+  const [destRadius, setDestRadius] = useState<number>(DEFAULT_MATCH_SETTINGS.dest_radius_m);
+  const [pickupRadius, setPickupRadius] = useState<number>(DEFAULT_MATCH_SETTINGS.pickup_radius_m);
+  const [maxDetour, setMaxDetour] = useState<number>(DEFAULT_MATCH_SETTINGS.max_detour_km);
+  const [windowMin, setWindowMin] = useState<number>(DEFAULT_MATCH_SETTINGS.time_window_min);
   // Airport / station arrival mode
   const [arrivalOn, setArrivalOn] = useState(false);
   const [arrivalKind, setArrivalKind] = useState<ArrivalInfo["kind"]>("flight");
@@ -430,18 +428,18 @@ export default function Broadcast() {
         </div>
       </Section>
 
-      <Collapsible title="Advanced matching" note="Search radius, detour and time flexibility">
-        <RadiusSelector id="destination" label="Destination search radius" value={destRadius} onChange={setDestRadius} accent="emerald" />
-        <RadiusSelector id="pickup" label="Pickup search radius" value={pickupRadius} onChange={setPickupRadius} accent="sky" />
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-slate-200">Maximum extra detour</p>
-          <Chips id="broadcast-detour" options={DETOURS} value={maxDetour} onChange={setMaxDetour} label={(v) => `${v} km`} />
-        </div>
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-slate-200">Departure flexibility</p>
-          <Chips id="broadcast-window" options={WINDOWS} value={windowMin} onChange={setWindowMin} label={(v) => (v < 60 ? `±${v} min` : `±${v / 60} h`)} />
-        </div>
-      </Collapsible>
+      <Section title="How far to search">
+        <MatchSettings
+          id="broadcast"
+          value={{ dest_radius_m: destRadius, pickup_radius_m: pickupRadius, max_detour_km: maxDetour, time_window_min: windowMin }}
+          onChange={(v) => {
+            setDestRadius(v.dest_radius_m);
+            setPickupRadius(v.pickup_radius_m);
+            setMaxDetour(v.max_detour_km);
+            setWindowMin(v.time_window_min);
+          }}
+        />
+      </Section>
 
       <Button data-testid="broadcast-submit-button" onClick={submit} disabled={create.isPending} className="h-12 w-full rounded-xl bg-sky-500 text-base font-semibold text-white hover:bg-sky-400">
         {create.isPending ? <Loader2 className="size-5 animate-spin" /> : <Radio className="size-5" />}
