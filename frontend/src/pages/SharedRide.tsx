@@ -39,7 +39,7 @@ export default function SharedRide() {
               <span data-testid="shared-ride-rating" className="ml-2 inline-flex items-center gap-0.5 text-xs text-amber-300"><Star className="size-3 fill-amber-300" /> {r.owner_rating} ({r.owner_rating_count})</span>
             )}
           </p>
-          <ParticipationBadge participation={r.participation} testId="shared-ride-participation" />
+          <ParticipationBadge participation={r.participation} vehicle={r.vehicle_type} testId="shared-ride-participation" />
         </div>
         {r.women_only && <p className="flex items-center gap-1.5 text-xs text-fuchsia-300"><ShieldCheck className="size-3.5" /> Women-only ride</p>}
         <RouteLines pickup={r.pickup_label} destination={r.destination_label} />

@@ -65,6 +65,7 @@ class RouteInfo(BaseModel):
     source: Literal["osrm", "google", "estimate"]
 
 
+VehicleType = Literal["car", "bike"]  # own-vehicle rides only
 VEHICLE_PARTICIPATION = ("booked", "own_car")
 CAB_PROVIDERS = ("ola", "uber", "rapido", "other", "undecided")
 
@@ -85,10 +86,14 @@ class RideCreate(BaseModel):
     currency: str = Field(default="INR", min_length=3, max_length=3)
     arrival: Optional[ArrivalInfo] = None
     women_only: bool = False
+    vehicle_type: Optional[VehicleType] = None
 
     @model_validator(mode="after")
     def _check(self):
         p = self.participation
+        self.vehicle_type = (self.vehicle_type or "car") if p == "own_car" else None
+        if self.vehicle_type == "bike" and self.seats_total != 1:
+            raise ValueError("A bike has 1 seat to share")
         if p == "own_car" and (self.mode != "own_car" or self.fuel_cost_per_km is None):
             raise ValueError("Enter your fuel cost per km for own-car rides")
         if p == "booked":
@@ -137,6 +142,14 @@ class Ride(BaseModel):
     owner_rating: Optional[float] = None  # computed per response, not stored
     owner_rating_count: int = 0
     created_at: datetime = Field(default_factory=utcnow)
+    vehicle_type: Optional[VehicleType] = None
+
+    @model_validator(mode="after")
+    def _default_vehicle(self):
+        # Own-vehicle rides saved before bikes existed are cars.
+        if self.participation == "own_car" and self.vehicle_type is None:
+            self.vehicle_type = "car"
+        return self
 
     @field_validator("visible_from")
     @classmethod
@@ -181,6 +194,7 @@ class RideSummary(BaseModel):
     fuel_cost_per_km: Optional[float] = None
     seats_total: int = 1
     pickup_point: Optional["Place"] = None
+    vehicle_type: Optional[VehicleType] = None
 
     @field_validator("departure_at")
     @classmethod
@@ -291,7 +305,7 @@ class ChatMessageCreate(BaseModel):
     text: str = Field(min_length=1, max_length=1000)
 
 
-NotificationKind = Literal["match", "request", "accepted", "declined", "fare", "confirmed", "cancelled", "message", "broadcast", "contact"]
+NotificationKind = Literal["match", "request", "accepted", "declined", "fare", "confirmed", "cancelled", "message", "broadcast", "contact", "completed"]
 
 
 class Notification(BaseModel):

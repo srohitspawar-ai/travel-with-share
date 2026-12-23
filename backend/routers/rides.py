@@ -41,7 +41,7 @@ def _geo(place) -> dict:
 
 
 async def get_ride_or_404(ride_id: str) -> Ride:
-    doc = await db.rides.find_one({"id": ride_id}, {"_id": 0})
+    doc = await db.rides.find_one({"id": ride_id, "deleted_at": None}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Ride not found")
     return Ride(**doc)
@@ -81,6 +81,7 @@ async def broadcast_ride(body: RideCreate, user: dict = Depends(require_user)):
         route=RouteInfo(**route),
         arrival=body.arrival,
         women_only=body.women_only,
+        vehicle_type=body.vehicle_type,
         owner_gender=gender,
         # Arrival mode: stay hidden from others until the traveller lands.
         visible_from=body.arrival.arrival_at if body.arrival and body.arrival.arrival_at > utcnow() else None,
@@ -97,7 +98,7 @@ async def broadcast_ride(body: RideCreate, user: dict = Depends(require_user)):
 
 @router.get("/mine", response_model=list[Ride])
 async def my_rides(user: dict = Depends(require_user)):
-    docs = await db.rides.find({"owner_id": user["user_id"]}, {"_id": 0}).sort("departure_at", -1).to_list(200)
+    docs = await db.rides.find({"owner_id": user["user_id"], "deleted_at": None}, {"_id": 0}).sort("departure_at", -1).to_list(200)
     return [Ride(**d) for d in docs]
 
 
@@ -113,6 +114,7 @@ async def open_rides(
     await release_due_rides()
     query: dict = {
         "status": "active",
+        "deleted_at": None,
         "seats_available": {"$gt": 0},
         "owner_id": {"$ne": user["user_id"]},
         "departure_at": {"$gte": utcnow() - timedelta(minutes=30)},
@@ -163,6 +165,8 @@ async def search_rides(
     from_radius_km: float = Query(default=10, ge=0.1, le=50),
     to_radius_km: float = Query(default=10, ge=0.1, le=50),
     seats: int = Query(default=1, ge=1, le=6),
+    vehicle: Optional[Literal["car", "bike", "cab"]] = Query(default=None),
+    leaving_after: Optional[str] = Query(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$"),
     user: dict = Depends(require_user),
 ):
     """Published rides (booked cab, planned cab or own car) going the same way — no booking or
@@ -172,14 +176,21 @@ async def search_rides(
     now = utcnow()
     query: dict = {
         "status": "active",
+        "deleted_at": None,
         "seats_available": {"$gte": seats},
         "owner_id": {"$ne": user["user_id"]},
         "participation": {"$in": ["will_book", "booked", "own_car"]},
         "visible_from": {"$not": {"$gt": now}},
         "departure_at": {"$gte": now - timedelta(minutes=30)},
     }
+    if vehicle == "cab":
+        query["participation"] = {"$in": ["will_book", "booked"]}
+    elif vehicle:
+        query["participation"] = "own_car"
+        query["vehicle_type"] = "bike" if vehicle == "bike" else {"$ne": "bike"}
+    app_tz = ZoneInfo(os.environ.get("APP_TZ", "Asia/Kolkata"))
     if date:
-        start = datetime.fromisoformat(date).replace(tzinfo=ZoneInfo(os.environ.get("APP_TZ", "Asia/Kolkata")))
+        start = datetime.fromisoformat(date).replace(tzinfo=app_tz)
         start_utc = start.astimezone(timezone.utc)
         query["departure_at"] = {"$gte": max(start_utc, now - timedelta(minutes=30)), "$lt": start_utc + timedelta(days=1)}
     if await gender_of(user["user_id"]) != "female":
@@ -190,6 +201,9 @@ async def search_rides(
     hits: list[tuple[Ride, float, float, bool]] = []
     for d in docs:
         ride = Ride(**d)
+        # Time of day in the app's time zone, with or without a travel date.
+        if leaving_after and ride.departure_at.astimezone(app_tz).strftime("%H:%M") < leaving_after:
+            continue
         start_pt = (ride.pickup.point.lng, ride.pickup.point.lat)
         end_pt = (ride.destination.point.lng, ride.destination.point.lat)
         line = resample([tuple(c) for c in ride.route.geometry] or [start_pt, end_pt], 200)
@@ -224,7 +238,7 @@ async def search_rides(
 async def public_ride(ride_id: str):
     """Shareable link preview (no sign-in). Women-only rides reveal no traveller name."""
     r = await get_ride_or_404(ride_id)
-    if r.visible_from and r.visible_from > utcnow():
+    if r.status == "cancelled" or (r.visible_from and r.visible_from > utcnow()):
         raise HTTPException(status_code=404, detail="Ride not found")
     s = (await rating_summaries([r.owner_id])).get(r.owner_id)
     fare = {
@@ -237,16 +251,59 @@ async def public_ride(ride_id: str):
         id=r.id, owner_name=r.owner_name.split(" ")[0], participation=r.participation, mode=r.mode,
         pickup_label=r.pickup.label, destination_label=r.destination.label, departure_at=r.departure_at,
         seats_available=r.seats_available, seats_total=r.seats_total, fare_label=fare, women_only=r.women_only,
-        status=r.status, owner_rating=s[0] if s else None, owner_rating_count=s[1] if s else 0,
+        status=r.status, vehicle_type=r.vehicle_type, owner_rating=s[0] if s else None, owner_rating_count=s[1] if s else 0,
     )
 
 
 @router.get("/{ride_id}", response_model=Ride)
 async def get_ride(ride_id: str, user: dict = Depends(require_user)):
     r = await get_ride_or_404(ride_id)
+    if r.status == "cancelled" and r.owner_id != user["user_id"]:
+        raise HTTPException(status_code=404, detail="Ride not found")
     if r.women_only and r.owner_id != user["user_id"] and await gender_of(user["user_id"]) != "female":
         raise HTTPException(status_code=404, detail="Ride not found")
     return (await with_ratings([r]))[0]
+
+
+def _ride_connections(ride_id: str, statuses: list[str]) -> dict:
+    return {"$or": [{"from_ride.id": ride_id}, {"to_ride.id": ride_id}], "status": {"$in": statuses}}
+
+
+async def _cancel_connections(ride: Ride, user_id: str, deleted: bool = False) -> None:
+    """Cancel every open request on this ride, give seats back and tell the other traveller."""
+    query = _ride_connections(ride.id, OPEN_STATUSES)
+    for oc in await db.connections.find(query, {"_id": 0}).to_list(200):
+        if oc["status"] == "confirmed":
+            await release(oc)  # give back seats on the other ride
+        other_id = oc["host_id"] if oc["requester_id"] == user_id else oc["requester_id"]
+        # A deleted ride's request page is gone, so link to the list instead.
+        link = "/requests" if deleted else f"/requests/{oc['id']}"
+        await notify(other_id, "cancelled", f"{ride.owner_name} cancelled their ride", "Your shared journey was cancelled.", link)
+    await db.connections.update_many(query, {"$set": {"status": "cancelled", "updated_at": utcnow()}})
+
+
+async def _complete_connections(ride: Ride, user_id: str) -> None:
+    """Tell confirmed travellers the ride is over and close requests that never got confirmed."""
+    confirmed = await db.connections.find(_ride_connections(ride.id, ["confirmed"]), {"_id": 0}).to_list(200)
+    for oc in confirmed:
+        other_id = oc["host_id"] if oc["requester_id"] == user_id else oc["requester_id"]
+        await notify(other_id, "completed", f"{ride.owner_name} marked the ride completed", "Open the journey to rate your co-traveller.", f"/requests/{oc['id']}")
+    await db.connections.update_many(
+        _ride_connections(ride.id, ["pending", "accepted"]), {"$set": {"status": "cancelled", "updated_at": utcnow()}}
+    )
+
+
+@router.delete("/{ride_id}", status_code=204)
+async def delete_ride(ride_id: str, user: dict = Depends(require_user)):
+    """Soft delete: the document stays, but no endpoint shows it again."""
+    ride = await get_ride_or_404(ride_id)
+    if ride.owner_id != user["user_id"]:
+        raise HTTPException(status_code=404, detail="Ride not found")
+    update: dict = {"deleted_at": utcnow()}
+    if ride.status in ("active", "full"):
+        await _cancel_connections(ride, user["user_id"], deleted=True)
+        update["status"] = "cancelled"
+    await db.rides.update_one({"id": ride_id}, {"$set": update})
 
 
 @router.patch("/{ride_id}", response_model=Ride)
@@ -262,18 +319,9 @@ async def update_ride(ride_id: str, body: RideUpdate, user: dict = Depends(requi
             raise HTTPException(status_code=409, detail=f"Ride is already {ride.status}")
         update["status"] = body.status
     if body.status == "cancelled":
-        conns = await db.connections.find(
-            {"$or": [{"from_ride.id": ride_id}, {"to_ride.id": ride_id}], "status": {"$in": OPEN_STATUSES}}, {"_id": 0}
-        ).to_list(200)
-        for oc in conns:
-            if oc["status"] == "confirmed":
-                await release(oc)  # give back seats on the other ride
-            other_id = oc["host_id"] if oc["requester_id"] == user["user_id"] else oc["requester_id"]
-            await notify(other_id, "cancelled", f"{ride.owner_name} cancelled their ride", "Your shared journey was cancelled.", f"/requests/{oc['id']}")
-        await db.connections.update_many(
-            {"$or": [{"from_ride.id": ride_id}, {"to_ride.id": ride_id}], "status": {"$in": OPEN_STATUSES}},
-            {"$set": {"status": "cancelled", "updated_at": utcnow()}},
-        )
+        await _cancel_connections(ride, user["user_id"])
+    elif body.status == "completed":
+        await _complete_connections(ride, user["user_id"])
     if update:
         await db.rides.update_one({"id": ride_id}, {"$set": update})
     return await get_ride_or_404(ride_id)

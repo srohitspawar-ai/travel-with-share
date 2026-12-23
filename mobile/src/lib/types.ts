@@ -5,6 +5,8 @@ export type RideMode = "own_car" | "ola" | "uber" | "rapido" | "other" | "undeci
 /** will_book = planning to book (NOT booked), booked = cab already booked, join = no vehicle, own_car = driving. */
 export type Participation = "will_book" | "booked" | "join" | "own_car";
 export type PlaceType = "airport" | "railway" | "bus_stop" | "home" | "office" | "other";
+/** Own-vehicle rides only. */
+export type VehicleType = "car" | "bike";
 export type RideStatus = "active" | "full" | "completed" | "cancelled";
 export type ConnectionStatus = "pending" | "accepted" | "declined" | "cancelled" | "confirmed";
 
@@ -34,6 +36,7 @@ export interface RouteInfo {
 }
 
 export interface RideCreate {
+  vehicle_type?: VehicleType | null;
   owner_name: string;
   participation: Participation;
   mode: RideMode;
@@ -57,6 +60,7 @@ export interface RideUpdate {
 }
 
 export interface Ride {
+  vehicle_type: VehicleType | null;
   id: string;
   owner_id: string;
   owner_name: string;
@@ -103,6 +107,7 @@ export interface Match {
 }
 
 export interface RideSummary {
+  vehicle_type: VehicleType | null;
   id: string;
   owner_name: string;
   participation: Participation;
@@ -235,7 +240,7 @@ export interface ChatMessage {
   created_at: string;
 }
 
-export type NotificationKind = "match" | "request" | "accepted" | "declined" | "fare" | "confirmed" | "cancelled" | "message" | "broadcast" | "contact";
+export type NotificationKind = "match" | "request" | "accepted" | "declined" | "fare" | "confirmed" | "cancelled" | "message" | "broadcast" | "contact" | "completed";
 
 export interface AppNotification {
   id: string;
@@ -333,6 +338,7 @@ export interface RatingCreate {
 }
 
 export interface PublicRide {
+  vehicle_type: VehicleType | null;
   id: string;
   owner_name: string;
   participation: Participation;

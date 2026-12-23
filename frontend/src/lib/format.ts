@@ -1,5 +1,5 @@
 import { ApiError } from "./api";
-import type { ConnectionStatus, Participation, PlaceType, RideMode } from "./types";
+import type { ConnectionStatus, Participation, PlaceType, RideMode, VehicleType } from "./types";
 
 export const APP_NAME = "TRAVEL WITH SHARE";
 export const DEFAULT_CURRENCY = "INR";
@@ -73,7 +73,7 @@ export const PARTICIPATION: Record<Participation, { title: string; short: string
     style: "border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-300",
   },
   own_car: {
-    title: "I'm driving my own car",
+    title: "I'm driving my own vehicle",
     short: "Offer seats and share fuel & tolls",
     badge: "Own car",
     invite: "Who wants to join me? Seats available — let's share fuel and tolls!",
@@ -81,9 +81,14 @@ export const PARTICIPATION: Record<Participation, { title: string; short: string
   },
 };
 
-export function vehicleLabel(participation: Participation, mode: RideMode): string {
+/** Badge text; a bike ride must not read "Own car". */
+export function badgeLabel(participation: Participation, vehicle?: VehicleType | null): string {
+  return participation === "own_car" && vehicle === "bike" ? "Own bike" : PARTICIPATION[participation].badge;
+}
+
+export function vehicleLabel(participation: Participation, mode: RideMode, vehicle?: VehicleType | null): string {
   if (participation === "join") return "No vehicle";
-  if (participation === "own_car") return "Own car";
+  if (participation === "own_car") return vehicle === "bike" ? "Own bike" : "Own car";
   if (participation === "will_book") return mode === "undecided" ? "Will book a cab" : `Will book ${MODE_LABELS[mode]}`;
   return `${MODE_LABELS[mode]} booked`;
 }

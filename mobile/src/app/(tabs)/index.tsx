@@ -20,7 +20,8 @@ const BASIS: Record<string, string> = { booked: "from the booked fare", estimate
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 type DateChoice = "any" | "today" | "tomorrow" | "pick";
-interface Query { from: Place; to: Place; date: string; seats: number; radius: number }
+const VEHICLES = [["", "Any"], ["car", "Car"], ["bike", "Bike"], ["cab", "Cab"]] as const;
+interface Query { from: Place; to: Place; date: string; seats: number; radius: number; vehicle: "" | "car" | "bike" | "cab"; after: string }
 
 export default function FindRide() {
   const router = useRouter();
@@ -31,6 +32,9 @@ export default function FindRide() {
   const [picked, setPicked] = useState(() => new Date(Date.now() + 2 * 86400_000));
   const [seats, setSeats] = useState(1);
   const [radius, setRadius] = useState(10);
+  const [vehicle, setVehicle] = useState<Query["vehicle"]>("");
+  const [afterOn, setAfterOn] = useState(false);
+  const [after, setAfter] = useState(() => new Date());
   const [query, setQuery] = useState<Query | null>(null);
 
   const dateValue = () => {
@@ -44,7 +48,7 @@ export default function FindRide() {
     queryKey: ["ride-search", query],
     queryFn: () => {
       const q = query!;
-      const p = `from_lat=${q.from.point.lat}&from_lng=${q.from.point.lng}&to_lat=${q.to.point.lat}&to_lng=${q.to.point.lng}&from_radius_km=${q.radius}&to_radius_km=${q.radius}&seats=${q.seats}${q.date ? `&date=${q.date}` : ""}`;
+      const p = `from_lat=${q.from.point.lat}&from_lng=${q.from.point.lng}&to_lat=${q.to.point.lat}&to_lng=${q.to.point.lng}&from_radius_km=${q.radius}&to_radius_km=${q.radius}&seats=${q.seats}${q.date ? `&date=${q.date}` : ""}${q.vehicle ? `&vehicle=${q.vehicle}` : ""}${q.after ? `&leaving_after=${q.after}` : ""}`;
       return apiGet<RideSearchResult[]>(`/rides/search?${p}`);
     },
     enabled: !!query,
@@ -89,7 +93,19 @@ export default function FindRide() {
             <Chip key={r} testID={`find-radius-${r}`} label={`${r} km`} active={radius === r} onPress={() => setRadius(r)} />
           ))}
         </View>
-        <Btn testID="find-search-button" label="Search rides" icon="search" big disabled={!canSearch} loading={results.isFetching} onPress={() => canSearch && setQuery({ from: from!, to: to!, date: dateValue(), seats, radius })} />
+        <T v="h3">Vehicle</T>
+        <View style={styles.wrapRow}>
+          {VEHICLES.map(([v, label]) => (
+            <Chip key={label} testID={`find-vehicle-${v || "any"}`} label={label} active={vehicle === v} onPress={() => setVehicle(v)} />
+          ))}
+        </View>
+        <T v="h3">Leaving after</T>
+        <View style={styles.wrapRow}>
+          <Chip testID="find-after-any" label="Any time" active={!afterOn} onPress={() => setAfterOn(false)} />
+          <Chip testID="find-after-pick" label="Pick a time" active={afterOn} onPress={() => setAfterOn(true)} />
+        </View>
+        {afterOn ? <DateTimeField testID="find-after-picker" label="Time" timeOnly value={after} onChange={setAfter} /> : null}
+        <Btn testID="find-search-button" label="Search rides" icon="search" big disabled={!canSearch} loading={results.isFetching} onPress={() => canSearch && setQuery({ from: from!, to: to!, date: dateValue(), seats, radius, vehicle, after: afterOn ? `${String(after.getHours()).padStart(2, "0")}:${String(after.getMinutes()).padStart(2, "0")}` : "" })} />
         {!canSearch ? <T v="tiny">Choose where you start and where you're going.</T> : null}
       </View>
 

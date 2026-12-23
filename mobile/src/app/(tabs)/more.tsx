@@ -23,7 +23,7 @@ export default function MyRides() {
   const update = useMutation({
     mutationFn: ({ id, body }: { id: string; body: RideUpdate }) => apiPatch<Ride>(`/rides/${id}`, body),
     onSuccess: (r) => {
-      toast.success(r.status === "cancelled" ? "Ride cancelled" : "Ride marked completed");
+      toast.success("Ride marked completed");
       qc.invalidateQueries({ queryKey: ["rides"] });
       qc.invalidateQueries({ queryKey: ["connections"] });
     },
@@ -90,7 +90,6 @@ export default function MyRides() {
                 <Row>
                   <Btn testID={`my-ride-matches-${r.id}`} label="Matches" variant="success" onPress={() => router.push(`/matches?ride=${r.id}` as Href)} style={{ flex: 1 }} />
                   <Btn testID={`my-ride-complete-${r.id}`} label="Completed" variant="outline" disabled={update.isPending} onPress={() => update.mutate({ id: r.id, body: { status: "completed" } })} />
-                  <Btn testID={`my-ride-cancel-${r.id}`} label="Cancel" variant="ghost" disabled={update.isPending} onPress={() => update.mutate({ id: r.id, body: { status: "cancelled" } })} />
                 </Row>
               </View>
             ) : undefined

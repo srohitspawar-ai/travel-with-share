@@ -1,7 +1,7 @@
 // Phone copy of frontend/src/lib/format.ts (labels and money formatting), with colours for React Native.
 import { ApiError } from "./api";
 import { C } from "./theme";
-import type { ConnectionStatus, Participation, PlaceType, RideMode, RideStatus } from "./types";
+import type { ConnectionStatus, Participation, PlaceType, RideMode, VehicleType, RideStatus } from "./types";
 
 export const APP_NAME = "TRAVEL WITH SHARE";
 export const DEFAULT_CURRENCY = "INR";
@@ -81,7 +81,7 @@ export const PARTICIPATION: Record<Participation, { title: string; short: string
     tone: { fg: C.fuchsiaText, base: C.fuchsia },
   },
   own_car: {
-    title: "I'm driving my own car",
+    title: "I'm driving my own vehicle",
     short: "Offer seats and share fuel & tolls",
     badge: "Own car",
     invite: "Who wants to join me? Seats available — let's share fuel and tolls!",
@@ -91,9 +91,14 @@ export const PARTICIPATION: Record<Participation, { title: string; short: string
 
 export const PARTICIPATIONS: Participation[] = ["will_book", "booked", "join", "own_car"];
 
-export function vehicleLabel(participation: Participation, mode: RideMode): string {
+/** Badge text; a bike ride must not read "Own car". */
+export function badgeLabel(participation: Participation, vehicle?: VehicleType | null): string {
+  return participation === "own_car" && vehicle === "bike" ? "Own bike" : PARTICIPATION[participation].badge;
+}
+
+export function vehicleLabel(participation: Participation, mode: RideMode, vehicle?: VehicleType | null): string {
   if (participation === "join") return "No vehicle";
-  if (participation === "own_car") return "Own car";
+  if (participation === "own_car") return vehicle === "bike" ? "Own bike" : "Own car";
   if (participation === "will_book") return mode === "undecided" ? "Will book a cab" : `Will book ${MODE_LABELS[mode]}`;
   return `${MODE_LABELS[mode]} booked`;
 }

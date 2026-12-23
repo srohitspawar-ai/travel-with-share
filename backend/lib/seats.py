@@ -10,7 +10,7 @@ from lib.db import db
 
 async def reserve(vehicle_ride_id: str, passenger_ride_id: str, party: int) -> bool:
     res = await db.rides.find_one_and_update(
-        {"id": vehicle_ride_id, "status": "active", "seats_available": {"$gte": party}},
+        {"id": vehicle_ride_id, "status": "active", "deleted_at": None, "seats_available": {"$gte": party}},
         {"$inc": {"seats_available": -party}},
         projection={"_id": 0, "seats_available": 1},
     )

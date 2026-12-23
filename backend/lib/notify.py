@@ -77,7 +77,7 @@ async def release_due_rides() -> None:
     Called lazily from polling endpoints (no background scheduler needed)."""
     now = utcnow()
     due = await db.rides.find(
-        {"status": "active", "visible_from": {"$lte": now}, "announced": {"$ne": True}}, {"_id": 0}
+        {"status": "active", "deleted_at": None, "visible_from": {"$lte": now}, "announced": {"$ne": True}}, {"_id": 0}
     ).to_list(50)
     for d in due:
         claimed = await db.rides.update_one({"id": d["id"], "announced": {"$ne": True}}, {"$set": {"announced": True}})

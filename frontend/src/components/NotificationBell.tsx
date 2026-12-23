@@ -17,6 +17,7 @@ const ICONS: Record<NotificationKind, typeof Bell> = {
   message: MessageCircle,
   broadcast: Radio,
   contact: Phone,
+  completed: CheckCheck,
 };
 
 function timeAgo(iso: string): string {

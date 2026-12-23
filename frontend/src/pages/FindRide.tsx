@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import type { Place, RideSearchResult } from "@/lib/types";
 
 const RADII = [2, 5, 10, 20, 50];
+const VEHICLES = [["", "Any"], ["car", "Car"], ["bike", "Bike"], ["cab", "Cab"]] as const;
 const BASIS: Record<string, string> = { booked: "from the booked fare", estimate: "from the cab estimate", fuel: "fuel share" };
 
 interface Query {
@@ -22,6 +23,8 @@ interface Query {
   date: string;
   seats: number;
   radius: number;
+  vehicle: "" | "car" | "bike" | "cab";
+  after: string;
 }
 
 export default function FindRide() {
@@ -30,6 +33,8 @@ export default function FindRide() {
   const [date, setDate] = useState("");
   const [seats, setSeats] = useState(1);
   const [radius, setRadius] = useState(10);
+  const [vehicle, setVehicle] = useState<Query["vehicle"]>("");
+  const [after, setAfter] = useState("");
   const [query, setQuery] = useState<Query | null>(null);
 
   const results = useQuery({
@@ -42,6 +47,8 @@ export default function FindRide() {
         from_radius_km: String(q.radius), to_radius_km: String(q.radius), seats: String(q.seats),
       });
       if (q.date) p.set("date", q.date);
+      if (q.vehicle) p.set("vehicle", q.vehicle);
+      if (q.after) p.set("leaving_after", q.after);
       return apiGet<RideSearchResult[]>(`/rides/search?${p}`);
     },
     enabled: !!query,
@@ -49,7 +56,7 @@ export default function FindRide() {
   });
 
   const canSearch = !!from && !!to;
-  const search = () => canSearch && setQuery({ from: from!, to: to!, date, seats, radius });
+  const search = () => canSearch && setQuery({ from: from!, to: to!, date, seats, radius, vehicle, after });
 
   return (
     <div className="space-y-6" data-testid="find-ride-page">
@@ -94,6 +101,20 @@ export default function FindRide() {
               ))}
             </div>
           </div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="space-y-1 sm:col-span-2">
+            <span className="text-xs text-slate-400">Vehicle</span>
+            <div className="flex h-11 items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 p-1">
+              {VEHICLES.map(([v, label]) => (
+                <button key={label} type="button" data-testid={`find-vehicle-${v || "any"}`} aria-pressed={vehicle === v} onClick={() => setVehicle(v)} className={cn("h-full flex-1 rounded-lg text-xs transition-colors", vehicle === v ? "bg-sky-500/20 text-sky-200" : "text-slate-400 hover:text-white")}>{label}</button>
+              ))}
+            </div>
+          </div>
+          <label className="space-y-1">
+            <span className="text-xs text-slate-400">Leaving after</span>
+            <input data-testid="find-after-input" type="time" value={after} onChange={(e) => setAfter(e.target.value)} className="h-11 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 text-sm text-white [color-scheme:dark]" />
+          </label>
         </div>
         <Show when="signed-in">
           <Button data-testid="find-search-button" disabled={!canSearch || results.isFetching} onClick={search} className="h-12 w-full rounded-xl bg-sky-500 text-base font-semibold text-white hover:bg-sky-400">

@@ -1,8 +1,9 @@
 import { View } from "react-native";
 import { Feather } from "@expo/vector-icons";
-import { formatDeparture, formatKm, formatMoney, PARTICIPATION, PLACE_TYPE_LABELS, RIDE_TONE, vehicleLabel } from "@/lib/format";
+import { badgeLabel, formatDeparture, formatKm, formatMoney, PARTICIPATION, PLACE_TYPE_LABELS, RIDE_TONE, vehicleLabel } from "@/lib/format";
 import { C, F, tint } from "@/lib/theme";
 import type { Participation, Ride } from "@/lib/types";
+import RideMenu from "./RideMenu";
 import { Card, Pill, Row, T } from "./ui";
 
 export function RouteLines({ pickup, destination, pickupType, destType }: { pickup: string; destination: string; pickupType?: string; destType?: string }) {
@@ -27,9 +28,9 @@ export function fareLabel(r: Pick<Ride, "participation" | "booked_fare" | "estim
   return `Booked fare ${formatMoney(r.booked_fare ?? 0, r.currency)}`;
 }
 
-export function ParticipationBadge({ participation, testID }: { participation: Participation; testID?: string }) {
+export function ParticipationBadge({ participation, vehicle, testID }: { participation: Participation; vehicle?: Ride["vehicle_type"]; testID?: string }) {
   const p = PARTICIPATION[participation];
-  return <Pill testID={testID} label={p.badge} tone={p.tone} />;
+  return <Pill testID={testID} label={badgeLabel(participation, vehicle)} tone={p.tone} />;
 }
 
 function Meta({ icon, text }: { icon: keyof typeof Feather.glyphMap; text: string }) {
@@ -61,13 +62,16 @@ export default function RideCard({ ride, action, testID, invite = false, selecte
                 </Row>
               ) : null}
             </Row>
-            <Meta icon="truck" text={vehicleLabel(ride.participation, ride.mode)} />
+            <Meta icon="truck" text={vehicleLabel(ride.participation, ride.mode, ride.vehicle_type)} />
           </View>
         </Row>
-        <View style={{ alignItems: "flex-end", gap: 4 }}>
-          <ParticipationBadge participation={ride.participation} testID={testID ? `${testID}-participation` : undefined} />
-          {ride.status !== "active" ? <Pill label={ride.status === "full" ? (ride.participation === "join" ? "ride found" : "full") : ride.status} tone={RIDE_TONE[ride.status]} /> : null}
-        </View>
+        <Row gap={2} style={{ alignItems: "flex-start" }}>
+          <View style={{ alignItems: "flex-end", gap: 4 }}>
+            <ParticipationBadge participation={ride.participation} vehicle={ride.vehicle_type} testID={testID ? `${testID}-participation` : undefined} />
+            {ride.status !== "active" ? <Pill label={ride.status === "full" ? (ride.participation === "join" ? "ride found" : "full") : ride.status} tone={RIDE_TONE[ride.status]} /> : null}
+          </View>
+          <RideMenu ride={ride} />
+        </Row>
       </Row>
       <RouteLines pickup={ride.pickup.label} destination={ride.destination.label} pickupType={PLACE_TYPE_LABELS[ride.pickup.place_type]} destType={PLACE_TYPE_LABELS[ride.destination.place_type]} />
       {ride.women_only ? (

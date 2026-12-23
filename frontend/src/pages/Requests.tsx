@@ -82,8 +82,9 @@ export default function Requests() {
   const { user } = useUser();
   const me = user?.id ?? "";
   const q = useQuery({ queryKey: ["connections", "all"], queryFn: () => apiGet<Connection[]>("/connections?box=all"), refetchInterval: 20_000 });
-  const incoming = (q.data ?? []).filter((c) => c.host_id === me);
-  const outgoing = (q.data ?? []).filter((c) => c.requester_id === me);
+  const shown = (q.data ?? []).filter((c) => c.status !== "declined");
+  const incoming = shown.filter((c) => c.host_id === me);
+  const outgoing = shown.filter((c) => c.requester_id === me);
 
   const list = (items: Connection[], inc: boolean) =>
     q.isError ? (

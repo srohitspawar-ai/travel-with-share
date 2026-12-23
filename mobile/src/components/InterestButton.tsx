@@ -5,7 +5,7 @@ import type { Href } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPost } from "@/lib/api";
 import { useDisplayName } from "@/lib/auth";
-import { errorMessage, PARTICIPATION, shortPlace } from "@/lib/format";
+import { errorMessage, badgeLabel, shortPlace } from "@/lib/format";
 import { C, tint } from "@/lib/theme";
 import { toast } from "@/lib/toast";
 import type { Connection, InterestCreate, Participation, Ride } from "@/lib/types";
@@ -61,14 +61,14 @@ export default function InterestButton({ ride, fromRideId, testID }: { ride: Rid
           <View testID="interest-sheet" style={{ backgroundColor: C.panel, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 12, borderColor: C.border, borderWidth: 1 }}>
             <T v="h2">Travel together with {ride.owner_name}?</T>
             <T v="small">
-              {ride.owner_name} · {PARTICIPATION[ride.participation].badge.toLowerCase()}. If they accept, you can chat, agree a pickup point and the fare before confirming.
+              {ride.owner_name} · {badgeLabel(ride.participation, ride.vehicle_type).toLowerCase()}. If they accept, you can chat, agree a pickup point and the fare before confirming.
             </T>
             {!fromRideId ? (
               <View style={{ gap: 8 }} testID="interest-ride-options">
                 <T v="tiny">Send as</T>
                 <Option testID="interest-option-auto" active={choice === "auto"} onPress={() => setChoice("auto")} title={autoAs === "join" ? "Join this ride" : "I'll book a cab for us"} sub={`Same route and time as ${ride.owner_name}'s broadcast`} />
                 {usable.map((r) => (
-                  <Option key={r.id} testID={`interest-option-${r.id}`} active={choice === r.id} onPress={() => setChoice(r.id)} title={`My broadcast: ${shortPlace(r.pickup.label)} → ${shortPlace(r.destination.label)}`} sub={PARTICIPATION[r.participation].badge} />
+                  <Option key={r.id} testID={`interest-option-${r.id}`} active={choice === r.id} onPress={() => setChoice(r.id)} title={`My broadcast: ${shortPlace(r.pickup.label)} → ${shortPlace(r.destination.label)}`} sub={badgeLabel(r.participation, r.vehicle_type)} />
                 ))}
               </View>
             ) : null}

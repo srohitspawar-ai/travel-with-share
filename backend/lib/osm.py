@@ -14,7 +14,7 @@ from typing import Any, Optional
 
 import httpx
 
-from lib import gmaps
+from lib import geoapify, gmaps
 from lib.geo import haversine_km, ROAD_FACTOR
 
 logger = logging.getLogger(__name__)
@@ -93,7 +93,20 @@ async def search_places(q: str, near: Optional[tuple[float, float]] = None, limi
             _cache_put(key, out)
             return out
         except (gmaps.GoogleMapsError, httpx.HTTPError, ValueError) as exc:
-            logger.warning("Google place search failed, using OpenStreetMap: %s", exc)
+            logger.warning("Google place search failed, trying the next provider: %s", exc)
+    if geoapify.enabled():
+        key = f"ga:search:{q}:{near}"
+        cached = _cache_get(key)
+        if cached is not None:
+            return cached
+        try:
+            out = await geoapify.search_places(q, near, limit)
+            if out:
+                _cache_put(key, out)
+                return out
+        except (geoapify.GeoapifyError, httpx.HTTPError, ValueError, KeyError) as exc:
+            # Log the type only: the exception text can contain the URL with the key.
+            logger.warning("Geoapify search failed, using OpenStreetMap: %s", type(exc).__name__)
     params: dict = {"q": q, "limit": limit, "addressdetails": 0}
     if near:
         lng, lat = near

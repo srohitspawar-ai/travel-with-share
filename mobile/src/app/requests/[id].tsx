@@ -192,7 +192,7 @@ export default function RequestDetail() {
           <Card key={ride.id}>
             <Row style={{ justifyContent: "space-between" }}>
               <T v="label">{n as string}</T>
-              <ParticipationBadge participation={ride.participation} />
+              <ParticipationBadge participation={ride.participation} vehicle={ride.vehicle_type} />
             </Row>
             <RouteLines pickup={ride.pickup_label} destination={ride.destination_label} />
           </Card>
