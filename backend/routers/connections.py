@@ -62,6 +62,7 @@ def _summary(r: Ride) -> RideSummary:
         estimated_fare=r.estimated_fare,
         fuel_cost_per_km=r.fuel_cost_per_km,
         seats_total=r.seats_total,
+        seat_price=r.seat_price,
         pickup_point=r.pickup,
         vehicle_type=r.vehicle_type,
     )
@@ -222,13 +223,24 @@ async def get_request(conn_id: str, user: dict = Depends(require_user)):
 
 @router.post("/{conn_id}/accept", response_model=Connection)
 async def accept(conn_id: str, user: dict = Depends(require_user)):
+    """The owner accepting is the whole agreement: the seat is reserved and the ride is confirmed."""
     conn = await _get_for_participant(conn_id, user["user_id"])
     if conn.host_id != user["user_id"]:
         raise HTTPException(status_code=403, detail="Only the ride owner can accept this request")
-    if conn.status != "pending":
+    if conn.status not in ("pending", "accepted"):  # "accepted" = requests from the older two-step flow
         raise HTTPException(status_code=409, detail=f"Request is already {conn.status}")
-    await notify(conn.requester_id, "accepted", f"{conn.host_name} accepted — let's go together", "Check the ride plan and confirm.", f"/requests/{conn_id}")
-    return await _save(conn_id, {"status": "accepted"})
+    booker_id, vehicle_ride_id = _resolve_booker(conn, "host")
+    vehicle, passenger = (conn.to_ride, conn.from_ride) if vehicle_ride_id == conn.to_ride.id else (conn.from_ride, conn.to_ride)
+    party = passenger.seats_total if passenger.participation == "join" else 1
+    if not await reserve(vehicle.id, passenger.id, party):
+        raise HTTPException(status_code=409, detail="Not enough seats left on this ride")
+    saved = await _save(conn_id, {
+        "status": "confirmed", "party_size": party, "vehicle_ride_id": vehicle.id, "booker_id": booker_id,
+        "seat_price": vehicle.seat_price,
+        "pickup_point": passenger.pickup_point.model_dump() if passenger.pickup_point else None,
+    })
+    await notify(conn.requester_id, "confirmed", f"{conn.host_name} accepted — ride confirmed", "Open the ride to see the details and chat.", f"/requests/{conn_id}")
+    return saved
 
 
 @router.post("/{conn_id}/decline", response_model=Connection)

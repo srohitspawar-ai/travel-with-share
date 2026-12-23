@@ -59,7 +59,7 @@ export default function Requests() {
     <Screen testID="requests-screen" onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
       <View>
         <T v="h1">Ride requests</T>
-        <T v="small">Both travellers accept and agree on the fare before a ride is confirmed.</T>
+        <T v="small">A ride is confirmed as soon as the owner accepts.</T>
       </View>
       <Row>
         <Chip testID="requests-tab-incoming" label={`Incoming (${incoming.length})`} active={tab === "incoming"} onPress={() => setTab("incoming")} />

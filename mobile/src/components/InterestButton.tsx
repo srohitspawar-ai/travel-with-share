@@ -61,7 +61,7 @@ export default function InterestButton({ ride, fromRideId, testID }: { ride: Rid
           <View testID="interest-sheet" style={{ backgroundColor: C.panel, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 12, borderColor: C.border, borderWidth: 1 }}>
             <T v="h2">Travel together with {ride.owner_name}?</T>
             <T v="small">
-              {ride.owner_name} · {badgeLabel(ride.participation, ride.vehicle_type).toLowerCase()}. If they accept, you can chat, agree a pickup point and the fare before confirming.
+              {ride.owner_name} · {badgeLabel(ride.participation, ride.vehicle_type).toLowerCase()}. When they accept, your ride is confirmed and you can chat.
             </T>
             {!fromRideId ? (
               <View style={{ gap: 8 }} testID="interest-ride-options">

@@ -43,7 +43,14 @@ function MatchCard({ match, myRide, selected, onSelect }: { match: Match; myRide
       testID={`match-card-${id}`}
       action={
         <View style={{ gap: 10 }}>
-          {share ? (
+          {share?.fixed ? (
+            <View testID={`match-fare-${id}`} style={{ borderWidth: 1, borderColor: C.emerald, borderRadius: 12, padding: 12, gap: 2 }}>
+              <T v="tiny" color={C.emeraldText}>{share.youJoin ? "You pay if you join" : "They pay you"}</T>
+              <T v="h1">{formatMoney(share.total, match.ride.currency)}</T>
+              <T v="tiny">{`${formatMoney(share.price, match.ride.currency)} per seat × ${share.seatsWanted} · ${share.left} of ${share.seats} seats left`}</T>
+            </View>
+          ) : null}
+          {share && !share.fixed ? (
             <View testID={`match-fare-${id}`} style={{ borderWidth: 1, borderColor: C.emerald, borderRadius: 12, padding: 12, gap: 2 }}>
               <T v="tiny" color={C.emeraldText}>{`${share.youJoin ? "You pay if you join" : "Each person pays"}${share.estimate ? " (estimate)" : ""}`}</T>
               <T v="h1">{formatMoney(share.each, match.ride.currency)}</T>

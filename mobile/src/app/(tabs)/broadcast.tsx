@@ -40,6 +40,7 @@ export default function Broadcast() {
   const [vehicle, setVehicle] = useState<VehicleType>("car");
   const maxSeats = participation === "own_car" && vehicle === "bike" ? 1 : 6;
   const [bookedFare, setBookedFare] = useState("");
+  const [seatPrice, setSeatPrice] = useState("");
   const [fuelCost, setFuelCost] = useState("8");
   const [vehicleNote, setVehicleNote] = useState("");
   const [destRadius, setDestRadius] = useState(1000);
@@ -125,10 +126,11 @@ export default function Broadcast() {
     if (!destination) p.push("a destination");
     if (arrivalOn && arrivalNumber.trim().length < 2) p.push(`the ${arrivalKind} number`);
     if (participation === "booked" && !(Number(bookedFare) > 0)) p.push("the booked fare");
+    if (participation !== "join" && !(Number(seatPrice) > 0)) p.push("the price per seat");
     if (participation === "will_book" && !(Number(estimatedFare) > 0)) p.push("the estimated fare");
     if (participation === "own_car" && !(Number(fuelCost) > 0)) p.push("fuel cost per km");
     return p;
-  }, [name, pickup, destination, participation, bookedFare, estimatedFare, fuelCost, arrivalOn, arrivalNumber, arrivalKind]);
+  }, [name, pickup, destination, participation, seatPrice, bookedFare, estimatedFare, fuelCost, arrivalOn, arrivalNumber, arrivalKind]);
 
   const submit = () => {
     if (problems.length) return toast.error(`Please add ${problems.join(", ")}`);
@@ -142,6 +144,7 @@ export default function Broadcast() {
       arrival: arrivalOn ? { kind: arrivalKind, number: arrivalNumber.trim().toUpperCase(), arrival_at: arrivalAt.toISOString(), source: arrivalSource, status: arrivalStatus } : null,
       women_only: isWoman && womenOnly,
       seats_total: Math.min(seats, maxSeats),
+      seat_price: participation === "join" ? null : Number(seatPrice),
       vehicle_type: participation === "own_car" ? vehicle : null,
       booked_fare: participation === "booked" ? Number(bookedFare) : null,
       estimated_fare: participation === "will_book" ? Number(estimatedFare) : null,
@@ -226,6 +229,7 @@ export default function Broadcast() {
             <Btn testID="broadcast-seats-increment" label="+" variant="outline" disabled={seats >= maxSeats} onPress={() => setSeats(Math.min(maxSeats, seats + 1))} style={{ width: 48 }} />
           </Row>
         </View>
+        {participation !== "join" ? <Field testID="broadcast-seat-price-input" label={`Price per seat (${sym})`} keyboardType="decimal-pad" mono value={seatPrice} onChangeText={setSeatPrice} placeholder="Each rider pays" /> : null}
         {participation === "booked" ? <Field testID="broadcast-booked-fare-input" label={`Booked fare (${sym})`} keyboardType="decimal-pad" mono value={bookedFare} onChangeText={setBookedFare} placeholder="As shown in the app" /> : null}
         {participation === "own_car" ? <Field testID="broadcast-fuel-cost-input" label={`Fuel cost (${sym}/km)`} keyboardType="decimal-pad" mono value={fuelCost} onChangeText={setFuelCost} /> : null}
         {participation === "will_book" ? (

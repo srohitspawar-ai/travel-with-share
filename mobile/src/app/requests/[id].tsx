@@ -1,12 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
 import ChatPanel from "@/components/ChatPanel";
 import ContactPanel from "@/components/ContactPanel";
-import FareCalculatorForm, { defaultFareInput, FareLiveResult, FareResultView, useFareResult } from "@/components/FareCalculator";
-import PlacePicker from "@/components/PlacePicker";
 import { ParticipationBadge, RouteLines } from "@/components/RideCard";
 import { Btn, Card, Chip, Field, Loading, Notice, Pill, Row, Screen, styles, T } from "@/components/ui";
 import { useConnectionAction } from "@/lib/connectionAction";
@@ -15,43 +13,7 @@ import { useMe } from "@/lib/auth";
 import { CAB_PROVIDERS, CONN_TONE, CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatMoney, MODE_LABELS } from "@/lib/format";
 import { C, tint } from "@/lib/theme";
 import { toast } from "@/lib/toast";
-import type { CoRider, Connection, FareInput, Place, Ride, RideMode } from "@/lib/types";
-
-type Side = "host" | "requester";
-
-/** Mirrors backend _resolve_booker: whose vehicle / booking carries the journey. */
-function vehicleSide(c: Connection, choice: Side): Side {
-  const h = c.to_ride.participation, r = c.from_ride.participation;
-  if (h === "booked" || h === "own_car" || r === "join") return "host";
-  if (r === "booked" || r === "own_car" || h === "join") return "requester";
-  return choice;
-}
-
-function initialFare(c: Connection, coRiders: CoRider[], side: Side): FareInput {
-  const v = side === "host" ? c.to_ride : c.from_ride;
-  const p = side === "host" ? c.from_ride : c.to_ride;
-  const planned = v.participation === "will_book";
-  return {
-    mode: v.participation === "own_car" ? "own_car" : v.mode === "none" ? "other" : v.mode,
-    currency: c.currency,
-    trip_distance_km: v.route_km,
-    booked_fare: v.participation === "own_car" ? null : (planned ? v.estimated_fare : v.booked_fare) ?? 0,
-    fuel_cost_per_km: v.participation === "own_car" ? v.fuel_cost_per_km ?? 8 : null,
-    tolls: 0,
-    waiting_minutes: 0,
-    waiting_rate_per_min: 2,
-    extra_distance_km: 0,
-    extra_rate_per_km: 10,
-    split_method: "equal",
-    fare_is_estimate: planned,
-    passengers: [
-      { name: v.owner_name, distance_km: v.route_km, pays_detour: false, pays_waiting: false },
-      ...coRiders.map((r) => ({ name: r.name, distance_km: r.distance_km, pays_detour: false, pays_waiting: false })),
-      // One share per person joining.
-      ...Array.from({ length: p.participation === "join" ? Math.max(1, p.seats_total) : 1 }, (_, i) => ({ name: i ? `${p.owner_name} +${i}` : p.owner_name, distance_km: Math.min(p.route_km, v.route_km), pays_detour: true, pays_waiting: false })),
-    ].slice(0, 7),
-  };
-}
+import type { Connection, Ride, RideMode } from "@/lib/types";
 
 function RatePanel({ c, me, other }: { c: Connection; me: string; other: string }) {
   const qc = useQueryClient();
@@ -95,54 +57,7 @@ export default function RequestDetail() {
   const rideStates = useQueries({ queries: rideIds.map((rideId) => ({ queryKey: ["rides", rideId], queryFn: () => apiGet<Ride>(`/rides/${rideId}`), refetchInterval: 30_000 })) });
   const completed = rideStates.some((r) => r.data?.status === "completed");
   const c = q.data;
-  const co = useQuery({ queryKey: ["co-riders", id], queryFn: () => apiGet<CoRider[]>(`/connections/${id}/co-riders`), enabled: !!c && c.status === "accepted" });
 
-  const [editing, setEditing] = useState<"place" | "fare" | null>(null);
-  const [newPlace, setNewPlace] = useState<Place | null>(null);
-  const [newFare, setNewFare] = useState(false);
-  const [bookerChoice, setBookerChoice] = useState<Side>("host");
-  const [fare, setFare] = useState<FareInput | null>(null);
-  const [formKey, setFormKey] = useState(0);
-  const calc = useFareResult(fare ?? defaultFareInput());
-  useEffect(() => {
-    if (!c || fare) return;
-    if (c.fare_proposal) return setFare(c.fare_proposal.input);
-    if (c.status !== "accepted" || co.isSuccess || co.isError) setFare(initialFare(c, co.data ?? [], vehicleSide(c, bookerChoice)));
-  }, [c, fare, co.isSuccess, co.isError, co.data, bookerChoice]);
-  const replaceFare = (f: FareInput) => {
-    setFare(f);
-    setFormKey((k) => k + 1);
-  };
-
-  const refresh = (updated: Connection) => {
-    qc.setQueryData(["connection", id], updated);
-    qc.invalidateQueries({ queryKey: ["connections"] });
-    qc.invalidateQueries({ queryKey: ["rides"] });
-  };
-  // One button: sends whatever is new, agrees to whatever the other traveller sent.
-  const submit = useMutation({
-    mutationFn: async () => {
-      let u = c!;
-      const place = newPlace ?? u.pickup_point ?? u.to_ride.pickup_point;
-      if (newPlace || !u.pickup_point) u = await apiPost<Connection>(`/connections/${id}/pickup`, { place });
-      else if (!u.pickup_agreed_by.includes(me)) u = await apiPost<Connection>(`/connections/${id}/pickup/agree`);
-      if (u.status !== "accepted") return u;
-      const booker = u.booker_id ? (u.booker_id === u.host_id ? "host" : "requester") : bookerChoice;
-      if (newFare || !u.fare_proposal) return apiPost<Connection>(`/connections/${id}/fare`, { input: fare, booker });
-      return u.fare_agreed_by.includes(me) ? u : apiPost<Connection>(`/connections/${id}/fare/agree`);
-    },
-    onSuccess: (u) => {
-      refresh(u);
-      setNewPlace(null);
-      setNewFare(false);
-      setEditing(null);
-      toast.success(u.status === "confirmed" ? "Ride confirmed! Seat reserved." : "Sent");
-    },
-    onError: (e) => {
-      qc.invalidateQueries({ queryKey: ["connection", id] });
-      toast.error(errorMessage(e, "Could not send the ride plan"));
-    },
-  });
   const [bookedProvider, setBookedProvider] = useState<RideMode>("uber");
   const [bookedFare, setBookedFare] = useState("");
   const markBooked = useMutation({
@@ -156,45 +71,30 @@ export default function RequestDetail() {
   });
 
   if (q.isError) return <Screen testID="request-detail-screen"><Notice color={C.rose} testID="request-detail-error">{errorMessage(q.error, "Request not found")}</Notice></Screen>;
-  if (!c || !fare) return <Screen><Loading testID="request-detail-loading" /></Screen>;
+  if (!c) return <Screen><Loading testID="request-detail-loading" /></Screen>;
 
   const isHost = c.host_id === me;
   const other = isHost ? c.requester_name : c.host_name;
-  const step = completed ? 3 : c.status === "confirmed" ? 2 : c.status === "accepted" ? (c.fare_proposal || c.pickup_point ? 2 : 1) : 0;
-  const side = c.booker_id ? (c.booker_id === c.host_id ? "host" : "requester") : vehicleSide(c, bookerChoice);
-  const vehicleRide = side === "host" ? c.to_ride : c.from_ride;
-  const bookerName = vehicleRide.owner_name;
-  const bothPlanning = c.to_ride.participation === "will_book" && c.from_ride.participation === "will_book";
-  const iAmBooker = (side === "host" ? c.host_id : c.requester_id) === me;
-  const pickupAgreed = c.pickup_agreed_by.includes(me);
-  const bookingState =
-    vehicleRide.participation === "will_book" ? `Cab not booked yet — ${iAmBooker ? "you" : bookerName} will book`
-      : vehicleRide.participation === "booked" ? `${MODE_LABELS[vehicleRide.mode]} booked by ${iAmBooker ? "you" : bookerName}`
-        : vehicleRide.participation === "own_car" ? `${iAmBooker ? "You drive" : `${bookerName} drives`} (own car)` : "";
+  const confirmed = c.status === "confirmed";
+  const step = completed ? 3 : confirmed || c.status === "accepted" ? 1 : 0;
+  const hostDrives = c.vehicle_ride_id ? c.vehicle_ride_id === c.to_ride.id : c.to_ride.participation !== "join";
+  const vehicleRide = hostDrives ? c.to_ride : c.from_ride;
+  const passengerRide = hostDrives ? c.from_ride : c.to_ride;
+  const iAmOwner = (hostDrives ? c.host_id : c.requester_id) === me;
+  const seats = confirmed ? c.party_size : passengerRide.participation === "join" ? passengerRide.seats_total : 1;
+  const price = confirmed ? c.seat_price : vehicleRide.seat_price;
   const myRide = isHost ? c.to_ride : c.from_ride;
   const theirRide = isHost ? c.from_ride : c.to_ride;
   const sameRoute = myRide.pickup_label === theirRide.pickup_label && myRide.destination_label === theirRide.destination_label;
   const people = [{ name: "You", ride: myRide }, { name: other, ride: theirRide }];
-  // One button when both start from the same place, instead of two identical ones.
-  const samePickup = !!myRide.pickup_point && myRide.pickup_point.label === theirRide.pickup_point?.label;
-  const pickupChoices = (samePickup ? [c.to_ride] : [c.to_ride, c.from_ride])
-    .filter((r) => r.pickup_point)
-    .map((r) => ({
-      id: r.id === c.to_ride.id ? "host" : "requester",
-      place: r.pickup_point!,
-      text: `${samePickup ? "Meet at" : r.id === myRide.id ? "My pickup:" : `${other}'s pickup:`} ${r.pickup_point!.label.split(",")[0]}`,
-    }));
-  const proposal = c.fare_proposal;
-  const place = newPlace ?? c.pickup_point ?? c.to_ride.pickup_point;
-  const iAgreed = c.fare_agreed_by.includes(me);
-  const sendPlace = !!newPlace || !c.pickup_point;
-  const sendFare = newFare || !proposal;
-  const sending = !!newPlace || newFare || (!c.pickup_point && !proposal);
-  const waiting = !sendPlace && !sendFare && pickupAgreed && iAgreed;
-  const result = sendFare ? calc.data : proposal!.result;
-  const fareMissing = sendFare && fare.booked_fare === 0;
-  const blocked = !place || fareMissing || (sendFare && (calc.stale || calc.isError));
-  const planLabel = sending || sendPlace || sendFare ? `Send ${newPlace || newFare ? "change" : "plan"} to ${other}` : "Confirm ride";
+
+  const money = price != null ? (
+    <View testID="request-price">
+      <T v="tiny">{iAmOwner ? `${other} pays you` : "You pay"}</T>
+      <T v="h1">{formatMoney(price * seats, c.currency)}</T>
+      <T v="tiny">{`${formatMoney(price, c.currency)} per seat × ${seats}`}</T>
+    </View>
+  ) : null;
 
   return (
     <Screen testID="request-detail-screen" onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
@@ -202,7 +102,6 @@ export default function RequestDetail() {
         <View style={{ flex: 1 }}>
           <T v="h1">Sharing with {other}</T>
           <T v="small">{`${formatDeparture(c.to_ride.departure_at)} · ${isHost ? "your broadcast" : `${c.host_name}'s broadcast`}`}</T>
-          {bookingState ? <T v="tiny" testID="request-booking-state" color={vehicleRide.participation === "will_book" ? C.amberText : C.skyText} style={{ marginTop: 4, fontWeight: "700" }}>{bookingState}</T> : null}
         </View>
         <Pill testID="request-detail-status" label={CONNECTION_STATUS_LABELS[c.status]} tone={CONN_TONE[c.status]} />
       </Row>
@@ -218,58 +117,33 @@ export default function RequestDetail() {
         </Row>
       ) : null}
 
-      {sameRoute ? (
-        <Card testID="request-route">
-          <T v="h3">You are both going the same way</T>
-          <RouteLines pickup={myRide.pickup_label} destination={myRide.destination_label} />
-          {people.map(({ name, ride }) => (
-            <Row key={ride.id} style={{ justifyContent: "space-between" }}>
-              <T v="small">{name}</T>
-              <ParticipationBadge participation={ride.participation} vehicle={ride.vehicle_type} />
-            </Row>
-          ))}
-        </Card>
-      ) : (
-        people.map(({ name, ride }) => (
-          <Card key={ride.id}>
-            <Row style={{ justifyContent: "space-between" }}>
-              <T v="h3">{name === "You" ? "Your route" : `${name}'s route`}</T>
-              <ParticipationBadge participation={ride.participation} vehicle={ride.vehicle_type} />
-            </Row>
-            <RouteLines pickup={ride.pickup_label} destination={ride.destination_label} />
-          </Card>
-        ))
-      )}
-
-      {c.status === "pending" ? (
-        <Card tone={C.amber}>
+      {c.status === "pending" || c.status === "accepted" ? (
+        <Card tone={C.amber} testID="request-decision">
+          <T v="small" color={C.text}>{isHost ? `${c.requester_name} wants to share this ride. Accept to confirm it.` : `Waiting for ${c.host_name} to accept your request.`}</T>
+          {money}
           {isHost ? (
-            <>
-              <T v="small" color={C.text}>{c.requester_name} wants to share your ride. Accept to plan the ride together.</T>
-              <Row>
-                <Btn testID="request-detail-accept" label="Accept" variant="success" loading={act.isPending} onPress={() => act.mutate({ id: c.id, action: "accept" })} style={{ flex: 1 }} />
-                <Btn testID="request-detail-decline" label="Decline" variant="outline" disabled={act.isPending} onPress={() => act.mutate({ id: c.id, action: "decline" })} style={{ flex: 1 }} />
-              </Row>
-            </>
-          ) : (
-            <T v="small" color={C.text}>Waiting for {c.host_name} to accept your request.</T>
-          )}
+            <Row>
+              <Btn testID="request-detail-accept" label="Accept" variant="success" loading={act.isPending} onPress={() => act.mutate({ id: c.id, action: "accept" })} style={{ flex: 1 }} />
+              {c.status === "pending" ? <Btn testID="request-detail-decline" label="Decline" variant="outline" disabled={act.isPending} onPress={() => act.mutate({ id: c.id, action: "decline" })} style={{ flex: 1 }} /> : null}
+            </Row>
+          ) : null}
         </Card>
       ) : null}
 
-      {c.status === "confirmed" && proposal ? (
+      {confirmed ? (
         <Card tone={C.emerald} testID="request-confirmed-panel">
           <Row>
             <Feather name="check-circle" size={20} color={C.emeraldText} />
-            <T v="h3" color={C.emeraldText} style={{ flex: 1 }}>{`Shared journey confirmed — ${proposal.input.fare_is_estimate ? "estimated" : "agreed"} fare ${formatMoney(proposal.result.total, c.currency)}`}</T>
+            <T v="h3" color={C.emeraldText} style={{ flex: 1 }}>Ride confirmed</T>
           </Row>
-          {proposal.auto_updated && proposal.previous_total != null ? <Notice color={C.sky} testID="fare-auto-updated-note">{`Shares recalculated with the real booked fare: estimate ${formatMoney(proposal.previous_total, c.currency)} → booked ${formatMoney(proposal.result.total, c.currency)}.`}</Notice> : null}
-          {c.pickup_point ? <T testID="confirmed-pickup">Meet at: {c.pickup_point.label}</T> : null}
+          {money}
+          {price == null ? <T v="small">{c.fare_proposal ? `Agreed fare ${formatMoney(c.fare_proposal.result.total, c.currency)}` : "No price was set on this ride. Agree it in chat."}</T> : null}
+          {c.pickup_point ? <T testID="confirmed-pickup">Pickup: {c.pickup_point.label}</T> : null}
           {vehicleRide.participation === "will_book" ? (
             <Notice color={C.amber} testID="mark-booked-panel">
               <View style={{ gap: 8 }}>
-                <T v="small" color={C.text}>{iAmBooker ? "Book the cab in your Ola / Uber / Rapido app, then enter the real booking here." : `${bookerName} still needs to book the cab — you'll get an alert when it's booked.`}</T>
-                {iAmBooker ? (
+                <T v="small" color={C.text}>{iAmOwner ? "Book the cab in your Ola / Uber / Rapido app, then enter the real booking here." : `${vehicleRide.owner_name} still needs to book the cab — you'll get an alert when it's booked.`}</T>
+                {iAmOwner ? (
                   <>
                     <View style={styles.wrapRow}>
                       {CAB_PROVIDERS.map((m) => <Chip key={m} testID={`mark-booked-provider-${m}`} label={MODE_LABELS[m]} active={bookedProvider === m} onPress={() => setBookedProvider(m)} />)}
@@ -283,79 +157,33 @@ export default function RequestDetail() {
               </View>
             </Notice>
           ) : null}
-          <FareResultView result={proposal.result} testID="confirmed-fare" />
         </Card>
       ) : null}
 
-      {c.status === "confirmed" ? <RatePanel c={c} me={me} other={other} /> : null}
-
-      {c.status === "accepted" ? (
-        <Card testID="ride-plan">
-          <T v="h2">Ride plan</T>
-          <Row style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-            <View style={{ flex: 1 }}>
-              <T v="tiny">Meet at</T>
-              <T testID="plan-place">{place?.label ?? "Choose a meeting place"}</T>
-            </View>
-            <Btn testID="plan-change-place" variant="ghost" label={editing === "place" ? "Close" : "Change"} onPress={() => setEditing(editing === "place" ? null : "place")} />
-          </Row>
-          {editing === "place" ? (
-            <>
-              <View style={styles.wrapRow}>
-                {pickupChoices.map((p) => (
-                  <Chip key={p.id} testID={`pickup-suggest-${p.id}`} label={p.text} active={false} onPress={() => { setNewPlace(p.place); setEditing(null); }} />
-                ))}
-              </View>
-              <PlacePicker id="meeting" title="Or search another place" showNearby={false} accent={C.sky} value={null} onChange={(p) => { if (p) { setNewPlace(p); setEditing(null); } }} near={c.to_ride.pickup_point?.point} />
-            </>
-          ) : null}
-
-          <Row style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-            <View style={{ flex: 1 }}>
-              <T v="tiny">{(sendFare ? fare.fare_is_estimate : proposal!.input.fare_is_estimate) ? "Estimated total fare" : "Total fare"}</T>
-              <T v="h1" testID="plan-total">{fareMissing ? "Not set" : result ? formatMoney(result.total, c.currency) : "…"}</T>
-            </View>
-            <Btn testID="plan-change-fare" variant="ghost" label={editing === "fare" ? "Done" : "Change"} onPress={() => { if (editing === "fare") return setEditing(null); if (!newFare && proposal) replaceFare(proposal.input); setEditing("fare"); }} />
-          </Row>
-          {!fareMissing ? result?.shares.map((sh, i) => (
-            <Row key={i} style={{ justifyContent: "space-between" }}>
-              <T v="small">{sh.name === myRide.owner_name ? "You pay" : `${sh.name} pays`}</T>
-              <T v="small">{formatMoney(sh.total, c.currency)}</T>
+      {sameRoute ? (
+        <Card testID="request-route">
+          <T v="h3">You are both going the same way</T>
+          <RouteLines pickup={myRide.pickup_label} destination={myRide.destination_label} />
+        </Card>
+      ) : (
+        people.map(({ name, ride }) => (
+          <Card key={ride.id}>
+            <Row style={{ justifyContent: "space-between" }}>
+              <T v="h3">{name === "You" ? "Your route" : `${name}'s route`}</T>
+              <ParticipationBadge participation={ride.participation} vehicle={ride.vehicle_type} />
             </Row>
-          )) : null}
-          {editing === "fare" ? (
-            <View testID="fare-proposal-form" style={{ gap: 12 }}>
-              {(co.data?.length ?? 0) > 0 ? <Notice color={C.emerald} testID="fare-group-note">{`Group split: ${co.data!.map((r) => r.name).join(", ")} already confirmed on this ride, so the fare is shared between ${fare.passengers.length} travellers.`}</Notice> : null}
-              <FareCalculatorForm value={fare} onChange={(f) => { setFare(f); setNewFare(true); }} lockMode formKey={`f${formKey}`} />
-              <FareLiveResult input={fare} />
-            </View>
-          ) : null}
+            <RouteLines pickup={ride.pickup_label} destination={ride.destination_label} />
+          </Card>
+        ))
+      )}
 
-          {bothPlanning && !proposal ? (
-            <View testID="booker-panel" style={{ gap: 8 }}>
-              <T v="tiny">Who will book the cab?</T>
-              <Row>
-                {(["host", "requester"] as const).map((sd) => (
-                  <Chip key={sd} testID={`booker-choice-${sd}`} color={C.amber} active={bookerChoice === sd} label={(sd === "host" ? c.host_id : c.requester_id) === me ? "I'll book" : `${sd === "host" ? c.host_name : c.requester_name} books`} onPress={() => { setBookerChoice(sd); replaceFare(initialFare(c, co.data ?? [], sd)); }} />
-                ))}
-              </Row>
-            </View>
-          ) : null}
+      {confirmed || c.status === "accepted" ? <ContactPanel connectionId={c.id} otherName={other} /> : null}
+      {confirmed || c.status === "accepted" ? <ChatPanel connectionId={c.id} me={me} otherName={other} /> : null}
+      {completed ? <RatePanel c={c} me={me} other={other} /> : null}
 
-          {waiting ? (
-            <Notice color={C.sky} testID="plan-waiting">{`Sent. Waiting for ${other} to tap Confirm.`}</Notice>
-          ) : (
-            <Btn testID="plan-submit" big icon="thumbs-up" variant="success" loading={submit.isPending} disabled={blocked} label={planLabel} onPress={() => submit.mutate()} />
-          )}
-        </Card>
-      ) : null}
-
-      {c.status === "accepted" || c.status === "confirmed" ? <ContactPanel connectionId={c.id} otherName={other} /> : null}
-      {c.status === "accepted" || c.status === "confirmed" ? <ChatPanel connectionId={c.id} me={me} otherName={other} /> : null}
-
-      {!completed && (c.status === "pending" || c.status === "accepted" || c.status === "confirmed") ? (
+      {!completed && (c.status === "pending" || c.status === "accepted" || confirmed) ? (
         <View style={{ borderTopWidth: 1, borderTopColor: tint(C.rose, 0.2), paddingTop: 8 }}>
-          <Btn testID="request-detail-cancel" variant="ghost" disabled={act.isPending} label={c.status === "confirmed" ? "Cancel this shared ride" : "Cancel request"} onPress={() => act.mutate({ id: c.id, action: "cancel" })} />
+          <Btn testID="request-detail-cancel" variant="ghost" disabled={act.isPending} label={confirmed ? "Cancel this shared ride" : "Cancel request"} onPress={() => act.mutate({ id: c.id, action: "cancel" })} />
         </View>
       ) : null}
     </Screen>

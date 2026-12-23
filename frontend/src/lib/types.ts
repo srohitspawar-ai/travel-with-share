@@ -44,6 +44,7 @@ export interface RideCreate {
   destination: Place;
   departure_at: string;
   seats_total: number;
+  seat_price?: number | null;
   booked_fare?: number | null;
   estimated_fare?: number | null;
   fuel_cost_per_km?: number | null;
@@ -70,6 +71,7 @@ export interface Ride {
   destination: Place;
   departure_at: string;
   seats_total: number;
+  seat_price?: number | null;
   seats_available: number;
   booked_fare: number | null;
   estimated_fare: number | null;
@@ -120,6 +122,7 @@ export interface RideSummary {
   estimated_fare: number | null;
   fuel_cost_per_km: number | null;
   seats_total: number;
+  seat_price?: number | null;
   pickup_point: Place | null;
 }
 
@@ -198,6 +201,7 @@ export interface Connection {
   pickup_proposed_by: string | null;
   pickup_agreed_by: string[];
   party_size: number;
+  seat_price?: number | null;
   rated_by: string[];
   currency: string;
   created_at: string;
@@ -370,6 +374,7 @@ export interface PublicRide {
   departure_at: string;
   seats_available: number;
   seats_total: number;
+  seat_price?: number | null;
   fare_label: string;
   women_only: boolean;
   status: string;

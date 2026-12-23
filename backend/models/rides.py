@@ -78,6 +78,7 @@ class RideCreate(BaseModel):
     destination: Place
     departure_at: datetime
     seats_total: int = Field(ge=1, le=6)
+    seat_price: Optional[float] = Field(default=None, ge=0, le=100_000)  # fixed price per seat, set by the ride owner
     booked_fare: Optional[float] = Field(default=None, ge=0, le=1_000_000)
     estimated_fare: Optional[float] = Field(default=None, ge=0, le=1_000_000)
     fuel_cost_per_km: Optional[float] = Field(default=None, ge=0, le=1000)
@@ -127,6 +128,7 @@ class Ride(BaseModel):
     departure_at: datetime
     seats_total: int
     seats_available: int
+    seat_price: Optional[float] = None
     booked_fare: Optional[float] = None
     estimated_fare: Optional[float] = None
     fuel_cost_per_km: Optional[float] = None
@@ -193,6 +195,7 @@ class RideSummary(BaseModel):
     estimated_fare: Optional[float] = None
     fuel_cost_per_km: Optional[float] = None
     seats_total: int = 1
+    seat_price: Optional[float] = None
     pickup_point: Optional["Place"] = None
     vehicle_type: Optional[VehicleType] = None
 
@@ -266,6 +269,7 @@ class Connection(BaseModel):
     pickup_proposed_by: Optional[str] = None
     pickup_agreed_by: list[str] = Field(default_factory=list)
     party_size: int = 1
+    seat_price: Optional[float] = None  # price per seat when the ride was confirmed
     rated_by: list[str] = Field(default_factory=list)
     currency: str = "INR"
     created_at: datetime = Field(default_factory=utcnow)

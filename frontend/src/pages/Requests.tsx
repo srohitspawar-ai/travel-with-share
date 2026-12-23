@@ -15,7 +15,7 @@ export function useConnectionAction() {
   return useMutation({
     mutationFn: ({ id, action }: { id: string; action: "accept" | "decline" | "cancel" }) => apiPost<Connection>(`/connections/${id}/${action}`),
     onSuccess: (c, { action }) => {
-      toast.success(action === "accept" ? "Accepted — now agree on the fare" : action === "decline" ? "Request declined" : "Request cancelled");
+      toast.success(action === "accept" ? "Ride confirmed" : action === "decline" ? "Request declined" : "Request cancelled");
       qc.invalidateQueries({ queryKey: ["connections"] });
       qc.invalidateQueries({ queryKey: ["connection", c.id] });
       qc.invalidateQueries({ queryKey: ["rides"] });
@@ -104,7 +104,7 @@ export default function Requests() {
     <div className="space-y-4" data-testid="requests-page">
       <div>
         <h1 className="font-heading text-2xl font-extrabold text-white">Ride requests</h1>
-        <p className="text-sm text-slate-400">Both travellers accept and agree on the fare before a ride is confirmed.</p>
+        <p className="text-sm text-slate-400">A ride is confirmed as soon as the owner accepts.</p>
       </div>
       <Tabs defaultValue="incoming">
         <TabsList className="w-full">
