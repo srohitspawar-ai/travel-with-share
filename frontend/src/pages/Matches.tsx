@@ -13,8 +13,9 @@ import InterestButton from "@/components/InterestButton";
 import ShareRideButton from "@/components/ShareRideButton";
 import RideCard, { CONN_STATUS_STYLE, EmptyState, StatusPill } from "@/components/RideCard";
 import { apiGet, apiPatch, apiPost } from "@/lib/api";
+import { fareShare } from "@/lib/fareShare";
 import { cn } from "@/lib/utils";
-import { CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatKm } from "@/lib/format";
+import { CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatKm, formatMoney } from "@/lib/format";
 import { useDebounced } from "@/lib/useDebounced";
 import type { Connection, ConnectionCreate, Match, Ride, RidePreferences } from "@/lib/types";
 
@@ -34,6 +35,7 @@ function MatchCard({ match, myRide, selected, onSelect }: { match: Match; myRide
   const [message, setMessage] = useState("");
   const b = match.breakdown;
   const p = myRide.preferences;
+  const share = fareShare(match, myRide);
   const send = useMutation({
     mutationFn: (body: ConnectionCreate) => apiPost<Connection>("/connections", body),
     onSuccess: () => {
@@ -53,6 +55,14 @@ function MatchCard({ match, myRide, selected, onSelect }: { match: Match; myRide
         testId={`match-card-${match.ride.id}`}
         action={
           <div className="space-y-3">
+            {share && (
+              <div data-testid={`match-fare-${match.ride.id}`} className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
+                <p className="text-xs text-emerald-300">{share.youJoin ? "You pay if you join" : "Each person pays"}{share.estimate ? " (estimate)" : ""}</p>
+                <p className="font-heading text-2xl font-bold text-white">{formatMoney(share.each, match.ride.currency)}</p>
+                <p className="text-xs text-slate-300">Total {formatMoney(share.total, match.ride.currency)} split between {share.people} people · {share.joined} of {share.seats} seats taken</p>
+                {share.allSeats > share.people && <p className="text-xs text-slate-400">If all seats fill: {formatMoney(share.eachIfFull, match.ride.currency)} each</p>}
+              </div>
+            )}
             <div className="flex items-center gap-3">
               <div className="relative size-12 shrink-0">
                 <svg viewBox="0 0 36 36" className="size-12 -rotate-90">
