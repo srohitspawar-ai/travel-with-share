@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
 import ChatPanel from "@/components/ChatPanel";
 import ContactPanel from "@/components/ContactPanel";
@@ -12,7 +12,7 @@ import { Btn, Card, Chip, Field, Loading, Notice, Pill, Row, Screen, styles, T }
 import { useConnectionAction } from "@/lib/connectionAction";
 import { apiGet, apiPost } from "@/lib/api";
 import { useMe } from "@/lib/auth";
-import { CAB_PROVIDERS, CONN_TONE, CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatMoney, MODE_LABELS, shortPlace } from "@/lib/format";
+import { CAB_PROVIDERS, CONN_TONE, CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatMoney, MODE_LABELS } from "@/lib/format";
 import { C, tint } from "@/lib/theme";
 import { toast } from "@/lib/toast";
 import type { CoRider, Connection, FareInput, Place, Ride, RideMode } from "@/lib/types";
@@ -81,7 +81,7 @@ function RatePanel({ c, me, other }: { c: Connection; me: string; other: string 
   );
 }
 
-const STEPS = ["Interested", "Accepted", "Pickup & fare", "Confirmed"];
+const STEPS = ["Interested", "Accepted", "Pickup", "Completed"];
 
 export default function RequestDetail() {
   const { id = "" } = useLocalSearchParams<{ id: string }>();
@@ -89,6 +89,10 @@ export default function RequestDetail() {
   const qc = useQueryClient();
   const act = useConnectionAction();
   const q = useQuery({ queryKey: ["connection", id], queryFn: () => apiGet<Connection>(`/connections/${id}`), refetchInterval: 15_000 });
+  // Either traveller marking their ride "Completed" finishes the shared journey.
+  const rideIds = q.data?.status === "confirmed" ? [q.data.to_ride.id, q.data.from_ride.id] : [];
+  const rideStates = useQueries({ queries: rideIds.map((rideId) => ({ queryKey: ["rides", rideId], queryFn: () => apiGet<Ride>(`/rides/${rideId}`), refetchInterval: 30_000 })) });
+  const completed = rideStates.some((r) => r.data?.status === "completed");
   const c = q.data;
   const co = useQuery({ queryKey: ["co-riders", id], queryFn: () => apiGet<CoRider[]>(`/connections/${id}/co-riders`), enabled: !!c && c.status === "accepted" });
 
@@ -149,7 +153,7 @@ export default function RequestDetail() {
 
   const isHost = c.host_id === me;
   const other = isHost ? c.requester_name : c.host_name;
-  const step = c.status === "confirmed" ? 3 : c.status === "accepted" ? (c.fare_proposal || c.pickup_point ? 2 : 1) : 0;
+  const step = completed ? 3 : c.status === "confirmed" ? 2 : c.status === "accepted" ? (c.fare_proposal || c.pickup_point ? 2 : 1) : 0;
   const side = c.booker_id ? (c.booker_id === c.host_id ? "host" : "requester") : vehicleSide(c, bookerChoice);
   const vehicleRide = side === "host" ? c.to_ride : c.from_ride;
   const bookerName = vehicleRide.owner_name;
@@ -160,6 +164,19 @@ export default function RequestDetail() {
     vehicleRide.participation === "will_book" ? `Cab not booked yet — ${iAmBooker ? "you" : bookerName} will book`
       : vehicleRide.participation === "booked" ? `${MODE_LABELS[vehicleRide.mode]} booked by ${iAmBooker ? "you" : bookerName}`
         : vehicleRide.participation === "own_car" ? `${iAmBooker ? "You drive" : `${bookerName} drives`} (own car)` : "";
+  const myRide = isHost ? c.to_ride : c.from_ride;
+  const theirRide = isHost ? c.from_ride : c.to_ride;
+  const sameRoute = myRide.pickup_label === theirRide.pickup_label && myRide.destination_label === theirRide.destination_label;
+  const people = [{ name: "You", ride: myRide }, { name: other, ride: theirRide }];
+  // One button when both start from the same place, instead of two identical ones.
+  const samePickup = !!myRide.pickup_point && myRide.pickup_point.label === theirRide.pickup_point?.label;
+  const pickupChoices = (samePickup ? [c.to_ride] : [c.to_ride, c.from_ride])
+    .filter((r) => r.pickup_point)
+    .map((r) => ({
+      id: r.id === c.to_ride.id ? "host" : "requester",
+      place: r.pickup_point!,
+      text: `${samePickup ? "Meet at" : r.id === myRide.id ? "My pickup:" : `${other}'s pickup:`} ${r.pickup_point!.label.split(",")[0]}`,
+    }));
   const proposal = c.fare_proposal;
   const iAgreed = c.fare_agreed_by.includes(me);
   const showForm = c.status === "accepted" && (!proposal || editing);
@@ -186,18 +203,28 @@ export default function RequestDetail() {
         </Row>
       ) : null}
 
-      {[[c.host_name, c.to_ride], [c.requester_name, c.from_ride]].map(([n, r]) => {
-        const ride = r as Connection["to_ride"];
-        return (
+      {sameRoute ? (
+        <Card testID="request-route">
+          <T v="h3">You are both going the same way</T>
+          <RouteLines pickup={myRide.pickup_label} destination={myRide.destination_label} />
+          {people.map(({ name, ride }) => (
+            <Row key={ride.id} style={{ justifyContent: "space-between" }}>
+              <T v="small">{name}</T>
+              <ParticipationBadge participation={ride.participation} vehicle={ride.vehicle_type} />
+            </Row>
+          ))}
+        </Card>
+      ) : (
+        people.map(({ name, ride }) => (
           <Card key={ride.id}>
             <Row style={{ justifyContent: "space-between" }}>
-              <T v="label">{n as string}</T>
+              <T v="h3">{name === "You" ? "Your route" : `${name}'s route`}</T>
               <ParticipationBadge participation={ride.participation} vehicle={ride.vehicle_type} />
             </Row>
             <RouteLines pickup={ride.pickup_label} destination={ride.destination_label} />
           </Card>
-        );
-      })}
+        ))
+      )}
 
       {c.status === "pending" ? (
         <Card tone={C.amber}>
@@ -250,7 +277,7 @@ export default function RequestDetail() {
       {c.status === "accepted" ? (
         <Card testID="pickup-panel">
           <Row style={{ justifyContent: "space-between" }}>
-            <Row><Feather name="map-pin" size={18} color={C.sky} /><T v="h2">Pickup point</T></Row>
+            <Row><Feather name="map-pin" size={18} color={C.sky} /><T v="h2">Where will you meet?</T></Row>
             <T v="tiny">{`${c.pickup_agreed_by.length}/2 agreed`}</T>
           </Row>
           {c.pickup_point ? (
@@ -259,14 +286,14 @@ export default function RequestDetail() {
               {pickupAgreed ? <T v="tiny" testID="pickup-waiting-other">You agreed. Waiting for {other}.</T> : <Btn testID="pickup-agree-button" label="Agree to meet here" variant="success" loading={agreePickup.isPending} onPress={() => agreePickup.mutate()} />}
             </View>
           ) : (
-            <T v="small">Suggest where you'll meet — then both agree.</T>
+            <T v="small">Tap a place to suggest it. You both need to agree.</T>
           )}
           <View style={styles.wrapRow}>
-            {[c.to_ride, c.from_ride].filter((r) => r.pickup_point).map((r) => (
-              <Chip key={r.id} testID={`pickup-suggest-${r.id === c.to_ride.id ? "host" : "requester"}`} label={`${r.owner_name}'s pickup: ${shortPlace(r.pickup_point!.label)}`} active={false} disabled={pickup.isPending} onPress={() => pickup.mutate(r.pickup_point!)} />
+            {pickupChoices.map((p) => (
+              <Chip key={p.id} testID={`pickup-suggest-${p.id}`} label={p.text} active={false} disabled={pickup.isPending} onPress={() => pickup.mutate(p.place)} />
             ))}
           </View>
-          <PlacePicker id="meeting" title="Or search a meeting spot" showNearby={false} accent={C.sky} value={null} onChange={(p) => p && pickup.mutate(p)} near={c.to_ride.pickup_point?.point} />
+          <PlacePicker id="meeting" title="Or search another place" showNearby={false} accent={C.sky} value={null} onChange={(p) => p && pickup.mutate(p)} near={c.to_ride.pickup_point?.point} />
         </Card>
       ) : null}
 
@@ -315,7 +342,7 @@ export default function RequestDetail() {
       {c.status === "accepted" || c.status === "confirmed" ? <ContactPanel connectionId={c.id} otherName={other} /> : null}
       {c.status === "accepted" || c.status === "confirmed" ? <ChatPanel connectionId={c.id} me={me} otherName={other} /> : null}
 
-      {c.status === "pending" || c.status === "accepted" || c.status === "confirmed" ? (
+      {!completed && (c.status === "pending" || c.status === "accepted" || c.status === "confirmed") ? (
         <View style={{ borderTopWidth: 1, borderTopColor: tint(C.rose, 0.2), paddingTop: 8 }}>
           <Btn testID="request-detail-cancel" variant="ghost" disabled={act.isPending} label={c.status === "confirmed" ? "Cancel this shared ride" : "Cancel request"} onPress={() => act.mutate({ id: c.id, action: "cancel" })} />
         </View>

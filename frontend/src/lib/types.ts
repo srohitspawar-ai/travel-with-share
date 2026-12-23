@@ -222,6 +222,22 @@ export interface NearbyPlace extends PlaceResult {
   distance_km: number;
 }
 
+export interface LivePerson {
+  user_id: string;
+  name: string;
+  is_me: boolean;
+  lat: number;
+  lng: number;
+  updated_at: string;
+}
+
+export interface TrackState {
+  start: GeoPoint;
+  destination: GeoPoint;
+  route: number[][];
+  people: LivePerson[];
+}
+
 export interface ArrivalInfo {
   kind: "flight" | "train";
   number: string;

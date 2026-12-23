@@ -31,9 +31,9 @@ const GEOAPIFY_TILES = {
   attribution: `Powered by <a href="https://www.geoapify.com/">Geoapify</a> | ${OSM_CREDIT}`,
 };
 
-function FitBounds({ bounds }: { bounds: [number, number][] }) {
+function FitBounds({ bounds, fitKey }: { bounds: [number, number][]; fitKey?: string }) {
   const map = useMap();
-  const key = JSON.stringify(bounds);
+  const key = fitKey ?? JSON.stringify(bounds);
   useEffect(() => {
     if (bounds.length === 1) map.setView(bounds[0], 14);
     else if (bounds.length > 1) map.fitBounds(bounds as LatLngBoundsExpression, { padding: [28, 28] });
@@ -54,6 +54,7 @@ export default function MapView({
   onMapClick,
   className = "h-64",
   testId = "map-view",
+  fitKey,
 }: {
   points?: MapPoint[];
   circles?: MapCircle[];
@@ -61,6 +62,7 @@ export default function MapView({
   onMapClick?: (p: GeoPoint) => void;
   className?: string;
   testId?: string;
+  fitKey?: string;
 }) {
   const bounds: [number, number][] = [
     ...points.map((p) => [p.point.lat, p.point.lng] as [number, number]),
@@ -101,7 +103,7 @@ export default function MapView({
             <Tooltip direction="top" offset={[0, -6]}>{p.label}</Tooltip>
           </CircleMarker>
         ))}
-        <FitBounds bounds={bounds} />
+        <FitBounds bounds={bounds} fitKey={fitKey} />
         {onMapClick && <ClickHandler onClick={onMapClick} />}
       </MapContainer>
     </div>

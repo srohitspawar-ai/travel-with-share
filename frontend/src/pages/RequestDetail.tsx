@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUser } from "@clerk/react";
 import { toast } from "sonner";
 import { ArrowLeft, CheckCircle2, Handshake, Loader2, MapPin, PenLine, Star } from "lucide-react";
@@ -11,6 +11,7 @@ import PlacePicker from "@/components/PlacePicker";
 import { Input } from "@/components/ui/input";
 import { useConnectionAction } from "@/pages/Requests";
 import ChatPanel from "@/components/ChatPanel";
+import LiveTrack from "@/components/LiveTrack";
 import ContactPanel from "@/components/ContactPanel";
 import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -82,7 +83,7 @@ function RatePanel({ c, me, other }: { c: Connection; me: string; other: string 
   );
 }
 
-const STEPS = ["Interested", "Accepted", "Pickup & fare", "Confirmed"];
+const STEPS = ["Interested", "Accepted", "Pickup", "Completed"];
 
 export default function RequestDetail() {
   const { id = "" } = useParams();
@@ -91,6 +92,10 @@ export default function RequestDetail() {
   const qc = useQueryClient();
   const act = useConnectionAction();
   const q = useQuery({ queryKey: ["connection", id], queryFn: () => apiGet<Connection>(`/connections/${id}`), refetchInterval: 15_000 });
+  // Either traveller marking their ride "Completed" finishes the shared journey.
+  const rideIds = q.data?.status === "confirmed" ? [q.data.to_ride.id, q.data.from_ride.id] : [];
+  const rideStates = useQueries({ queries: rideIds.map((rideId) => ({ queryKey: ["rides", rideId], queryFn: () => apiGet<Ride>(`/rides/${rideId}`), refetchInterval: 30_000 })) });
+  const completed = rideStates.some((r) => r.data?.status === "completed");
   const c = q.data;
   const co = useQuery({
     queryKey: ["co-riders", id],
@@ -164,7 +169,7 @@ export default function RequestDetail() {
 
   const isHost = c.host_id === me;
   const other = isHost ? c.requester_name : c.host_name;
-  const step = c.status === "confirmed" ? 3 : c.status === "accepted" ? (c.fare_proposal || c.pickup_point ? 2 : 1) : 0;
+  const step = completed ? 3 : c.status === "confirmed" ? 2 : c.status === "accepted" ? (c.fare_proposal || c.pickup_point ? 2 : 1) : 0;
   const side = c.booker_id ? (c.booker_id === c.host_id ? "host" : "requester") : vehicleSide(c, bookerChoice);
   const vehicleRide = side === "host" ? c.to_ride : c.from_ride;
   const bookerName = vehicleRide.owner_name;
@@ -179,6 +184,19 @@ export default function RequestDetail() {
         : vehicleRide.participation === "own_car"
           ? `${iAmBooker ? "You drive" : `${bookerName} drives`} (own car)`
           : "";
+  const myRide = isHost ? c.to_ride : c.from_ride;
+  const theirRide = isHost ? c.from_ride : c.to_ride;
+  const sameRoute = myRide.pickup_label === theirRide.pickup_label && myRide.destination_label === theirRide.destination_label;
+  const people = [{ name: "You", ride: myRide }, { name: other, ride: theirRide }];
+  // One button when both start from the same place, instead of two identical ones.
+  const samePickup = !!myRide.pickup_point && myRide.pickup_point.label === theirRide.pickup_point?.label;
+  const pickupChoices = (samePickup ? [c.to_ride] : [c.to_ride, c.from_ride])
+    .filter((r) => r.pickup_point)
+    .map((r) => ({
+      id: r.id === c.to_ride.id ? "host" : "requester",
+      place: r.pickup_point!,
+      text: `${samePickup ? "Meet at" : r.id === myRide.id ? "My pickup:" : `${other}'s pickup:`} ${r.pickup_point!.label.split(",")[0]}`,
+    }));
   const proposal = c.fare_proposal;
   const iAgreed = c.fare_agreed_by.includes(me);
   const showForm = c.status === "accepted" && (!proposal || editing);
@@ -206,16 +224,30 @@ export default function RequestDetail() {
         </ol>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl border border-slate-800 bg-[#111827] p-4">
-          <p className="mb-2 flex items-center justify-between text-[11px] tracking-wide text-slate-500 uppercase">{c.host_name} <ParticipationBadge participation={c.to_ride.participation} vehicle={c.to_ride.vehicle_type} /></p>
-          <RouteLines pickup={c.to_ride.pickup_label} destination={c.to_ride.destination_label} />
+      {sameRoute ? (
+        <div data-testid="request-route" className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+          <p className="text-sm font-semibold text-white">You are both going the same way</p>
+          <RouteLines pickup={myRide.pickup_label} destination={myRide.destination_label} />
+          <ul className="space-y-2 border-t border-slate-800 pt-3">
+            {people.map(({ name, ride }) => (
+              <li key={ride.id} className="flex items-center justify-between gap-2 text-sm text-slate-200">
+                {name} <ParticipationBadge participation={ride.participation} vehicle={ride.vehicle_type} />
+              </li>
+            ))}
+          </ul>
         </div>
-        <div className="rounded-2xl border border-slate-800 bg-[#111827] p-4">
-          <p className="mb-2 flex items-center justify-between text-[11px] tracking-wide text-slate-500 uppercase">{c.requester_name} <ParticipationBadge participation={c.from_ride.participation} vehicle={c.from_ride.vehicle_type} /></p>
-          <RouteLines pickup={c.from_ride.pickup_label} destination={c.from_ride.destination_label} />
+      ) : (
+        <div data-testid="request-route" className="grid gap-3 sm:grid-cols-2">
+          {people.map(({ name, ride }) => (
+            <div key={ride.id} className="rounded-2xl border border-slate-800 bg-[#111827] p-4">
+              <p className="mb-2 flex items-center justify-between gap-2 text-sm font-semibold text-white">{name === "You" ? "Your route" : `${name}'s route`} <ParticipationBadge participation={ride.participation} vehicle={ride.vehicle_type} /></p>
+              <RouteLines pickup={ride.pickup_label} destination={ride.destination_label} />
+            </div>
+          ))}
         </div>
-      </div>
+      )}
+
+      {(c.status === "accepted" || c.status === "confirmed") && <LiveTrack connectionId={c.id} otherName={other} />}
 
       {c.status === "pending" && (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">
@@ -269,7 +301,7 @@ export default function RequestDetail() {
       {c.status === "accepted" && (
         <section data-testid="pickup-panel" className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
           <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-heading font-bold text-white"><MapPin className="size-5 text-sky-400" /> Pickup point</h2>
+            <h2 className="flex items-center gap-2 font-heading font-bold text-white"><MapPin className="size-5 text-sky-400" /> Where will you meet?</h2>
             <p className="text-xs text-slate-400">{c.pickup_agreed_by.length}/2 agreed</p>
           </div>
           {c.pickup_point ? (
@@ -282,16 +314,16 @@ export default function RequestDetail() {
               )}
             </div>
           ) : (
-            <p className="text-sm text-slate-400">Suggest where you'll meet — then both agree.</p>
+            <p className="text-sm text-slate-400">Tap a place to suggest it. You both need to agree.</p>
           )}
           <div className="flex flex-wrap gap-1.5">
-            {[c.to_ride, c.from_ride].filter((r) => r.pickup_point).map((r) => (
-              <button key={r.id} type="button" data-testid={`pickup-suggest-${r.id === c.to_ride.id ? "host" : "requester"}`} onClick={() => pickup.mutate(r.pickup_point!)} disabled={pickup.isPending} className="rounded-full border border-slate-700 px-3 py-1.5 text-left text-xs text-slate-300 hover:border-sky-500">
-                {r.owner_name}'s pickup: {r.pickup_point!.label.split(",")[0]}
+            {pickupChoices.map((p) => (
+              <button key={p.id} type="button" data-testid={`pickup-suggest-${p.id}`} onClick={() => pickup.mutate(p.place)} disabled={pickup.isPending} className="min-h-10 rounded-full border border-slate-700 px-4 text-left text-sm text-slate-200 hover:border-sky-500">
+                {p.text}
               </button>
             ))}
           </div>
-          <PlacePicker id="pickup" title="Or search a meeting spot" showNearby={false} accent="#0EA5E9" value={null} onChange={(p) => p && pickup.mutate(p)} pickingOnMap={false} onPickOnMap={() => toast.info("Search a gate, pillar or landmark instead")} near={c.to_ride.pickup_point?.point} />
+          <PlacePicker id="pickup" title="Or search another place" showNearby={false} accent="#0EA5E9" value={null} onChange={(p) => p && pickup.mutate(p)} pickingOnMap={false} onPickOnMap={() => toast.info("Search a gate, pillar or landmark instead")} near={c.to_ride.pickup_point?.point} />
         </section>
       )}
 
@@ -354,7 +386,7 @@ export default function RequestDetail() {
       {(c.status === "accepted" || c.status === "confirmed") && <ContactPanel connectionId={c.id} otherName={other} />}
       {(c.status === "accepted" || c.status === "confirmed") && <ChatPanel connectionId={c.id} me={me} otherName={other} />}
 
-      {(c.status === "pending" || c.status === "accepted" || c.status === "confirmed") && (
+      {!completed && (c.status === "pending" || c.status === "accepted" || c.status === "confirmed") && (
         <Button data-testid="request-detail-cancel" variant="ghost" onClick={() => act.mutate({ id: c.id, action: "cancel" })} disabled={act.isPending} className="w-full text-rose-300 hover:text-rose-200">
           {c.status === "confirmed" ? "Cancel this shared ride" : "Cancel request"}
         </Button>
