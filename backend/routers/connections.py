@@ -229,6 +229,20 @@ async def get_request(conn_id: str, user: dict = Depends(require_user)):
     return await _get_for_participant(conn_id, user["user_id"])
 
 
+async def _cancel_other_requests(user_id: str, keep: str) -> None:
+    """Once a traveller has a seat, their other waiting requests are withdrawn."""
+    others = await db.connections.find(
+        {"$or": [{"requester_id": user_id}, {"host_id": user_id}], "status": {"$in": ["pending", "accepted"]}, "id": {"$ne": keep}}, {"_id": 0}
+    ).to_list(100)
+    for d in others:
+        other = Connection(**d)
+        await _save(other.id, {"status": "cancelled"})
+        if other.requester_id == user_id:
+            await drop_auto_ride(other.from_ride.id)
+        to, name = _other(other, user_id)
+        await notify(to, "cancelled", f"{name} has joined another ride", "Their request with you was withdrawn.", f"/requests/{other.id}")
+
+
 @router.post("/{conn_id}/accept", response_model=Connection)
 async def accept(conn_id: str, user: dict = Depends(require_user)):
     """The owner accepting is the whole agreement: the seat is reserved and the ride is confirmed."""
@@ -251,6 +265,7 @@ async def accept(conn_id: str, user: dict = Depends(require_user)):
         "pickup_point": passenger.pickup_point.model_dump() if passenger.pickup_point else None,
     })
     await notify(conn.requester_id, "confirmed", f"{conn.host_name} accepted — ride confirmed", "Open the ride to see the details and chat.", f"/requests/{conn_id}")
+    await _cancel_other_requests(passenger_user, conn_id)
     return saved
 
 
