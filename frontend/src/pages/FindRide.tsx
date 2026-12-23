@@ -1,21 +1,23 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Show, SignInButton } from "@clerk/react";
 import { motion } from "motion/react";
 import { ArrowDownUp, CalendarDays, Loader2, Minus, Plus, Route as RouteIcon, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import JoinRideButton from "@/components/JoinRideButton";
-import PlacePicker from "@/components/PlacePicker";
+import MapView from "@/components/MapView";
+import PlacePicker, { resultToPlace, reversePlace } from "@/components/PlacePicker";
 import RideCard from "@/components/RideCard";
 import { apiGet } from "@/lib/api";
 import { errorMessage, formatKm, formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { Place, RideSearchResult } from "@/lib/types";
+import type { GeoPoint, Place, RideSearchResult } from "@/lib/types";
 
 const RADII = [2, 5, 10, 20, 50];
 const VEHICLES = [["", "Any"], ["car", "Car"], ["bike", "Bike"], ["cab", "Cab"]] as const;
-const BASIS: Record<string, string> = { booked: "from the booked fare", estimate: "from the cab estimate", fuel: "fuel share" };
+const BASIS: Record<string, string> = { seat: "price set by the ride owner", booked: "from the booked fare", estimate: "from the cab estimate", fuel: "fuel share" };
 
 interface Query {
   from: Place;
@@ -36,6 +38,36 @@ export default function FindRide() {
   const [vehicle, setVehicle] = useState<Query["vehicle"]>("");
   const [after, setAfter] = useState("");
   const [query, setQuery] = useState<Query | null>(null);
+  // Which field the map is open for, and where to start it when neither place is known yet.
+  const [picking, setPicking] = useState<"pickup" | "destination" | null>(null);
+  const [here, setHere] = useState<GeoPoint | null>(null);
+  const showMap = useCallback((el: HTMLDivElement | null) => el?.scrollIntoView({ behavior: "smooth", block: "nearest" }), []);
+  const mapPick = useMutation({
+    mutationFn: ({ point }: { point: GeoPoint; field: "pickup" | "destination" }) => reversePlace(point),
+    onSuccess: (r, { point, field }) => {
+      (field === "pickup" ? setFrom : setTo)(resultToPlace({ ...r, lat: point.lat, lng: point.lng }));
+      setPicking(null);
+    },
+    onError: () => toast.error("Could not identify that spot — try again"),
+  });
+  const pickOnMap = (field: "pickup" | "destination") => {
+    setPicking(picking === field ? null : field);
+    if (!from && !to && !here) navigator.geolocation?.getCurrentPosition((p) => setHere({ lat: p.coords.latitude, lng: p.coords.longitude }), () => {});
+  };
+  const mapPoints = [
+    ...(from ? [{ point: from.point, color: "#0EA5E9", label: "From" }] : []),
+    ...(to ? [{ point: to.point, color: "#10B981", label: "To" }] : []),
+    ...(!from && !to && here ? [{ point: here, color: "#F59E0B", label: "You are here" }] : []),
+  ];
+  const map = picking && (
+    <div ref={showMap} className="scroll-mb-24 space-y-1.5">
+      <MapView testId="find-map" className="h-72 ring-2 ring-amber-500" points={mapPoints} onMapClick={(point) => mapPick.mutate({ point, field: picking })} />
+      <div className="flex items-center justify-between gap-2 text-xs text-amber-300">
+        <span>{mapPick.isPending ? "Identifying the spot…" : `Tap the map to set ${picking === "pickup" ? "From" : "To"}`}</span>
+        <button type="button" data-testid="find-map-close" onClick={() => setPicking(null)} className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-slate-300 hover:text-white">Close map</button>
+      </div>
+    </div>
+  );
 
   const results = useQuery({
     queryKey: ["ride-search", query],
@@ -68,7 +100,8 @@ export default function FindRide() {
 
       <section className="space-y-4 rounded-3xl border border-slate-800 bg-[#0F172A]/80 p-4 shadow-xl shadow-black/20 backdrop-blur sm:p-5" data-testid="find-ride-form">
         <div className="relative space-y-3">
-          <PlacePicker id="pickup" title="From" accent="#0EA5E9" value={from} onChange={setFrom} near={to?.point} />
+          <PlacePicker id="pickup" title="From" accent="#0EA5E9" value={from} onChange={setFrom} near={to?.point} pickingOnMap={picking === "pickup"} onPickOnMap={() => pickOnMap("pickup")} />
+          {picking === "pickup" && map}
           <div className="flex justify-end">
             <button
               type="button"
@@ -80,7 +113,8 @@ export default function FindRide() {
               <ArrowDownUp className="size-4" />
             </button>
           </div>
-          <PlacePicker id="destination" title="To" accent="#10B981" value={to} onChange={setTo} near={from?.point} />
+          <PlacePicker id="destination" title="To" accent="#10B981" value={to} onChange={setTo} near={from?.point} pickingOnMap={picking === "destination"} onPickOnMap={() => pickOnMap("destination")} />
+          {picking === "destination" && map}
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="space-y-1">
@@ -167,15 +201,15 @@ export default function FindRide() {
                     </div>
                     {r.share_cost_per_seat != null ? (
                       <p className="text-sm text-slate-300" data-testid={`find-result-cost-${r.ride.id}`}>
-                        Expected sharing cost <b className="font-mono text-lg text-emerald-300">{formatMoney(r.share_cost_per_seat, r.ride.currency)}</b>
-                        <span className="text-slate-500"> / seat · {BASIS[r.cost_basis ?? "estimate"]} — final amount agreed together</span>
+                        {r.cost_basis === "seat" ? "Price" : "Expected sharing cost"} <b className="font-mono text-lg text-emerald-300">{formatMoney(r.share_cost_per_seat, r.ride.currency)}</b>
+                        <span className="text-slate-500"> / seat · {BASIS[r.cost_basis ?? "estimate"]}</span>
                       </p>
                     ) : (
-                      <p className="text-sm text-slate-400">Cost to be agreed together</p>
+                      <p className="text-sm text-slate-400">No price set — ask in chat</p>
                     )}
                     {r.my_request_id ? (
                       <Link to={`/requests/${r.my_request_id}`} data-testid={`find-open-request-${r.ride.id}`} className="flex h-12 w-full items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-sm font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/20">
-                        {r.my_request_status === "pending" ? "Request sent · waiting for reply — Open" : r.my_request_status === "accepted" ? "Accepted — chat & agree fare · Open" : "Confirmed — you're travelling together · Open"}
+                        {r.my_request_status === "pending" ? "Request sent · waiting for reply — Open" : r.my_request_status === "accepted" ? "Accepted — waiting to be confirmed · Open" : "Confirmed — you're travelling together · Open"}
                       </Link>
                     ) : (
                       <JoinRideButton result={r} from={query.from} to={query.to} seats={query.seats} testId={`find-join-${r.ride.id}`} />
