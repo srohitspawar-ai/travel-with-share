@@ -12,7 +12,8 @@ class RideSearchResult(BaseModel):
     from_km: float  # searcher's origin → nearest point of the ride (pickup or on its route)
     to_km: float  # searcher's destination → nearest point of the ride
     on_the_way: bool  # matched on the ride's road route rather than at its start / end
-    part_of_route: bool = False  # the ride starts and ends along the searcher's route
+    part_of_route: bool = False  # the ride covers only a stretch of the searcher's route
+    shared_km: Optional[float] = None  # length of that stretch
     share_cost_per_seat: Optional[float] = None  # expected cost per seat once you join
     cost_basis: Optional[Literal["booked", "estimate", "fuel"]] = None
     my_request_id: Optional[str] = None  # I already asked to join this ride (open request)

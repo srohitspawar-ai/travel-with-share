@@ -130,7 +130,7 @@ export default function FindRide() {
                         <T v="tiny" color="#C7D2FE">{r.part_of_route ? "Covers part of your route" : "Passes your route"}</T>
                       </View>
                     ) : null}
-                    <T v="tiny">{r.part_of_route ? `Starts ${formatKm(r.from_km)} off your route · ends ${formatKm(r.to_km)} off your route` : `Start ${formatKm(r.from_km)} from you · drop ${formatKm(r.to_km)} from your destination`}</T>
+                    <T v="tiny">{r.part_of_route ? `Shares about ${formatKm(r.shared_km ?? 0)} of your route` : `Start ${formatKm(r.from_km)} from you · drop ${formatKm(r.to_km)} from your destination`}</T>
                   </View>
                   {r.share_cost_per_seat != null ? (
                     <T v="small" testID={`find-result-cost-${r.ride.id}`}>
