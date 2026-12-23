@@ -9,11 +9,12 @@ from pydantic import BaseModel, Field
 from clerk_auth import require_user
 from lib.busy import drop_auto_ride
 from lib.db import db
+from lib.geo import haversine_km
 from lib.notify import notify
 from lib.profiles import rating_summaries
 from lib.seats import release
 from lib.webpush import allowed_endpoint, keys
-from models.rides import Connection, as_utc, utcnow
+from models.rides import Connection, GeoPoint, as_utc, utcnow
 from routers.connections import _get_for_participant, _other
 from routers.rides import OPEN_STATUSES, _complete_connections, _ride_connections, get_ride_or_404
 
@@ -259,9 +260,36 @@ async def web_subscribe(body: WebSubscription, user: dict = Depends(require_user
 async def end_ride(conn_id: str, user: dict = Depends(require_user)):
     uid = user["user_id"]
     c = await _confirmed(conn_id, uid)
-    driver, rider = _driver_and_rider(c)
     if not (await _code_doc(conn_id))["started_at"]:
         raise HTTPException(status_code=409, detail="Start the ride with the code first")
+    await _finish(c, uid)
+
+
+ARRIVE_KM = 0.2
+
+
+async def end_if_arrived(c: Connection, uid: str, point: GeoPoint, accuracy: float | None) -> bool:
+    """Ends the ride by itself when someone's phone reaches their own drop place after the pickup."""
+    if c.status != "confirmed" or (accuracy is not None and accuracy > 100):
+        return False
+    code = await db.ride_codes.find_one({"connection_id": c.id}, {"_id": 0, "started_at": 1})
+    if not code or not code["started_at"] or utcnow() - as_utc(code["started_at"]) < timedelta(minutes=1):
+        return False
+    vehicle_id = c.vehicle_ride_id or c.to_ride.id
+    passenger_id = c.from_ride.id if vehicle_id == c.to_ride.id else c.to_ride.id
+    ride = await get_ride_or_404(vehicle_id if uid == _driver_and_rider(c)[0] else passenger_id)
+    # On a very short trip the pickup is already "near" the drop, so those are never ended here.
+    here = (point.lng, point.lat)
+    drop, pickup = ride.destination.point, ride.pickup.point
+    if haversine_km(here, (drop.lng, drop.lat)) > ARRIVE_KM or haversine_km(here, (pickup.lng, pickup.lat)) <= ARRIVE_KM:
+        return False
+    await _finish(c, uid)
+    return True
+
+
+async def _finish(c: Connection, uid: str) -> None:
+    conn_id = c.id
+    driver, _ = _driver_and_rider(c)
     vehicle_id = c.vehicle_ride_id or c.to_ride.id
     passenger_id = c.from_ride.id if vehicle_id == c.to_ride.id else c.to_ride.id
     vehicle = await get_ride_or_404(vehicle_id)

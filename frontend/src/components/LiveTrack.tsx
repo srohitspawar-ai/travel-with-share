@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import MapView from "@/components/MapView";
 import { apiDelete, apiGet, apiPost } from "@/lib/api";
 import { errorMessage, formatKm } from "@/lib/format";
-import type { GeoPoint, TrackState } from "@/lib/types";
+import type { GeoPoint, StartState, TrackState } from "@/lib/types";
 
 function straightKm(a: GeoPoint, b: GeoPoint) {
   const rad = Math.PI / 180;
@@ -18,6 +18,7 @@ function straightKm(a: GeoPoint, b: GeoPoint) {
 export default function LiveTrack({ connectionId, otherName }: { connectionId: string; otherName: string }) {
   const qc = useQueryClient();
   const [sharing, setSharing] = useState(false);
+  const start = useQuery({ queryKey: ["start-code", connectionId], queryFn: () => apiGet<StartState>(`/connections/${connectionId}/start`), retry: false });
   const q = useQuery({
     queryKey: ["track", connectionId],
     queryFn: () => apiGet<TrackState>(`/connections/${connectionId}/location`),
@@ -28,7 +29,7 @@ export default function LiveTrack({ connectionId, otherName }: { connectionId: s
   useEffect(() => {
     if (!sharing) return;
     const url = `/connections/${connectionId}/location`;
-    let last: GeoPoint | null = null;
+    let last: (GeoPoint & { accuracy?: number }) | null = null;
     let sentAt = 0;
     let stopped = false;
     const stop = (message: string) => {
@@ -38,13 +39,19 @@ export default function LiveTrack({ connectionId, otherName }: { connectionId: s
     const send = () => {
       if (!last || stopped) return;
       sentAt = Date.now();
-      apiPost(url, { lat: last.lat, lng: last.lng })
-        .then(() => qc.invalidateQueries({ queryKey: ["track", connectionId] }))
+      apiPost<{ ended: boolean }>(url, { lat: last.lat, lng: last.lng, accuracy: last.accuracy })
+        .then((r) => {
+          if (!r.ended) return qc.invalidateQueries({ queryKey: ["track", connectionId] });
+          stopped = true;
+          toast.success("You have reached — ride completed");
+          setSharing(false);
+          return qc.invalidateQueries();
+        })
         .catch((e) => !stopped && stop(errorMessage(e, "Could not share your location")));
     };
     const watch = navigator.geolocation.watchPosition(
       (p) => {
-        last = { lat: p.coords.latitude, lng: p.coords.longitude };
+        last = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy };
         if (Date.now() - sentAt > 5000) send();
       },
       (e) => e.code === e.PERMISSION_DENIED && stop("Allow location access to share where you are"),
@@ -100,6 +107,7 @@ export default function LiveTrack({ connectionId, otherName }: { connectionId: s
           >
             {sharing ? "Stop sharing my location" : "Share my live location"}
           </Button>
+          {start.data?.started && <p data-testid="live-auto-end" className="rounded-lg bg-emerald-500/10 p-2.5 text-sm text-emerald-200">Keep this page open with location shared. The ride completes by itself when you reach.</p>}
           <p className="text-xs text-slate-400">Only {otherName} can see it. It works while this page is open and stops when you leave.</p>
         </>
       )}

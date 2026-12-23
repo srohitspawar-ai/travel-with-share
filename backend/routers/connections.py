@@ -31,6 +31,7 @@ from models.rides import (
     CoRider,
     Connection,
     ConnectionCreate,
+    GeoPoint,
     FareProposal,
     FareProposalCreate,
     InterestCreate,
@@ -540,14 +541,17 @@ async def get_locations(conn_id: str, user: dict = Depends(require_user)):
     )
 
 
-@router.post("/{conn_id}/location", status_code=204)
-async def share_location(conn_id: str, body: LocationUpdate, user: dict = Depends(require_user)):
-    await _live_journey(conn_id, user["user_id"])
+@router.post("/{conn_id}/location")
+async def share_location(conn_id: str, body: LocationUpdate, user: dict = Depends(require_user)) -> dict:
+    from routers.safety import end_if_arrived  # local: safety imports this module
+
+    conn, _ = await _live_journey(conn_id, user["user_id"])
     await db.live_locations.update_one(
         {"connection_id": conn_id, "user_id": user["user_id"]},
         {"$set": {"lat": body.lat, "lng": body.lng, "updated_at": utcnow()}},
         upsert=True,
     )
+    return {"ended": await end_if_arrived(conn, user["user_id"], GeoPoint(lat=body.lat, lng=body.lng), body.accuracy)}
 
 
 @router.delete("/{conn_id}/location", status_code=204)
