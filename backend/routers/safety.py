@@ -37,14 +37,8 @@ async def _confirmed(conn_id: str, user_id: str) -> Connection:
     return c
 
 
-# --- Ride start code (only when the ride owner drives their own bike or car) ---
-async def _own_vehicle(c: Connection) -> bool:
-    ride = await db.rides.find_one({"id": c.vehicle_ride_id or c.to_ride.id}, {"_id": 0, "participation": 1})
-    return (ride or {}).get("participation") == "own_car"
-
-
+# --- Ride start code (every confirmed ride: own vehicle, cab or auto) ---
 class StartState(BaseModel):
-    needed: bool = True
     role: str  # "rider" sees the code, "driver" types it
     code: str | None = None
     started: bool = False
@@ -66,8 +60,6 @@ async def _code_doc(conn_id: str) -> dict:
 @router.get("/connections/{conn_id}/start", response_model=StartState)
 async def start_state(conn_id: str, user: dict = Depends(require_user)):
     c = await _confirmed(conn_id, user["user_id"])
-    if not await _own_vehicle(c):
-        return StartState(needed=False, role="rider")
     doc = await _code_doc(conn_id)
     rider = _driver_and_rider(c)[1] == user["user_id"]
     return StartState(role="rider" if rider else "driver", code=doc["code"] if rider else None, started=bool(doc["started_at"]))
@@ -79,8 +71,6 @@ async def start_ride(conn_id: str, body: StartCode, user: dict = Depends(require
     driver, rider = _driver_and_rider(c)
     if user["user_id"] != driver:
         raise HTTPException(status_code=403, detail="Only the ride owner enters the code")
-    if not await _own_vehicle(c):
-        raise HTTPException(status_code=409, detail="No start code is needed for this ride")
     doc = await _code_doc(conn_id)
     if doc["started_at"]:
         return StartState(role="driver", started=True)
@@ -270,7 +260,7 @@ async def end_ride(conn_id: str, user: dict = Depends(require_user)):
     uid = user["user_id"]
     c = await _confirmed(conn_id, uid)
     driver, rider = _driver_and_rider(c)
-    if await _own_vehicle(c) and not (await _code_doc(conn_id))["started_at"]:
+    if not (await _code_doc(conn_id))["started_at"]:
         raise HTTPException(status_code=409, detail="Start the ride with the code first")
     vehicle_id = c.vehicle_ride_id or c.to_ride.id
     passenger_id = c.from_ride.id if vehicle_id == c.to_ride.id else c.to_ride.id

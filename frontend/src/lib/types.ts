@@ -398,7 +398,6 @@ export interface Partner {
 }
 
 export interface StartState {
-  needed: boolean;
   role: "rider" | "driver";
   code: string | null;
   started: boolean;

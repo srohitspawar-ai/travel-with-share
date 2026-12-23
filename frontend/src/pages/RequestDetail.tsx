@@ -67,7 +67,6 @@ export default function RequestDetail() {
   // Same query as the start-code box: tells us whether the pickup has happened.
   const start = useQuery({ queryKey: ["start-code", id], queryFn: () => apiGet<StartState>(`/connections/${id}/start`), enabled: c?.status === "confirmed", refetchInterval: 10_000 });
   const pickedUp = !!start.data?.started;
-  const canEnd = !!start.data && (!start.data.needed || pickedUp);
 
   const [bookedProvider, setBookedProvider] = useState<RideMode>("uber");
   const [bookedFare, setBookedFare] = useState("");
@@ -180,7 +179,7 @@ export default function RequestDetail() {
 
       {confirmed && <PartnerCard connectionId={c.id} />}
       {confirmed && !completed && <StartCode connectionId={c.id} otherName={other} />}
-      {confirmed && !completed && canEnd && <EndRide connectionId={c.id} />}
+      {confirmed && !completed && pickedUp && <EndRide connectionId={c.id} />}
       {confirmed && !completed && <SafetyButtons connectionId={c.id} />}
 
       {sameRoute ? (
