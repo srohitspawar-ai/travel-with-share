@@ -127,7 +127,7 @@ export default function PlacePicker({
               <MapPin className="size-3.5" />
               {pickingOnMap ? "Tap the map now…" : "Pick on map"}
             </button>}
-            <button
+            {id !== "destination" && <button
               type="button"
               data-testid={`${id}-use-location-button`}
               onClick={() => locate.mutate()}
@@ -136,7 +136,7 @@ export default function PlacePicker({
             >
               {locate.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Crosshair className="size-3.5" />}
               Use my location
-            </button>
+            </button>}
           </div>
           {search.data && (
             <ul data-testid={`${id}-search-results`} className="divide-y divide-slate-800 overflow-hidden rounded-xl border border-slate-700 bg-slate-900">

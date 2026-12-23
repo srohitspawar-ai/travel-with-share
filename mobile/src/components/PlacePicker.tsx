@@ -71,7 +71,7 @@ export default function PlacePicker({ id, title, accent, value, onChange, pickin
             {onPickOnMap ? (
               <Chip testID={`${id}-pick-on-map-button`} label={pickingOnMap ? "Tap the map now…" : "Pick on map"} active={!!pickingOnMap} color={C.amber} onPress={onPickOnMap} />
             ) : null}
-            <Chip testID={`${id}-use-location-button`} label={locate.isPending ? "Locating…" : "Use my location"} active={false} onPress={() => locate.mutate()} disabled={locate.isPending} />
+            {id !== "destination" ? <Chip testID={`${id}-use-location-button`} label={locate.isPending ? "Locating…" : "Use my location"} active={false} onPress={() => locate.mutate()} disabled={locate.isPending} /> : null}
           </Row>
           {search.data ? (
             <View testID={`${id}-search-results`} style={{ borderWidth: 1, borderColor: C.line, borderRadius: 14, overflow: "hidden" }}>
