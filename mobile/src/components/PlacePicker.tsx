@@ -62,8 +62,7 @@ export default function PlacePicker({ id, title, accent, value, onChange, pickin
   const run = () => {
     const text = q.trim();
     if (text.length < 2) return;
-    if (wanted && showNearby) nearby.find(wanted, () => typedPlace(text));
-    else search.mutate(text);
+    search.mutate(text);
   };
 
   const clear = () => {
@@ -118,7 +117,10 @@ export default function PlacePicker({ id, title, accent, value, onChange, pickin
                   key={`${r.lat},${r.lng},${i}`}
                   testID={`${id}-search-result-${i}`}
                   onPress={() => {
-                    onChange(resultToPlace(r));
+                    const place = resultToPlace(r);
+                    onChange(place);
+                    // With a type button on, list that type around the chosen place.
+                    if (wanted && showNearby) nearby.find(wanted, async () => place);
                     search.reset();
                     setQ("");
                   }}
@@ -133,7 +135,7 @@ export default function PlacePicker({ id, title, accent, value, onChange, pickin
         </>
       )}
       {nearby.loading ? <T v="tiny">Searching nearby…</T> : null}
-      {needsCity ? <T v="tiny" testID={`${id}-nearby-hint`} color={C.sky}>{`Type a city or area above and press search to see its ${NEARBY[wanted].plural}.`}</T> : null}
+      {needsCity ? <T v="tiny" testID={`${id}-nearby-hint`} color={C.sky}>{`Search a city or area above and pick it to see its ${NEARBY[wanted].plural}.`}</T> : null}
       {nearby.message ? <T v="tiny" testID={`${id}-nearby-message`} color={C.amber}>{nearby.message}</T> : null}
       {nearby.list ? (
         <View testID={`${id}-nearby-list`} style={{ borderWidth: 1, borderColor: C.line, borderRadius: 14, overflow: "hidden" }}>

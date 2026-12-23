@@ -83,8 +83,7 @@ export default function PlacePicker({
   const run = () => {
     const text = q.trim();
     if (text.length < 2) return;
-    if (wanted && showNearby) nearby.find(wanted, () => typedPlace(text));
-    else search.mutate(text);
+    search.mutate(text);
   };
 
   const clear = () => {
@@ -188,7 +187,10 @@ export default function PlacePicker({
                     type="button"
                     data-testid={`${id}-search-result-${i}`}
                     onClick={() => {
-                      onChange(resultToPlace(r));
+                      const place = resultToPlace(r);
+                      onChange(place);
+                      // With a type button on, list that type around the chosen place.
+                      if (wanted && showNearby) nearby.find(wanted, async () => place);
                       search.reset();
                       setQ("");
                     }}
@@ -209,7 +211,7 @@ export default function PlacePicker({
       {nearby.loading && (
         <p className="flex items-center gap-2 text-xs text-slate-400"><Loader2 className="size-3.5 animate-spin" /> Searching nearby {nearby.asked ? NEARBY[nearby.asked].plural : ""}…</p>
       )}
-      {needsCity && <p data-testid={`${id}-nearby-hint`} className="text-xs text-sky-300">Type a city or area above and press search to see its {NEARBY[wanted].plural}.</p>}
+      {needsCity && <p data-testid={`${id}-nearby-hint`} className="text-xs text-sky-300">Search a city or area above and pick it to see its {NEARBY[wanted].plural}.</p>}
       {nearby.message && <p data-testid={`${id}-nearby-message`} className="text-xs text-amber-300">{nearby.message}</p>}
       {nearby.list && (
         <ul data-testid={`${id}-nearby-list`} aria-label={`Nearby ${NEARBY[nearby.list.type].plural}`} className="max-h-64 divide-y divide-slate-800 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900">
