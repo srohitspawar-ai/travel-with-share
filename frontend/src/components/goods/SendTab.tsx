@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import PlacePicker from "@/components/PlacePicker";
 import PhotoInput from "@/components/PhotoInput";
+import MyGoods from "@/components/goods/MyGoods";
 import ReviewsButton from "@/components/Reviews";
 import { apiGet, apiPost } from "@/lib/api";
 import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
@@ -73,6 +74,9 @@ export default function SendTab() {
         <PlacePicker id="pickup" title="From" accent="#0EA5E9" value={from} onChange={setFrom} near={to?.point} showNearby={false} />
         <PlacePicker id="destination" title="To" accent="#10B981" value={to} onChange={setTo} near={from?.point} showNearby={false} />
       </div>
+      {/* What I already have going on. */}
+      <MyGoods past={false} />
+      {q.data && q.data.length > 0 && <h2 className="font-heading text-sm font-semibold uppercase tracking-wide text-slate-400">Vehicles with space</h2>}
       {q.isError && <p className="text-sm text-rose-300">Could not load the trips.</p>}
       {q.data?.length === 0 && <p data-testid="goods-no-trips" className="text-sm text-slate-400">No goods vehicle on this route yet.</p>}
       {q.data?.map((t) => (
