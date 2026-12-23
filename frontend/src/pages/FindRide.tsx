@@ -152,9 +152,10 @@ export default function FindRide() {
                 action={
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      {r.on_the_way && <span data-testid={`find-result-on-the-way-${r.ride.id}`} className="flex items-center gap-1 rounded-full bg-indigo-500/15 px-2 py-1 text-indigo-200"><RouteIcon className="size-3" /> Passes your route</span>}
-                      <span className="rounded-full bg-slate-800 px-2 py-1 text-slate-300">Start {formatKm(r.from_km)} from you</span>
-                      <span className="rounded-full bg-slate-800 px-2 py-1 text-slate-300">Drop {formatKm(r.to_km)} from your destination</span>
+                      {r.part_of_route && <span data-testid={`find-result-part-${r.ride.id}`} className="flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-1 text-amber-200"><RouteIcon className="size-3" /> Covers part of your route</span>}
+                      {r.on_the_way && !r.part_of_route && <span data-testid={`find-result-on-the-way-${r.ride.id}`} className="flex items-center gap-1 rounded-full bg-indigo-500/15 px-2 py-1 text-indigo-200"><RouteIcon className="size-3" /> Passes your route</span>}
+                      <span className="rounded-full bg-slate-800 px-2 py-1 text-slate-300">{r.part_of_route ? `Starts ${formatKm(r.from_km)} off your route` : `Start ${formatKm(r.from_km)} from you`}</span>
+                      <span className="rounded-full bg-slate-800 px-2 py-1 text-slate-300">{r.part_of_route ? `Ends ${formatKm(r.to_km)} off your route` : `Drop ${formatKm(r.to_km)} from your destination`}</span>
                     </div>
                     {r.share_cost_per_seat != null ? (
                       <p className="text-sm text-slate-300" data-testid={`find-result-cost-${r.ride.id}`}>
