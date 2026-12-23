@@ -8,7 +8,6 @@ import Broadcast from "@/pages/Broadcast";
 import Matches from "@/pages/Matches";
 import Requests from "@/pages/Requests";
 import RequestDetail from "@/pages/RequestDetail";
-import Calculator from "@/pages/Calculator";
 import MyRides from "@/pages/MyRides";
 import SharedRide from "@/pages/SharedRide";
 import Privacy from "@/pages/Privacy";
@@ -25,7 +24,6 @@ export default function App() {
         <Route element={<AppShell />}>
           <Route path="/" element={<FindRide />} />
           <Route path="/explore" element={<Explore />} />
-          <Route path="/calculator" element={<Calculator />} />
           <Route path="/ride/:id" element={<SharedRide />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/track/:token" element={<TrackTrip />} />

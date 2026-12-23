@@ -390,7 +390,21 @@ export interface AccountDeleted {
   website_login_removed: boolean;
 }
 
+export interface Review {
+  stars: number;
+  comment: string | null;
+  by: string;
+  created_at: string;
+}
+
+export interface ReviewList {
+  average: number | null;
+  count: number;
+  items: Review[];
+}
+
 export interface Partner {
+  user_id: string;
   name: string;
   photo_url: string | null;
   vehicle_number: string | null;

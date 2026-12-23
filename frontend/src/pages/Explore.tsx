@@ -24,9 +24,6 @@ function Landing() {
               Get started <ArrowRight className="size-4" />
             </button>
           </SignInButton>
-          <Link to="/calculator" data-testid="landing-calculator-link" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-slate-700 px-5 font-semibold text-slate-200 transition-colors hover:border-slate-500">
-            <Calculator className="size-4" /> Try the fare calculator
-          </Link>
         </div>
       </section>
 

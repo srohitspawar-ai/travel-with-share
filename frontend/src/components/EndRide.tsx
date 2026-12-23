@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Flag, Loader2, Siren } from "lucide-react";
@@ -18,6 +19,7 @@ const QUESTIONS = {
 /** Joiner or ride owner, after the pickup: a few safety questions, then end the ride. */
 export default function EndRide({ connectionId }: { connectionId: string }) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [answers, setAnswers] = useState<boolean[]>([]);
   const start = useQuery({ queryKey: ["start-code", connectionId], queryFn: () => apiGet<StartState>(`/connections/${connectionId}/start`), refetchInterval: 10_000 });
@@ -26,7 +28,10 @@ export default function EndRide({ connectionId }: { connectionId: string }) {
     onSuccess: () => {
       setOpen(false);
       qc.invalidateQueries();
-      toast.success("Ride completed");
+      toast.success("Ride completed — please rate your ride");
+      // The ride page shows the star rating at the top.
+      navigate(`/requests/${connectionId}`);
+      window.scrollTo(0, 0);
     },
     onError: (e) => toast.error(errorMessage(e, "Could not end the ride")),
   });

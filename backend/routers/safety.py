@@ -148,6 +148,7 @@ async def view_trip(token: str):
 
 # --- Who am I travelling with ---
 class Partner(BaseModel):
+    user_id: str
     name: str
     photo_url: str | None = None
     vehicle_number: str | None = None
@@ -178,7 +179,7 @@ async def partner(conn_id: str, user: dict = Depends(require_user)):
         ride = await db.rides.find_one({"id": c.vehicle_ride_id or c.to_ride.id}, {"_id": 0, "vehicle_number": 1})
         vehicle_number = (ride or {}).get("vehicle_number")
     rating = (await rating_summaries([other_id])).get(other_id)
-    return Partner(name=name, photo_url=profile.get("photo_url"), vehicle_number=vehicle_number,
+    return Partner(user_id=other_id, name=name, photo_url=profile.get("photo_url"), vehicle_number=vehicle_number,
                    rating=rating[0] if rating else None, rating_count=rating[1] if rating else 0)
 
 

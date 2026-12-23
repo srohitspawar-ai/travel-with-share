@@ -7,11 +7,12 @@ import RideCard, { EmptyState } from "@/components/RideCard";
 import ProfileCard from "@/components/ProfileCard";
 import BlockedList from "@/components/BlockedList";
 import EndRide from "@/components/EndRide";
+import ReviewsButton from "@/components/Reviews";
 import DeleteAccountCard from "@/components/DeleteAccountCard";
 import ShareRideButton from "@/components/ShareRideButton";
 import { apiGet, apiPatch } from "@/lib/api";
 import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
-import type { Connection, Ride, RideUpdate } from "@/lib/types";
+import type { Connection, ReviewList, Ride, RideUpdate } from "@/lib/types";
 
 const HEADING = "font-heading text-sm font-semibold tracking-wide text-slate-400 uppercase";
 
@@ -25,6 +26,7 @@ export default function MyRides() {
   const me = useUser().user?.id;
   const q = useQuery({ queryKey: ["rides", "mine"], queryFn: () => apiGet<Ride[]>("/rides/mine") });
   const conns = useQuery({ queryKey: ["connections", "all"], queryFn: () => apiGet<Connection[]>("/connections?box=all"), refetchInterval: 30_000 });
+  const reviews = useQuery({ queryKey: ["reviews", "/me/reviews"], queryFn: () => apiGet<ReviewList>("/me/reviews") });
   const update = useMutation({
     mutationFn: ({ id, body }: { id: string; body: RideUpdate }) => apiPatch<Ride>(`/rides/${id}`, body),
     onSuccess: () => {
@@ -47,6 +49,11 @@ export default function MyRides() {
   return (
     <div className="space-y-4" data-testid="my-rides-page">
       <h1 className="font-heading text-2xl font-extrabold text-white">My rides</h1>
+      {reviews.data?.average != null && (
+        <p className="flex items-center gap-2 text-sm text-slate-300">
+          Your rating: <ReviewsButton path="/me/reviews" average={reviews.data.average} count={reviews.data.count} name="you" testId="my-reviews" />
+        </p>
+      )}
       {(q.isError || conns.isError) && <p className="text-sm text-rose-300">Could not load your rides.</p>}
       {loaded && !joined.length && !published.length && <EmptyState testId="my-rides-empty" title="No rides yet" body="Publish a ride, or find one and join it." cta={{ to: "/", label: "Find a ride" }} />}
 
@@ -66,7 +73,7 @@ export default function MyRides() {
                 </div>
                 <p className="text-sm text-slate-300">{ride.pickup_label.split(",")[0]} → {ride.destination_label.split(",")[0]} · {formatDeparture(ride.departure_at)}</p>
                 {c.seat_price != null && <p className="text-sm text-slate-300">You pay <b className="font-heading text-xl text-emerald-300">{formatMoney(c.seat_price * c.party_size, c.currency)}</b></p>}
-                <Link to={`/requests/${c.id}`} data-testid={`joined-ride-open-${c.id}`} className="flex h-11 items-center justify-center rounded-lg bg-sky-500 text-sm font-semibold text-white hover:bg-sky-400">Open ride and chat</Link>
+                <Link to={`/requests/${c.id}`} data-testid={`joined-ride-open-${c.id}`} className="flex h-11 items-center justify-center rounded-lg bg-sky-500 text-sm font-semibold text-white hover:bg-sky-400">{done && !c.rated_by.includes(me ?? "") ? "★ Rate this ride" : "Open ride and chat"}</Link>
                 {!done && c.status === "confirmed" && <EndRide connectionId={c.id} />}
               </div>
             );
@@ -91,7 +98,7 @@ export default function MyRides() {
                     {riders.map((c) => (
                       <Link key={c.id} to={`/requests/${c.id}`} data-testid={`my-ride-rider-${c.id}`} className="flex h-11 items-center justify-between rounded-lg border border-slate-700 px-3 text-sm text-white hover:bg-slate-800">
                         <b>{c.host_id === me ? c.requester_name : c.host_name}</b>
-                        <span className="text-sky-300">Open and chat →</span>
+                        <span className="text-sky-300">{r.status === "completed" && !c.rated_by.includes(me ?? "") ? "★ Rate →" : "Open and chat →"}</span>
                       </Link>
                     ))}
                     {open && !riders.length && <p className="text-sm text-slate-400">No one has joined yet.</p>}

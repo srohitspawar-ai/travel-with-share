@@ -44,7 +44,14 @@ function RatePanel({ c, me, other }: { c: Connection; me: string; other: string 
           </button>
         ))}
       </div>
-      <Input data-testid="rating-comment-input" value={comment} maxLength={300} onChange={(e) => setComment(e.target.value)} placeholder="Optional: punctual, friendly, clean cab…" className="h-10 border-slate-700 bg-slate-900" />
+      <div className="flex flex-wrap gap-1.5">
+        {["Safe driving", "On time", "Friendly", "Clean vehicle"].map((tag) => (
+          <button key={tag} type="button" data-testid={`rating-tag-${tag}`} onClick={() => setComment((v) => (v.includes(tag) ? v : [v.trim(), tag].filter(Boolean).join(", ")))} className="min-h-9 rounded-full border border-slate-700 px-3 text-xs text-slate-200 hover:border-amber-500">
+            + {tag}
+          </button>
+        ))}
+      </div>
+      <Input data-testid="rating-comment-input" value={comment} maxLength={300} onChange={(e) => setComment(e.target.value)} placeholder="Write a comment (optional)" className="h-10 border-slate-700 bg-slate-900" />
       <Button data-testid="rating-submit-button" disabled={!stars || rate.isPending} onClick={() => rate.mutate()} className="w-full bg-amber-500 text-slate-950 hover:bg-amber-400">Submit rating</Button>
     </section>
   );
@@ -134,6 +141,8 @@ export default function RequestDetail() {
         </ol>
       )}
 
+      {completed && <RatePanel c={c} me={me} other={other} />}
+
       {(c.status === "pending" || c.status === "accepted") && (
         <div data-testid="request-decision" className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
           <p className="text-sm text-amber-200">
@@ -201,7 +210,6 @@ export default function RequestDetail() {
       {confirmed && <LiveTrack connectionId={c.id} otherName={other} />}
       {(confirmed || c.status === "accepted") && <ContactPanel connectionId={c.id} otherName={other} />}
       {(confirmed || c.status === "accepted") && <ChatPanel connectionId={c.id} me={me} otherName={other} />}
-      {completed && <RatePanel c={c} me={me} other={other} />}
 
       {!completed && (c.status === "pending" || c.status === "accepted" || confirmed) && (
         <Button data-testid="request-detail-cancel" variant="ghost" onClick={() => act.mutate({ id: c.id, action: "cancel" })} disabled={act.isPending} className="w-full text-rose-300 hover:text-rose-200">
