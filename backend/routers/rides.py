@@ -1,6 +1,7 @@
 """Ride broadcasts + smart matching."""
 
 import asyncio
+import math
 from datetime import datetime, timedelta, timezone
 import os
 from zoneinfo import ZoneInfo
@@ -187,6 +188,26 @@ def share_cost(ride: Ride, seats: int) -> tuple[float | None, str | None]:
     return round(total / people), basis
 
 
+NEAR_KM = 10
+FAR_KM = 50
+
+
+def auto_radius_km(trip_km: float) -> float:
+    """How far around From and To to look: the city itself on a short trip, up to the nearby
+    talukas and district (50 km) on a long one. Half the trip at most, or a 10 km city ride
+    would be offered rides from towns further away than the whole journey."""
+    return min(FAR_KM, max(NEAR_KM, trip_km / 2))
+
+
+def _progress_km(a: tuple, b: tuple, on: tuple, off: tuple) -> float:
+    """How far getting on and off here takes you in your own direction (negative = backwards)."""
+    k = math.cos(math.radians((a[1] + b[1]) / 2))
+    mx, my = (b[0] - a[0]) * k, b[1] - a[1]
+    rx, ry = (off[0] - on[0]) * k, off[1] - on[1]
+    length = math.hypot(mx, my)
+    return (mx * rx + my * ry) / length * 111.2 if length else 0.0
+
+
 @router.get("/search", response_model=list[RideSearchResult])
 async def search_rides(
     from_lat: float = Query(ge=-90, le=90),
@@ -194,8 +215,8 @@ async def search_rides(
     to_lat: float = Query(ge=-90, le=90),
     to_lng: float = Query(ge=-180, le=180),
     date: Optional[str] = Query(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
-    from_radius_km: float = Query(default=10, ge=0.1, le=50),
-    to_radius_km: float = Query(default=10, ge=0.1, le=50),
+    from_radius_km: Optional[float] = Query(default=None, ge=0.1, le=50),
+    to_radius_km: Optional[float] = Query(default=None, ge=0.1, le=50),
     seats: int = Query(default=1, ge=1, le=6),
     vehicle: Optional[Literal["car", "bike", "cab"]] = Query(default=None),
     leaving_after: Optional[str] = Query(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$"),
@@ -208,6 +229,9 @@ async def search_rides(
     await release_due_rides()
     now = utcnow()
     a, b = (from_lng, from_lat), (to_lng, to_lat)
+    trip_km = haversine_km(a, b)
+    auto = auto_radius_km(trip_km)
+    from_radius_km, to_radius_km = from_radius_km or auto, to_radius_km or auto
     # None of these depends on another, so they wait together instead of in turn.
     blocked, gender, my_route = await asyncio.gather(blocked_ids(user["user_id"]), gender_of(user["user_id"]), road_route(a, b))
     query: dict = {
@@ -247,7 +271,8 @@ async def search_rides(
         line = resample([tuple(c) for c in ride.route.geometry] or [start_pt, end_pt], 200)
         line = [start_pt, *line, end_pt]
         (ia, ib), (da, db_) = (x.tolist() for x in nearest_each([a, b], line))
-        if da > from_radius_km or db_ > to_radius_km or ia >= ib:
+        far = max(da, db_) > NEAR_KM
+        if da > from_radius_km or db_ > to_radius_km or ia >= ib or (far and _progress_km(a, b, line[ia], line[ib]) < trip_km / 2):
             shared = _shared_km(resample(line, 100), mine_line, mine_km)
             if shared > 0 and shared >= min_shared:
                 off_start, off_end = nearest(start_pt, mine_line)[1], nearest(end_pt, mine_line)[1]
@@ -272,7 +297,8 @@ async def search_rides(
         req = mine.get(ride.id)
         out.append(RideSearchResult(ride=ride, from_km=fk, to_km=tk, on_the_way=ow, part_of_route=shared is not None, shared_km=shared, share_cost_per_seat=cost, cost_basis=basis,
                                     my_request_id=req["id"] if req else None, my_request_status=req["status"] if req else None))
-    out.sort(key=lambda r: (r.part_of_route, r.ride.departure_at, r.from_km + r.to_km))
+    # Close rides first, then those from a nearby taluka, then rides covering only part of the route.
+    out.sort(key=lambda r: (r.part_of_route, max(r.from_km, r.to_km) > NEAR_KM, r.ride.departure_at, r.from_km + r.to_km))
     return out
 
 
