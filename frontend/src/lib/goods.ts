@@ -14,6 +14,18 @@ export interface Carrier {
   vehicle_number: string;
   status: "pending" | "approved" | "rejected";
   note: string | null;
+  share_docs: boolean;
+  needs_approval: boolean;
+}
+export interface VehicleCheck {
+  carrier_name: string;
+  vehicle_number: string;
+  vehicle_photo: string;
+  verified: boolean;
+}
+export interface DocumentCheck extends VehicleCheck {
+  licence_photo: string;
+  rc_photo: string;
 }
 export interface CarrierDocs extends Carrier {
   vehicle_photo: string;
@@ -37,6 +49,7 @@ export interface Trip {
   price: number;
   note: string;
   status: "open" | "cancelled";
+  verified: boolean;
   rating: number | null;
   rating_count: number;
 }
@@ -71,6 +84,7 @@ export interface Parcel extends ParcelSummary {
   receiver_name: string;
   receiver_phone: string | null;
   vehicle_number: string | null;
+  check_docs: boolean;
   pickup_code: string | null;
   delivery_code: string | null;
   position: { lat: number; lng: number } | null;

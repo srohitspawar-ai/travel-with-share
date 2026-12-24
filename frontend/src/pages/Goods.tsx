@@ -22,7 +22,7 @@ export default function Goods() {
         <h1 className="font-heading text-2xl font-extrabold text-white">Send goods</h1>
         <p className="text-sm text-slate-400">Trucks and tempos with free space carry your parcel.</p>
       </div>
-      {me.data?.is_admin && <Link to="/goods/admin" data-testid="goods-admin-link" className="block rounded-xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-3 text-sm font-semibold text-fuchsia-200">Admin: check carrier documents →</Link>}
+      {me.data?.is_admin && <Link to="/goods/admin" data-testid="goods-admin-link" className="block rounded-xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-3 text-sm font-semibold text-fuchsia-200">Admin: verify carriers →</Link>}
       <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-900 p-1">
         {TABS.map(([id, label]) => (
           <button key={id} type="button" data-testid={`goods-tab-${id}`} onClick={() => setTab(id)} className={cn("min-h-10 rounded-lg px-1 text-xs font-semibold", tab === id ? "bg-sky-500 text-white" : "text-slate-400")}>
