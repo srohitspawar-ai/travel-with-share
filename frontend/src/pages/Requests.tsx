@@ -2,13 +2,13 @@ import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUser } from "@clerk/react";
 import { toast } from "sonner";
-import { Check, X } from "lucide-react";
+import { Check, Clock, MapPin, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CONN_STATUS_STYLE, EmptyState, RouteLines, StatusPill } from "@/components/RideCard";
 import { apiGet, apiPost } from "@/lib/api";
-import { CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatKm, formatMoney } from "@/lib/format";
-import type { Connection } from "@/lib/types";
+import { CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatMoney } from "@/lib/format";
+import type { Connection, LiveConnection } from "@/lib/types";
 
 export function useConnectionAction() {
   const qc = useQueryClient();
@@ -25,7 +25,17 @@ export function useConnectionAction() {
   });
 }
 
-function ConnectionCard({ c, incoming, me }: { c: Connection; incoming: boolean; me: string }) {
+/** What is happening now, in plain words. */
+function nowText(c: LiveConnection, departure: string) {
+  if (c.started) return "Ride started · on the way";
+  const min = Math.round((new Date(departure).getTime() - Date.now()) / 60_000);
+  const gap = Math.abs(min);
+  const length = gap < 60 ? `${gap} min` : gap < 1440 ? `${Math.floor(gap / 60)} h ${gap % 60} min` : `${Math.round(gap / 1440)} days`;
+  if (gap < 1) return "Leaving now";
+  return min > 0 ? `Leaves in ${length}` : `Leaving time was ${length} ago`;
+}
+
+function ConnectionCard({ c, incoming, me }: { c: LiveConnection; incoming: boolean; me: string }) {
   const act = useConnectionAction();
   const other = incoming ? c.requester_name : c.host_name;
   const theirRide = incoming ? c.from_ride : c.to_ride;
@@ -35,7 +45,7 @@ function ConnectionCard({ c, incoming, me }: { c: Connection; incoming: boolean;
     <div data-testid={`connection-card-${c.id}`} className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold text-white">
-          {incoming ? `${other} wants to share your ride` : `You asked ${other}`}
+          {c.status === "confirmed" ? `Your ride with ${other}` : incoming ? `${other} wants to join your ride` : `You asked ${other}`}
         </p>
         <StatusPill testId={`connection-status-${c.id}`} className={CONN_STATUS_STYLE[c.status]}>{CONNECTION_STATUS_LABELS[c.status]}</StatusPill>
       </div>
@@ -44,8 +54,14 @@ function ConnectionCard({ c, incoming, me }: { c: Connection; incoming: boolean;
         <RouteLines pickup={theirRide.pickup_label} destination={theirRide.destination_label} />
       </div>
       <p className="text-xs text-slate-400">
-        {formatDeparture(theirRide.departure_at)} · overlap {Math.round(c.breakdown.route_overlap_pct)}% · detour {formatKm(c.breakdown.detour_km)} · score {Math.round(c.breakdown.score)}
+        {formatDeparture(theirRide.departure_at)}
       </p>
+      <div className="flex flex-wrap gap-2 text-xs font-semibold">
+        <span data-testid={`connection-now-${c.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-2.5 py-1 text-sky-200"><Clock className="size-3.5" /> {nowText(c, theirRide.departure_at)}</span>
+        {c.partner_live && (
+          <Link to={`/requests/${c.id}`} data-testid={`connection-live-${c.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-1 text-emerald-300"><MapPin className="size-3.5" /> {other} is live on the map</Link>
+        )}
+      </div>
       {c.message && <p className="rounded-lg bg-slate-900 p-2.5 text-sm text-slate-300">“{c.message}”</p>}
       {c.fare_proposal && (
         <p className="text-xs text-slate-400">
@@ -81,12 +97,13 @@ function ConnectionCard({ c, incoming, me }: { c: Connection; incoming: boolean;
 export default function Requests() {
   const { user } = useUser();
   const me = user?.id ?? "";
-  const q = useQuery({ queryKey: ["connections", "all"], queryFn: () => apiGet<Connection[]>("/connections?box=all"), refetchInterval: 20_000 });
-  const shown = (q.data ?? []).filter((c) => c.status !== "declined");
+  const q = useQuery({ queryKey: ["connections", "live"], queryFn: () => apiGet<LiveConnection[]>("/connections/live"), refetchInterval: 15_000 });
+  // The server leaves out everything that is over, cancelled or declined.
+  const shown = q.data ?? [];
   const incoming = shown.filter((c) => c.host_id === me);
   const outgoing = shown.filter((c) => c.requester_id === me);
 
-  const list = (items: Connection[], inc: boolean) =>
+  const list = (items: LiveConnection[], inc: boolean) =>
     q.isError ? (
       <p className="text-sm text-rose-300">Could not load requests right now.</p>
     ) : q.data && items.length === 0 ? (
@@ -104,7 +121,7 @@ export default function Requests() {
     <div className="space-y-4" data-testid="requests-page">
       <div>
         <h1 className="font-heading text-2xl font-extrabold text-white">Ride requests</h1>
-        <p className="text-sm text-slate-400">A ride is confirmed as soon as the owner accepts.</p>
+        <p className="text-sm text-slate-400">Only rides still going on. Finished ones are in My rides → Past.</p>
       </div>
       <Tabs defaultValue="incoming">
         <TabsList className="w-full">

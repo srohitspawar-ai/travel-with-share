@@ -434,3 +434,9 @@ export interface TripView {
   route: [number, number][];
   position: GeoPoint | null;
 }
+
+/** A request or ride still going on. Mirrors backend LiveConnection. */
+export interface LiveConnection extends Connection {
+  started: boolean;
+  partner_live: boolean;
+}

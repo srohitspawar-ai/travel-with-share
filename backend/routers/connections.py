@@ -18,7 +18,7 @@ from lib.busy import JOINED, PUBLISHED, drop_auto_ride, joined_ride, own_ride
 from lib.db import db
 from lib.fare import calculate
 from lib.matching import VEHICLES, breakdown, pair_allowed
-from lib.notify import notify
+from lib.notify import notify, release_due_rides
 from lib.osm import road_route
 from lib.seats import release, reserve
 from lib.profiles import gender_of
@@ -35,6 +35,7 @@ from models.rides import (
     FareProposal,
     FareProposalCreate,
     InterestCreate,
+    LiveConnection,
     PickupProposalCreate,
     Ride,
     RideSummary,
@@ -228,6 +229,24 @@ async def list_requests(
     docs = await db.connections.find(q, {"_id": 0}).sort("updated_at", -1).to_list(200)
     gone = await _deleted_ride_ids(docs)
     return [Connection(**d) for d in docs if d["from_ride"]["id"] not in gone and d["to_ride"]["id"] not in gone]
+
+
+@router.get("/live", response_model=list[LiveConnection])
+async def live_requests(user: dict = Depends(require_user)):
+    """Only what still matters: nothing cancelled or declined, and no ride that is over."""
+    uid = user["user_id"]
+    await release_due_rides()
+    docs = await db.connections.find(
+        {"$or": [{"host_id": uid}, {"requester_id": uid}], "status": {"$in": ["pending", "accepted", "confirmed"]}}, {"_id": 0}
+    ).sort("updated_at", -1).to_list(200)
+    ride_ids = [d[side]["id"] for d in docs for side in ("from_ride", "to_ride")]
+    going = {r["id"] async for r in db.rides.find({"id": {"$in": ride_ids}, "status": {"$in": ["active", "full"]}, "deleted_at": None}, {"_id": 0, "id": 1})}
+    docs = [d for d in docs if d["from_ride"]["id"] in going and d["to_ride"]["id"] in going]
+    ids = [d["id"] for d in docs if d["status"] == "confirmed"]
+    started = {c["connection_id"] async for c in db.ride_codes.find({"connection_id": {"$in": ids}, "started_at": {"$ne": None}}, {"_id": 0, "connection_id": 1})}
+    sharing = {p["connection_id"] async for p in db.live_locations.find(
+        {"connection_id": {"$in": ids}, "user_id": {"$ne": uid}, "updated_at": {"$gt": utcnow() - timedelta(minutes=2)}}, {"_id": 0, "connection_id": 1})}
+    return [LiveConnection(**d, started=d["id"] in started, partner_live=d["id"] in sharing) for d in docs]
 
 
 @router.get("/{conn_id}", response_model=Connection)

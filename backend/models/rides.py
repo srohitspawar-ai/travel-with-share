@@ -283,6 +283,12 @@ class Connection(BaseModel):
         return as_utc(v)
 
 
+class LiveConnection(Connection):
+    """A request or confirmed ride that is still going on, with what is happening now."""
+    started: bool = False  # the start code was used
+    partner_live: bool = False  # the other person is sharing their place right now
+
+
 class FareProposalCreate(BaseModel):
     input: FareInput
     booker: Optional[Literal["host", "requester"]] = None  # needed only when both plan to book
