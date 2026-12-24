@@ -36,6 +36,8 @@ NO_DOCS = {"_id": 0, "vehicle_photo": 0, "licence_photo": 0, "rc_photo": 0}
 CODE_LOCK = timedelta(minutes=10)
 # How far off the carrier's road a pickup or drop may be.
 ON_ROUTE_KM = 10
+# A drop this close to the trip's destination is the end of the trip.
+AT_END_KM = 3
 
 
 def _on_route(trip: dict, start: dict, end: dict) -> bool:
@@ -59,6 +61,43 @@ def _arrived(trip: dict) -> bool:
         a, b = trip["pickup"]["point"], trip["destination"]["point"]
         minutes = haversine_km((a["lng"], a["lat"]), (b["lng"], b["lat"])) * 1.3 / 40 * 60
     return as_utc(trip["departure_at"]) + timedelta(minutes=minutes, hours=2) < utcnow()
+
+
+async def _loaded_trips(uid: str) -> set[str]:
+    """Trips with a parcel accepted or on board: never over while that lasts."""
+    return set(await db.parcels.distinct("trip_id", {"carrier_id": uid, "status": {"$in": ["accepted", "picked"]}}))
+
+
+async def _end_trip(trip_id: str) -> None:
+    ended = await db.goods_trips.update_one({"id": trip_id, "status": "open"}, {"$set": {"status": "completed"}})
+    if not ended.modified_count:
+        return
+    for p in await db.parcels.find({"trip_id": trip_id, "status": "requested"}, {"_id": 0, "id": 1, "sender_id": 1, "what": 1}).to_list(100):
+        await db.parcels.update_one({"id": p["id"], "status": "requested"}, {"$set": {"status": "cancelled"}})
+        await notify(p["sender_id"], "cancelled", "This goods trip has ended", p["what"], f"/goods/parcels/{p['id']}")
+
+
+async def _end_delivered(uid: str) -> None:
+    """A parcel delivered at the trip's own destination means the vehicle has arrived.
+    After a delivery partway the trip stays open: the vehicle is still going on."""
+    loaded = await _loaded_trips(uid)
+    for t in await db.goods_trips.find({"carrier_id": uid, "status": "open"}, {"_id": 0, "id": 1, "destination": 1}).to_list(50):
+        if t["id"] in loaded:
+            continue
+        end = (t["destination"]["point"]["lng"], t["destination"]["point"]["lat"])
+        for p in await db.parcels.find({"trip_id": t["id"], "status": "delivered"}, {"_id": 0, "drop_point": 1}).to_list(100):
+            drop = p.get("drop_point")
+            if not drop or haversine_km((drop["lng"], drop["lat"]), end) <= AT_END_KM:
+                await _end_trip(t["id"])
+                break
+
+
+async def _active_trips(uid: str) -> list[dict]:
+    await _drop_missed(uid)
+    await _end_delivered(uid)
+    loaded = await _loaded_trips(uid)
+    docs = await db.goods_trips.find({"carrier_id": uid, "status": "open"}, {"_id": 0, "route": 0}).to_list(50)
+    return [d for d in docs if d["id"] in loaded or not _arrived(d)]
 
 
 async def _drop_missed(uid: str) -> None:
@@ -181,8 +220,8 @@ async def publish(body: TripCreate, user: dict = Depends(require_user)):
         raise HTTPException(status_code=403, detail="Agree that senders can check your documents first")
     if as_utc(body.departure_at) < utcnow() - timedelta(minutes=15):
         raise HTTPException(status_code=422, detail="Choose a time in the future")
-    if await db.goods_trips.count_documents({"carrier_id": uid, "status": "open", "departure_at": {"$gt": utcnow()}}) >= 5:
-        raise HTTPException(status_code=409, detail="You already have 5 upcoming trips")
+    if await _active_trips(uid):
+        raise HTTPException(status_code=409, detail="You already have an active goods trip. Finish or cancel it first.")
     route = await road_route((body.pickup.point.lng, body.pickup.point.lat), (body.destination.point.lng, body.destination.point.lat))
     doc = {**body.model_dump(), "route": route["geometry"], "duration_min": route["duration_min"], "id": str(uuid.uuid4()), "carrier_id": uid, "carrier_name": carrier["name"],
            "vehicle_kind": carrier["vehicle_kind"], "free_kg": body.space_kg, "status": "open"}
@@ -225,12 +264,27 @@ async def open_trips(
 
 @router.get("/trips/mine", response_model=list[Trip])
 async def my_trips(all: bool = False, user: dict = Depends(require_user)):
+    await _end_delivered(user["user_id"])
     query = {"carrier_id": user["user_id"], "deleted_at": None}
     if not all:
         query["status"] = "open"
     docs = await db.goods_trips.find(query, {"_id": 0, "route": 0}).sort("departure_at", -1).to_list(20)
-    busy = set(await db.parcels.distinct("trip_id", {"carrier_id": user["user_id"], "status": {"$in": ["accepted", "picked"]}}))
+    busy = await _loaded_trips(user["user_id"])
     return await _with_ratings([{**d, "over": d["id"] not in busy and _arrived(d)} for d in docs])
+
+
+@router.post("/trips/{trip_id}/finish", status_code=204)
+async def finish_trip(trip_id: str, user: dict = Depends(require_user)):
+    """The carrier has arrived, so they can publish the next trip."""
+    trip = await db.goods_trips.find_one({"id": trip_id, "carrier_id": user["user_id"], "status": "open"}, {"_id": 0, "departure_at": 1})
+    if not trip:
+        raise HTTPException(status_code=404, detail="Trip not found")
+    started = await db.parcels.find_one({"trip_id": trip_id, "status": "delivered"}, {"_id": 1})
+    if as_utc(trip["departure_at"]) > utcnow() and not started:
+        raise HTTPException(status_code=409, detail="This trip has not left yet. You can cancel it instead.")
+    if trip_id in await _loaded_trips(user["user_id"]):
+        raise HTTPException(status_code=409, detail="Deliver or refuse the parcels you accepted first")
+    await _end_trip(trip_id)
 
 
 @router.delete("/trips/{trip_id}", status_code=204)
@@ -419,6 +473,7 @@ async def deliver(parcel_id: str, body: CodeAndPhoto, user: dict = Depends(requi
     await db.parcels.update_one({"id": parcel_id, "status": "picked"},
                                 {"$set": {"status": "delivered", "delivery_photo": body.photo, "delivered_at": utcnow()}, "$unset": {"position": ""}})
     await notify(d["sender_id"], "completed", "Your parcel was delivered", "See the delivery photo and rate the carrier.", f"/goods/parcels/{parcel_id}")
+    await _end_delivered(user["user_id"])
 
 
 @router.post("/parcels/{parcel_id}/location", status_code=204)
