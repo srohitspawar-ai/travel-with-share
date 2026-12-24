@@ -198,6 +198,7 @@ export default function CarrierTab({ carrier }: { carrier: Carrier | null }) {
       {active.map((t) => (
         <div key={t.id} data-testid={`my-trip-${t.id}`} className={CARD}>
           <p className="text-sm text-white">{t.pickup.label.split(",")[0]} → {t.destination.label.split(",")[0]} · {formatDeparture(t.departure_at)}</p>
+          <p className="text-xs text-slate-400">{t.pickup.label} → {t.destination.label}</p>
           <p className="text-sm text-slate-300">{t.free_kg} of {t.space_kg} kg free · {formatMoney(t.price, "INR")}</p>
           {parcels.data?.filter((p) => !p.mine && p.trip_id === t.id && ["requested", "accepted", "picked"].includes(p.status)).map((p) => (
             <Link key={p.id} to={`/goods/parcels/${p.id}`} data-testid={`trip-parcel-${p.id}`} className="block rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">

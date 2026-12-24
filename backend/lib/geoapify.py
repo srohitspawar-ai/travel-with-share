@@ -65,8 +65,19 @@ async def reverse_place(lat: float, lng: float) -> Optional[dict]:
     if not results:
         return None
     r = results[0]
-    label = r.get("formatted") or f"{lat:.5f}, {lng:.5f}"
+    label = _full_label(r) or f"{lat:.5f}, {lng:.5f}"
     return {"label": label, "name": r.get("name") or label.split(",")[0], "lat": lat, "lng": lng, "place_type": _place_type(r.get("category", ""))}
+
+
+def _full_label(r: dict) -> str:
+    """Adds the district when it is missing: many villages share a name ("Loni Bk, MH, India")."""
+    label = r.get("formatted", "")
+    district = (r.get("county") or r.get("state_district") or "").strip()
+    if not label or not district or district.lower() in label.lower():
+        return label
+    parts = label.split(", ")
+    parts.insert(max(1, len(parts) - 2), district)
+    return ", ".join(parts)
 
 
 async def search_places(q: str, near: Optional[tuple[float, float]] = None, limit: int = 6) -> list[dict]:
@@ -78,7 +89,7 @@ async def search_places(q: str, near: Optional[tuple[float, float]] = None, limi
         raise GeoapifyError(f"Geoapify search failed ({res.status_code})")
     return [
         {
-            "label": r.get("formatted", ""),
+            "label": _full_label(r),
             "name": r.get("name") or r.get("formatted", "").split(",")[0],
             "lat": float(r["lat"]),
             "lng": float(r["lon"]),

@@ -140,7 +140,7 @@ async def _photon(q: str, near: Optional[tuple[float, float]], limit: int) -> li
         p, (lng, lat) = f["properties"], f["geometry"]["coordinates"]
         if p.get("countrycode", "IN") != "IN":
             continue
-        parts = [p.get("name") or p.get("street"), p.get("street"), p.get("locality") or p.get("district"), p.get("city"), p.get("state")]
+        parts = [p.get("name") or p.get("street"), p.get("street"), p.get("locality") or p.get("district"), p.get("city"), p.get("county"), p.get("state")]
         parts = list(dict.fromkeys(x for x in parts if x))
         if parts:
             out.append({"label": ", ".join(parts), "name": parts[0], "lat": float(lat), "lng": float(lng), "place_type": infer_place_type(p.get("osm_key", ""), p.get("osm_value", ""))})
