@@ -97,6 +97,11 @@ class Trip(BaseModel):
     rating_count: int = 0
 
 
+class RoutePlaces(BaseModel):
+    pickup: Place
+    destination: Place
+
+
 class ParcelCreate(BaseModel):
     what: str = Field(min_length=3, max_length=200)
     weight_kg: int = Field(ge=1, le=20_000)

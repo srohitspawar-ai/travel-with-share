@@ -9,6 +9,7 @@ from clerk_auth import require_user
 from lib import gmaps
 from lib.nearby import NearbyError, nearby_places
 from lib.airports import add_airports
+from lib.geo import haversine_km
 from lib.osm import UpstreamError, reverse_place, road_route, search_places, suggest_places
 from models.rides import PlaceType, RouteInfo
 
@@ -21,6 +22,19 @@ class PlaceResult(BaseModel):
     lat: float
     lng: float
     place_type: PlaceType
+
+
+def _nearest_namesake_first(places: list[dict], near: Optional[tuple[float, float]]) -> list[dict]:
+    """Several villages can share a name: among those the closest one comes first. Other results keep their place."""
+    if not near:
+        return places
+    out = list(places)
+    for name in {p["name"].casefold() for p in places}:
+        spots = [i for i, p in enumerate(places) if p["name"].casefold() == name]
+        ranked = sorted((places[i] for i in spots), key=lambda p: haversine_km(near, (p["lng"], p["lat"])))
+        for i, p in zip(spots, ranked):
+            out[i] = p
+    return out
 
 
 class MapsProvider(BaseModel):
@@ -41,7 +55,7 @@ async def search(
 ):
     try:
         near = (lng, lat) if lat is not None and lng is not None else None
-        return add_airports(q, await search_places(q.strip(), near), near)
+        return add_airports(q, _nearest_namesake_first(await search_places(q.strip(), near), near), near)
     except (UpstreamError, Exception) as exc:  # upstream down / rate limited
         raise HTTPException(status_code=503, detail=f"Place search is temporarily unavailable: {exc}")
 
@@ -55,7 +69,7 @@ async def suggest(
 ):
     """Suggestions while the person types."""
     near = (lng, lat) if lat is not None and lng is not None else None
-    return add_airports(q, await suggest_places(q.strip(), near), near)
+    return add_airports(q, _nearest_namesake_first(await suggest_places(q.strip(), near), near), near)
 
 
 class NearbyPlace(PlaceResult):
