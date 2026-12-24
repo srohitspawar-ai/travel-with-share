@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import MapView from "@/components/MapView";
 import { apiGet } from "@/lib/api";
 import { errorMessage } from "@/lib/format";
+import { isRough, roughCircle, roughText } from "@/lib/fix";
 import type { TripView } from "@/lib/types";
 
 /** The page family open from "Share my trip". No sign-in needed. */
@@ -26,9 +27,10 @@ export default function TrackTrip() {
           { point: t.destination, color: "#10B981", label: "Destination" },
           ...(t.position ? [{ point: t.position, color: "#F59E0B", label: t.name }] : []),
         ]}
+        circles={roughCircle(t.position, "#F59E0B")}
         lines={t.route.length > 1 ? [{ coords: t.route, color: "#0EA5E9" }] : []}
       />
-      <p data-testid="trip-status" className="text-sm text-slate-400">{t.position ? "Orange dot is where they are now." : `${t.name} is not sharing their location right now.`}</p>
+      <p data-testid="trip-status" className="text-sm text-slate-400">{t.position ? isRough(t.position.accuracy) ? `Orange dot is about where they are: ${roughText(t.position.accuracy)}.` : "Orange dot is where they are now." : `${t.name} is not sharing their location right now.`}</p>
     </div>
   );
 }

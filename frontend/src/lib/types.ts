@@ -236,6 +236,8 @@ export interface LivePerson {
   is_me: boolean;
   lat: number;
   lng: number;
+  /** Metres: how far off this may be. */
+  accuracy?: number | null;
   updated_at: string;
 }
 
@@ -434,7 +436,7 @@ export interface TripView {
   start: GeoPoint;
   destination: GeoPoint;
   route: [number, number][];
-  position: GeoPoint | null;
+  position: (GeoPoint & { accuracy?: number | null }) | null;
 }
 
 /** A request or ride still going on. Mirrors backend LiveConnection. */

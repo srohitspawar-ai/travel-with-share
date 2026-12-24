@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MapPin } from "lucide-react";
 import { apiGet, apiPost } from "@/lib/api";
+import RoughLocationHelp from "@/components/RoughLocationHelp";
+import { betterFix, isRough, type Fix } from "@/lib/fix";
 import type { ParcelSummary } from "@/lib/goods";
 
 const SEND_EVERY = 15_000; // checked this often, even when parked
@@ -28,22 +30,24 @@ export default function TruckTracker() {
   const onBoard = parcels.data?.filter((p) => !p.mine && p.status === "picked").length ?? 0;
   const [stopped, setStopped] = useState(wasStopped);
   const [denied, setDenied] = useState(false);
+  const [accuracy, setAccuracy] = useState<number | null>(null);
   const on = onBoard > 0 && !stopped;
 
   useEffect(() => {
     if (!on || !navigator.geolocation) return;
-    let last: { lat: number; lng: number; at: number } | null = null;
+    let last: Fix | null = null;
     let sentAt = 0;
     let ended = false; // after Stop, late answers from the phone are ignored
     const send = () => {
       // Older than this and the phone has lost its position: the sender then sees "Last seen", not "Live".
       if (ended || !last || Date.now() - last.at > STILL_HERE || Date.now() - sentAt < MIN_GAP) return;
       sentAt = Date.now();
-      apiPost("/goods/location", { lat: last.lat, lng: last.lng }).catch(() => {});
+      apiPost("/goods/location", { lat: last.lat, lng: last.lng, accuracy: last.accuracy }).catch(() => {});
     };
     const got = (p: GeolocationPosition) => {
       setDenied(false);
-      last = { lat: p.coords.latitude, lng: p.coords.longitude, at: Date.now() };
+      last = betterFix(last, p);
+      setAccuracy(last.accuracy);
       send();
     };
     const failed = (e: GeolocationPositionError) => e.code === e.PERMISSION_DENIED && setDenied(true);
@@ -88,12 +92,15 @@ export default function TruckTracker() {
     }
   };
   return (
-    <div data-testid="truck-tracker" className={`mb-4 flex items-center gap-3 rounded-xl border p-3 text-sm ${on && !denied ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-100" : "border-rose-500/60 bg-rose-500/10 text-rose-100"}`}>
+    <div className="mb-4 space-y-2">
+    <div data-testid="truck-tracker" className={`flex items-center gap-3 rounded-xl border p-3 text-sm ${on && !denied ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-100" : "border-rose-500/60 bg-rose-500/10 text-rose-100"}`}>
       <MapPin className={`size-5 shrink-0 ${on && !denied ? "animate-pulse text-emerald-400" : "text-rose-400"}`} />
       <p className="min-w-0 flex-1">
         {denied ? "Location is blocked. Allow it in your phone settings so the sender can track the parcel." : on ? "Sharing live location with the sender. Keep this website open on your screen." : "Live location is off. The sender cannot track the parcel."}
       </p>
       <button type="button" data-testid="truck-tracker-toggle" onClick={toggle} className="min-h-10 shrink-0 px-2 font-semibold underline">{on ? "Stop" : "Start"}</button>
+    </div>
+    {on && !denied && isRough(accuracy) && <RoughLocationHelp accuracy={accuracy} />}
     </div>
   );
 }

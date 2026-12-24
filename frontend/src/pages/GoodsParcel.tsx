@@ -59,7 +59,7 @@ function ShareLocation({ id }: { id: string }) {
       (p) => {
         if (Date.now() - sentAt < 20_000) return;
         sentAt = Date.now();
-        apiPost(`/goods/parcels/${id}/location`, { lat: p.coords.latitude, lng: p.coords.longitude }).catch(() => {});
+        apiPost(`/goods/parcels/${id}/location`, { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }).catch(() => {});
       },
       () => {
         toast.error("Allow location access to share where you are");

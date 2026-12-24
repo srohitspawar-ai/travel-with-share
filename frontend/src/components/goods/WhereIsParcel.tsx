@@ -4,6 +4,7 @@ import { LocateFixed, MapPin } from "lucide-react";
 import MapView from "@/components/MapView";
 import { Button } from "@/components/ui/button";
 import { km } from "@/lib/nearbyDirect";
+import { isRough, roughCircle, roughText } from "@/lib/fix";
 import type { Parcel } from "@/lib/goods";
 
 const LIVE_MS = 60_000;
@@ -50,7 +51,9 @@ export default function WhereIsParcel({ parcel: p }: { parcel: Parcel }) {
           { point: p.drop_point, color: "#10B981", label: "Drop" },
           ...(p.position ? [{ point: p.position, color: "#F59E0B", label: "Your parcel" }] : []),
         ]}
+        circles={roughCircle(p.position, "#F59E0B")}
       />
+      {p.position && isRough(p.position.accuracy) && <p data-testid="tracking-rough" className="text-xs text-amber-300">Place is {roughText(p.position.accuracy)}</p>}
       <div className="flex items-center justify-between gap-2 text-xs text-slate-300">
         <p>{p.position ? `About ${Math.round(km(p.position.lat, p.position.lng, p.drop_point.lat, p.drop_point.lng))} km in a straight line to the drop` : "The orange dot is your parcel."}</p>
         <button type="button" data-testid="tracking-recenter" onClick={() => setFit((n) => n + 1)} className="flex min-h-9 shrink-0 items-center gap-1.5 text-sky-300"><LocateFixed className="size-4" /> Show all</button>
