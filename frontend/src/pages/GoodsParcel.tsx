@@ -5,9 +5,9 @@ import { toast } from "sonner";
 import { ArrowLeft, Phone, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import MapView from "@/components/MapView";
 import PhotoInput from "@/components/PhotoInput";
 import { DocumentsCheck } from "@/components/goods/Checks";
+import WhereIsParcel from "@/components/goods/WhereIsParcel";
 import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
@@ -30,7 +30,7 @@ function CodeStep({ parcel, step, onDone }: { parcel: Parcel; step: "pickup" | "
   return (
     <form className={CARD} onSubmit={(e) => { e.preventDefault(); send.mutate(); }}>
       <p className="font-heading font-bold text-white">{step === "pickup" ? "Pick up the parcel" : "Deliver the parcel"}</p>
-      <p className="text-xs text-slate-400">{step === "pickup" ? "Check the parcel. Take a photo, then ask the sender for the pickup code." : `Hand it to ${parcel.receiver_name}. Take a photo, then ask for the delivery code.`}</p>
+      <p className="text-xs text-slate-400">{step === "pickup" ? "Check the parcel. Take a photo, then ask the sender for the pickup code. After this, the sender can see your live location until delivery." : `Hand it to ${parcel.receiver_name}. Take a photo, then ask for the delivery code.`}</p>
       <PhotoInput testId={`${step}-photo`} label={step === "pickup" ? "Photo at pickup" : "Photo at delivery"} value={photo} onChange={setPhoto} />
       <Input data-testid={`${step}-code`} value={code} inputMode="numeric" maxLength={4} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="4-digit code" className="h-12 border-slate-700 bg-slate-900 text-center font-mono text-2xl tracking-[0.3em]" />
       <Button type="submit" data-testid={`${step}-submit`} disabled={!photo || code.length !== 4 || send.isPending} className="h-12 w-full bg-emerald-500 text-base text-white hover:bg-emerald-400">{step === "pickup" ? "I have the parcel" : "Complete delivery"}</Button>
@@ -61,7 +61,7 @@ function ShareLocation({ id }: { id: string }) {
   return (
     <div className={CARD}>
       <Button data-testid="parcel-share-location" onClick={() => setOn(!on)} className={cn("h-11 w-full text-white", on ? "bg-rose-500 hover:bg-rose-400" : "bg-sky-500 hover:bg-sky-400")}>{on ? "Stop sharing location" : "Share my live location"}</Button>
-      <p className="text-xs text-slate-400">The sender can see it while this page is open.</p>
+      <p className="text-xs text-slate-400">Before pickup, the sender can see it while this page is open.</p>
     </div>
   );
 }
@@ -134,6 +134,7 @@ export default function GoodsParcel() {
       {at >= 0 && <div className="grid grid-cols-4 gap-1">{STEPS.map((s, i) => <div key={s} className={cn("h-1.5 rounded-full", i <= at ? "bg-emerald-500" : "bg-slate-800")} />)}</div>}
 
       {p.check_docs && <DocumentsCheck parcelId={p.id} onChecked={refresh} onRefuse={() => window.confirm("Cancel this request?") && act.mutate("cancel")} />}
+      {p.mine && <WhereIsParcel parcel={p} />}
       {p.pickup_code && <CodeCard title="Pickup code" code={p.pickup_code} help="Tell the carrier when you hand over the parcel." />}
       {p.status === "picked" && p.delivery_code && <CodeCard title="Delivery code" code={p.delivery_code} help={`Send this only to ${p.receiver_name}. They tell it to the carrier on receiving the parcel.`} />}
       {!p.mine && p.status === "accepted" && <CodeStep key="pickup" parcel={p} step="pickup" onDone={refresh} />}
@@ -164,10 +165,7 @@ export default function GoodsParcel() {
         </div>
       </div>
 
-      {!p.mine && (p.status === "accepted" || p.status === "picked") && <ShareLocation id={p.id} />}
-      {p.mine && p.position && (
-        <MapView testId="parcel-map" className="h-64" points={[{ point: p.pickup_point, color: "#0EA5E9", label: "Pickup" }, { point: p.drop_point, color: "#10B981", label: "Drop" }, { point: p.position, color: "#F59E0B", label: p.other_name }]} />
-      )}
+      {!p.mine && p.status === "accepted" && <ShareLocation id={p.id} />}
 
       {((p.mine && (p.status === "requested" || p.status === "accepted")) || (!p.mine && p.status === "accepted")) && (
         <Button data-testid="parcel-cancel" variant="ghost" disabled={act.isPending} onClick={() => window.confirm("Are you sure?") && act.mutate("cancel")} className="w-full text-rose-300">{p.mine ? "Cancel request" : "Refuse this parcel"}</Button>

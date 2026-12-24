@@ -89,6 +89,7 @@ export interface Parcel extends ParcelSummary {
   pickup_code: string | null;
   delivery_code: string | null;
   position: { lat: number; lng: number } | null;
+  position_at: string | null;
   rated: boolean;
 }
 

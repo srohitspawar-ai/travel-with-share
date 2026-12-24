@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Truck, Inbox, Radio, Route as RouteIcon, Search } from "lucide-react";
 import { apiGet, apiPut } from "@/lib/api";
 import NotificationBell from "@/components/NotificationBell";
+import TruckTracker from "@/components/goods/TruckTracker";
 import { cn } from "@/lib/utils";
 import { APP_NAME } from "@/lib/format";
 import type { Connection } from "@/lib/types";
@@ -88,6 +89,9 @@ export default function AppShell() {
       </header>
 
       <main className="mx-auto max-w-3xl px-4 pt-4 pb-28">
+        <Show when="signed-in">
+          <TruckTracker />
+        </Show>
         <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-slate-900" />}>
           <Outlet />
         </Suspense>
