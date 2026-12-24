@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import MapView from "@/components/MapView";
 import PhotoInput from "@/components/PhotoInput";
+import { DocumentsCheck } from "@/components/goods/Checks";
 import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
@@ -132,6 +133,7 @@ export default function GoodsParcel() {
       <p data-testid="parcel-status" className="text-sm font-semibold text-emerald-300">{PARCEL_STATUS[p.status]}</p>
       {at >= 0 && <div className="grid grid-cols-4 gap-1">{STEPS.map((s, i) => <div key={s} className={cn("h-1.5 rounded-full", i <= at ? "bg-emerald-500" : "bg-slate-800")} />)}</div>}
 
+      {p.check_docs && <DocumentsCheck parcelId={p.id} onChecked={refresh} onRefuse={() => window.confirm("Cancel this request?") && act.mutate("cancel")} />}
       {p.pickup_code && <CodeCard title="Pickup code" code={p.pickup_code} help="Tell the carrier when you hand over the parcel." />}
       {p.status === "picked" && p.delivery_code && <CodeCard title="Delivery code" code={p.delivery_code} help={`Send this only to ${p.receiver_name}. They tell it to the carrier on receiving the parcel.`} />}
       {!p.mine && p.status === "accepted" && <CodeStep key="pickup" parcel={p} step="pickup" onDone={refresh} />}

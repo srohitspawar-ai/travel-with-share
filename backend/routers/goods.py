@@ -1,7 +1,8 @@
 """Send a parcel with a goods carrier who has spare space.
 
-The app never handles money: the sender pays the carrier directly. A carrier can publish only
-after an admin (users.is_admin = true in the database) has checked their documents.
+The app never handles money: the sender pays the carrier directly. A carrier can publish
+right after registering; the sender checks the vehicle before asking and the documents before pickup.
+An admin (users.is_admin = true in the database) can add a Verified badge or refuse a carrier.
 """
 
 import secrets
@@ -19,8 +20,8 @@ from lib.notify import notify
 from lib.osm import road_route
 from lib.profiles import rating_summaries
 from models.goods import (
-    PHOTO_PREFIX, CarrierApply, Carrier, CarrierDocs, CodeAndPhoto, Decision, GoodsMe, Parcel,
-    ParcelCreate, ParcelPhotos, ParcelSummary, Position, Reason, Trip, TripCreate,
+    PHOTO_PREFIX, CarrierApply, Carrier, CarrierDocs, CodeAndPhoto, Decision, DocumentCheck, GoodsMe, Parcel,
+    ParcelCreate, ParcelPhotos, ParcelSummary, Position, Reason, Trip, TripCreate, VehicleCheck,
 )
 from models.profile import Rating, RatingCreate
 from models.rides import as_utc, utcnow
@@ -88,13 +89,26 @@ async def apply(body: CarrierApply, user: dict = Depends(require_user)):
         raise HTTPException(status_code=422, detail="Confirm that your vehicle papers are valid")
     for p in (body.vehicle_photo, body.licence_photo, body.rc_photo):
         _photo(p)
-    # Sending documents again always goes back to "waiting for approval".
+    if not body.share_docs:
+        raise HTTPException(status_code=422, detail="Senders must be able to check your documents")
+    if await db.parcels.find_one({"carrier_id": uid, "status": {"$in": ["accepted", "picked"]}}, {"_id": 1}):
+        raise HTTPException(status_code=409, detail="Deliver the parcels you accepted before changing your documents")
+    before = await db.goods_carriers.find_one({"user_id": uid}, NO_DOCS) or {}
     doc = {**body.model_dump(exclude={"declared"}), "vehicle_number": body.vehicle_number.strip().upper(),
-           "user_id": uid, "status": "pending", "note": None, "updated_at": utcnow()}
+           "user_id": uid, "status": "pending", "note": None, "updated_at": utcnow(),
+           "needs_approval": before.get("status") == "rejected" or before.get("needs_approval", False)}
     await db.goods_carriers.update_one({"user_id": uid}, {"$set": doc}, upsert=True)
     for admin in await db.users.find({"is_admin": True}, {"_id": 0, "user_id": 1}).to_list(5):
-        await notify(admin["user_id"], "request", "A goods carrier is waiting for approval", body.vehicle_number, "/goods/admin")
+        await notify(admin["user_id"], "request", "A new goods carrier: check the documents", body.vehicle_number, "/goods/admin")
     return Carrier(**doc)
+
+
+@router.post("/carrier/share", status_code=204)
+async def share_documents(user: dict = Depends(require_user)):
+    """For carriers who registered when only the admin saw documents: nothing is shown until they agree."""
+    res = await db.goods_carriers.update_one({"user_id": user["user_id"]}, {"$set": {"share_docs": True}})
+    if not res.matched_count:
+        raise HTTPException(status_code=404, detail="Register your vehicle first")
 
 
 @router.get("/admin/carriers", response_model=list[CarrierDocs])
@@ -106,32 +120,38 @@ async def waiting(_user: dict = Depends(_admin)):
 @router.post("/admin/carriers/{user_id}", status_code=204)
 async def decide(user_id: str, body: Decision, _user: dict = Depends(_admin)):
     status = "approved" if body.approve else "rejected"
-    res = await db.goods_carriers.update_one({"user_id": user_id}, {"$set": {"status": status, "note": body.note.strip() or None}})
+    res = await db.goods_carriers.update_one({"user_id": user_id}, {"$set": {"status": status, "note": body.note.strip() or None, "needs_approval": not body.approve}})
     if not res.matched_count:
         raise HTTPException(status_code=404, detail="Carrier not found")
     if not body.approve:
         await db.goods_trips.update_many({"carrier_id": user_id}, {"$set": {"status": "cancelled"}})
     await notify(user_id, "confirmed" if body.approve else "declined",
-                 "You are approved to carry goods" if body.approve else "Your documents were not approved",
+                 "Your documents are verified" if body.approve else "Your documents were not approved",
                  body.note.strip() or "Open Goods to continue.", "/goods")
 
 
 # --- Trips with spare space ---
 async def _with_ratings(docs: list[dict]) -> list[Trip]:
-    sums = await rating_summaries([d["carrier_id"] for d in docs])
+    ids = [d["carrier_id"] for d in docs]
+    sums = await rating_summaries(ids)
+    verified = {c["user_id"] async for c in db.goods_carriers.find({"user_id": {"$in": ids}, "status": "approved"}, {"_id": 0, "user_id": 1})}
     out = []
     for d in docs:
         s = sums.get(d["carrier_id"])
-        out.append(Trip(**{**d, "rating": s[0] if s else None, "rating_count": s[1] if s else 0}))
+        out.append(Trip(**{**d, "rating": s[0] if s else None, "rating_count": s[1] if s else 0, "verified": d["carrier_id"] in verified}))
     return out
 
 
 @router.post("/trips", response_model=Trip, status_code=201)
 async def publish(body: TripCreate, user: dict = Depends(require_user)):
     uid = user["user_id"]
-    carrier = await db.goods_carriers.find_one({"user_id": uid, "status": "approved"}, NO_DOCS)
-    if not carrier:
-        raise HTTPException(status_code=403, detail="Your documents must be approved before you can publish")
+    carrier = await db.goods_carriers.find_one({"user_id": uid}, NO_DOCS)
+    if not carrier or carrier["status"] == "rejected":
+        raise HTTPException(status_code=403, detail="Register your vehicle before you publish")
+    if carrier.get("needs_approval") and carrier["status"] != "approved":
+        raise HTTPException(status_code=403, detail="Your documents were refused before, so they must be approved first")
+    if not carrier.get("share_docs"):
+        raise HTTPException(status_code=403, detail="Agree that senders can check your documents first")
     if as_utc(body.departure_at) < utcnow() - timedelta(minutes=15):
         raise HTTPException(status_code=422, detail="Choose a time in the future")
     if await db.goods_trips.count_documents({"carrier_id": uid, "status": "open", "departure_at": {"$gt": utcnow()}}) >= 5:
@@ -140,7 +160,19 @@ async def publish(body: TripCreate, user: dict = Depends(require_user)):
     doc = {**body.model_dump(), "route": route["geometry"], "id": str(uuid.uuid4()), "carrier_id": uid, "carrier_name": carrier["name"],
            "vehicle_kind": carrier["vehicle_kind"], "free_kg": body.space_kg, "status": "open"}
     await db.goods_trips.insert_one(dict(doc))
-    return Trip(**doc)
+    return Trip(**doc, verified=carrier["status"] == "approved")
+
+
+@router.get("/trips/{trip_id}/vehicle", response_model=VehicleCheck)
+async def check_vehicle(trip_id: str, user: dict = Depends(require_user)):
+    """Truck photo and number, looked at before asking to send."""
+    trip = await db.goods_trips.find_one({"id": trip_id, "status": "open"}, {"_id": 0, "carrier_id": 1})
+    if not trip or trip["carrier_id"] in await blocked_ids(user["user_id"]):
+        raise HTTPException(status_code=404, detail="This trip is no longer open")
+    c = await db.goods_carriers.find_one({"user_id": trip["carrier_id"]}, {"_id": 0, "licence_photo": 0, "rc_photo": 0})
+    if not c:
+        raise HTTPException(status_code=404, detail="This trip is no longer open")
+    return VehicleCheck(carrier_name=c["name"], vehicle_number=c["vehicle_number"], vehicle_photo=c["vehicle_photo"], verified=c["status"] == "approved")
 
 
 @router.get("/trips", response_model=list[Trip])
@@ -195,6 +227,8 @@ async def send_parcel(trip_id: str, body: ParcelCreate, user: dict = Depends(req
         raise HTTPException(status_code=403, detail="You can't send with this carrier")
     if not body.nothing_banned:
         raise HTTPException(status_code=422, detail="Confirm that the parcel has no banned items")
+    if not body.vehicle_checked:
+        raise HTTPException(status_code=422, detail="Check the vehicle photo and number first")
     if body.weight_kg > trip["free_kg"]:
         raise HTTPException(status_code=409, detail=f"Only {trip['free_kg']} kg is free")
     _photo(body.photo)
@@ -205,12 +239,12 @@ async def send_parcel(trip_id: str, body: ParcelCreate, user: dict = Depends(req
         raise HTTPException(status_code=409, detail="Your pickup and drop are not on this vehicle's route")
     if await db.parcels.count_documents({"sender_id": uid, "status": "requested"}) >= 5:
         raise HTTPException(status_code=409, detail="You already have 5 requests waiting")
-    doc = {**body.model_dump(exclude={"nothing_banned", "pickup", "drop"}), "id": str(uuid.uuid4()), "trip_id": trip_id, "sender_id": uid,
+    doc = {**body.model_dump(exclude={"nothing_banned", "vehicle_checked", "pickup", "drop"}), "id": str(uuid.uuid4()), "trip_id": trip_id, "sender_id": uid,
            "carrier_id": trip["carrier_id"], "carrier_name": trip["carrier_name"], "price": trip["price"], "status": "requested",
            "from_label": start["label"], "to_label": end["label"], "pickup_point": start["point"], "drop_point": end["point"], "departure_at": trip["departure_at"],
            "rated_by": [], "tries": 0, "locked_until": None, "created_at": utcnow()}
     await db.parcels.insert_one(dict(doc))
-    await notify(trip["carrier_id"], "request", f"{body.sender_name} wants to send a parcel", f"{body.what} · {body.weight_kg} kg", f"/goods/parcels/{doc['id']}")
+    await notify(trip["carrier_id"], "request", f"{body.sender_name} wants to send a parcel", f"{body.what} · {body.weight_kg} kg · {start['label'].split(',')[0]} → {end['label'].split(',')[0]}", f"/goods/parcels/{doc['id']}")
     return _summary(doc, uid)
 
 
@@ -241,7 +275,8 @@ async def parcel(parcel_id: str, user: dict = Depends(require_user)):
     mine = d["sender_id"] == uid
     shared = d["status"] in ("accepted", "picked")
     trip = await db.goods_trips.find_one({"id": d["trip_id"]}, {"_id": 0, "pickup": 1, "destination": 1})
-    carrier = await db.goods_carriers.find_one({"user_id": d["carrier_id"]}, {"_id": 0, "phone": 1, "vehicle_number": 1}) or {}
+    carrier = await db.goods_carriers.find_one({"user_id": d["carrier_id"]}, {"_id": 0, "phone": 1, "vehicle_number": 1, "share_docs": 1}) or {}
+    check_docs = mine and d["status"] == "accepted" and carrier.get("share_docs", False) and not d.get("docs_checked_at")
     pos = d.get("position")
     fresh = pos and as_utc(d["position_at"]) >= utcnow() - timedelta(minutes=2)
     return Parcel(
@@ -252,7 +287,8 @@ async def parcel(parcel_id: str, user: dict = Depends(require_user)):
         other_phone=(carrier.get("phone") if mine else d["sender_phone"]) if shared else None,
         receiver_name=d["receiver_name"], receiver_phone=d["receiver_phone"] if shared or mine else None,
         vehicle_number=carrier.get("vehicle_number") if d["status"] != "requested" else None,
-        pickup_code=d.get("pickup_code") if mine and d["status"] == "accepted" else None,
+        check_docs=check_docs,
+        pickup_code=d.get("pickup_code") if mine and d["status"] == "accepted" and not check_docs else None,
         delivery_code=d.get("delivery_code") if mine and shared else None,
         position=Position(**pos) if fresh and d["status"] in ("accepted", "picked") else None,
         rated=uid in d.get("rated_by", []),
@@ -269,6 +305,24 @@ async def parcel_photos(parcel_id: str, user: dict = Depends(require_user)):
     return ParcelPhotos(**d)
 
 
+@router.get("/parcels/{parcel_id}/documents", response_model=DocumentCheck)
+async def documents(parcel_id: str, user: dict = Depends(require_user)):
+    """Licence and RC: only for the sender, and only while the carrier has their parcel accepted or on board."""
+    d = await _parcel(parcel_id, user["user_id"], "sender")
+    c = await db.goods_carriers.find_one({"user_id": d["carrier_id"], "share_docs": True}, {"_id": 0})
+    if d["status"] not in ("accepted", "picked") or not c:
+        raise HTTPException(status_code=404, detail="Documents are not available")
+    return DocumentCheck(carrier_name=c["name"], verified=c["status"] == "approved",
+                         **{k: c[k] for k in ("vehicle_number", "vehicle_photo", "licence_photo", "rc_photo")})
+
+
+@router.post("/parcels/{parcel_id}/checked", status_code=204)
+async def documents_checked(parcel_id: str, user: dict = Depends(require_user)):
+    """The sender looked at the documents and is happy with them: the pickup code appears."""
+    await _parcel(parcel_id, user["user_id"], "sender")
+    await db.parcels.update_one({"id": parcel_id, "status": "accepted"}, {"$set": {"docs_checked_at": utcnow()}})
+
+
 @router.post("/parcels/{parcel_id}/accept", status_code=204)
 async def accept(parcel_id: str, user: dict = Depends(require_user)):
     d = await _parcel(parcel_id, user["user_id"], "carrier")
@@ -281,7 +335,7 @@ async def accept(parcel_id: str, user: dict = Depends(require_user)):
     if not room.modified_count:
         await db.parcels.update_one({"id": parcel_id}, {"$set": {"status": "requested"}})
         raise HTTPException(status_code=409, detail="Not enough free space on this trip")
-    await notify(d["sender_id"], "accepted", "Your parcel request was accepted", "Open it to see the pickup code.", f"/goods/parcels/{parcel_id}")
+    await notify(d["sender_id"], "accepted", "Your parcel request was accepted", "Check the carrier's documents to get the pickup code.", f"/goods/parcels/{parcel_id}")
 
 
 @router.post("/parcels/{parcel_id}/cancel", status_code=204)

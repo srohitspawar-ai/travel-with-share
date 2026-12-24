@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import PlacePicker from "@/components/PlacePicker";
 import PhotoInput from "@/components/PhotoInput";
 import MyGoods from "@/components/goods/MyGoods";
+import { VehicleCheck, VerifiedBadge } from "@/components/goods/Checks";
 import ReviewsButton from "@/components/Reviews";
 import { apiGet, apiPost } from "@/lib/api";
 import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
@@ -29,7 +30,7 @@ function SendForm({ trip, from, to }: { trip: Trip; from: Place; to: Place }) {
       apiPost<ParcelSummary>(`/goods/trips/${trip.id}/parcels`, {
         what: f.what.trim(), weight_kg: Number(f.weight), value: Number(f.value || 0), photo,
         sender_name: user?.firstName || user?.fullName || "Sender", sender_phone: f.phone.trim(),
-        receiver_name: f.receiver.trim(), receiver_phone: f.receiverPhone.trim(), nothing_banned: ok, pickup: from, drop: to,
+        receiver_name: f.receiver.trim(), receiver_phone: f.receiverPhone.trim(), nothing_banned: ok, vehicle_checked: true, pickup: from, drop: to,
       }),
     onSuccess: (p) => {
       toast.success("Request sent to the carrier");
@@ -63,6 +64,7 @@ export default function SendTab() {
   const [from, setFrom] = useState<Place | null>(null);
   const [to, setTo] = useState<Place | null>(null);
   const [chosen, setChosen] = useState("");
+  const [checked, setChecked] = useState("");
   const params = new URLSearchParams();
   if (from) { params.set("from_lat", String(from.point.lat)); params.set("from_lng", String(from.point.lng)); }
   if (to) { params.set("to_lat", String(to.point.lat)); params.set("to_lng", String(to.point.lng)); }
@@ -82,11 +84,12 @@ export default function SendTab() {
       {q.data?.map((t) => (
         <div key={t.id} data-testid={`goods-trip-${t.id}`} className="space-y-2 rounded-2xl border border-slate-800 bg-[#111827] p-4">
           <p className="flex items-center gap-2 font-heading font-bold text-white"><Truck className="size-4 text-amber-400" /> {t.carrier_name} · {VEHICLE_KINDS[t.vehicle_kind]}</p>
+          <VerifiedBadge verified={t.verified} />
           {t.rating != null && <ReviewsButton path={`/users/${t.carrier_id}/reviews`} average={t.rating} count={t.rating_count} name={t.carrier_name} />}
           <p className="text-sm text-slate-300">{t.pickup.label.split(",")[0]} → {t.destination.label.split(",")[0]} · {formatDeparture(t.departure_at)}</p>
           <p className="text-sm text-slate-300">{t.free_kg} kg free · <b className="font-heading text-xl text-emerald-300">{formatMoney(t.price, "INR")}</b> per parcel</p>
           {t.note && <p className="text-xs text-slate-400">{t.note}</p>}
-          {!from || !to ? <p className="text-xs text-amber-200">Choose From and To above to send with this vehicle.</p> : chosen === t.id ? <SendForm trip={t} from={from} to={to} /> : <Button data-testid={`goods-choose-${t.id}`} onClick={() => setChosen(t.id)} className="h-11 w-full bg-sky-500 text-white hover:bg-sky-400">Send with this vehicle</Button>}
+          {!from || !to ? <p className="text-xs text-amber-200">Choose From and To above to send with this vehicle.</p> : chosen === t.id ? (checked === t.id ? <SendForm trip={t} from={from} to={to} /> : <VehicleCheck tripId={t.id} onChecked={() => setChecked(t.id)} />) : <Button data-testid={`goods-choose-${t.id}`} onClick={() => setChosen(t.id)} className="h-11 w-full bg-sky-500 text-white hover:bg-sky-400">Send with this vehicle</Button>}
         </div>
       ))}
     </div>

@@ -23,19 +23,20 @@ function ApplyForm({ carrier }: { carrier: Carrier | null }) {
   const [licence, setLicence] = useState("");
   const [rc, setRc] = useState("");
   const [ok, setOk] = useState(false);
+  const [share, setShare] = useState(false);
   const apply = useMutation({
-    mutationFn: () => apiPost<Carrier>("/goods/carrier", { name: f.name.trim(), phone: f.phone.trim(), vehicle_kind: kind, vehicle_number: f.number.trim(), vehicle_photo: vehicle, licence_photo: licence, rc_photo: rc, declared: ok }),
+    mutationFn: () => apiPost<Carrier>("/goods/carrier", { name: f.name.trim(), phone: f.phone.trim(), vehicle_kind: kind, vehicle_number: f.number.trim(), vehicle_photo: vehicle, licence_photo: licence, rc_photo: rc, declared: ok, share_docs: share }),
     onSuccess: () => {
-      toast.success("Sent for approval");
+      toast.success(carrier?.status === "rejected" ? "Sent for approval" : "Saved. You can publish now");
       qc.invalidateQueries({ queryKey: ["goods", "me"] });
     },
     onError: (e) => toast.error(errorMessage(e, "Check the details and try again")),
   });
-  const ready = f.name && f.phone && f.number && vehicle && licence && rc && ok;
+  const ready = f.name && f.phone && f.number && vehicle && licence && rc && ok && share;
   return (
     <form className={CARD} onSubmit={(e) => { e.preventDefault(); apply.mutate(); }}>
       <p className="font-heading font-bold text-white">Register your goods vehicle</p>
-      <p className="text-xs text-slate-400">We check these before you can publish. Do not upload Aadhaar.</p>
+      <p className="text-xs text-slate-400">Then you can publish right away. Do not upload Aadhaar. You can cover your address and date of birth.</p>
       <Input data-testid="carrier-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Your name" className={FIELD} />
       <Input data-testid="carrier-phone" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="Mobile number" className={FIELD} />
       <div className="flex flex-wrap gap-1.5">
@@ -51,7 +52,11 @@ function ApplyForm({ carrier }: { carrier: Carrier | null }) {
         <input type="checkbox" data-testid="carrier-declare" checked={ok} onChange={(e) => setOk(e.target.checked)} className="mt-0.5 size-4" />
         This is a goods vehicle, and its registration, insurance, permit (if needed) and my licence are valid.
       </label>
-      <Button type="submit" data-testid="carrier-submit" disabled={!ready || apply.isPending} className="h-12 w-full bg-sky-500 text-white hover:bg-sky-400">Send for approval</Button>
+      <label className="flex items-start gap-2 text-xs text-slate-300">
+        <input type="checkbox" data-testid="carrier-share" checked={share} onChange={(e) => setShare(e.target.checked)} className="mt-0.5 size-4" />
+        Everyone can see my truck photo and number. Senders whose parcel I accept can see my licence and RC to check me.
+      </label>
+      <Button type="submit" data-testid="carrier-submit" disabled={!ready || apply.isPending} className="h-12 w-full bg-sky-500 text-white hover:bg-sky-400">{carrier?.status === "rejected" ? "Send for approval" : "Save and continue"}</Button>
     </form>
   );
 }
@@ -99,6 +104,11 @@ export default function CarrierTab({ carrier }: { carrier: Carrier | null }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["goods"] }),
     onError: (e) => toast.error(errorMessage(e)),
   });
+  const agree = useMutation({
+    mutationFn: () => apiPost("/goods/carrier/share"),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["goods", "me"] }),
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   if (!carrier || carrier.status === "rejected")
     return (
       <div className="space-y-3">
@@ -106,8 +116,16 @@ export default function CarrierTab({ carrier }: { carrier: Carrier | null }) {
         <ApplyForm carrier={carrier} />
       </div>
     );
-  if (carrier.status === "pending")
+  if (carrier.status === "pending" && carrier.needs_approval)
     return <p data-testid="carrier-pending" className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-100">Your documents are waiting for approval. You will get an alert.</p>;
+  if (!carrier.share_docs)
+    return (
+      <div className={CARD} data-testid="carrier-agree">
+        <p className="font-heading font-bold text-white">One more step</p>
+        <p className="text-sm text-slate-300">You no longer need to wait for approval. Everyone will see your truck photo and number. Senders whose parcel you accept will see your licence and RC to check you.</p>
+        <Button data-testid="carrier-agree-button" disabled={agree.isPending} onClick={() => agree.mutate()} className="h-12 w-full bg-sky-500 text-white hover:bg-sky-400">I agree, continue</Button>
+      </div>
+    );
   return (
     <div className="space-y-3">
       <PublishForm />

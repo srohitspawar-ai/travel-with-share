@@ -24,6 +24,7 @@ class CarrierApply(BaseModel):
     licence_photo: str = Photo
     rc_photo: str = Photo
     declared: bool  # goods vehicle with valid registration, insurance and licence
+    share_docs: bool = False  # senders I accept may see my licence and RC
 
 
 class Carrier(BaseModel):
@@ -34,10 +35,26 @@ class Carrier(BaseModel):
     vehicle_number: str
     status: Literal["pending", "approved", "rejected"]
     note: Optional[str] = None
+    share_docs: bool = False
+    needs_approval: bool = False  # refused before: may publish again only once approved
 
 
 class CarrierDocs(Carrier):
     vehicle_photo: str
+    licence_photo: str
+    rc_photo: str
+
+
+class VehicleCheck(BaseModel):
+    """What anyone may look at before asking to send."""
+    carrier_name: str
+    vehicle_number: str
+    vehicle_photo: str
+    verified: bool
+
+
+class DocumentCheck(VehicleCheck):
+    """Only for a sender whose parcel the carrier has accepted."""
     licence_photo: str
     rc_photo: str
 
@@ -73,6 +90,7 @@ class Trip(BaseModel):
     free_kg: int
     price: float
     note: str = ""
+    verified: bool = False  # the admin has checked the carrier's documents
     status: Literal["open", "cancelled"] = "open"
     rating: Optional[float] = None
     rating_count: int = 0
@@ -88,6 +106,7 @@ class ParcelCreate(BaseModel):
     receiver_name: str = Field(min_length=2, max_length=60)
     receiver_phone: str = Phone
     nothing_banned: bool
+    vehicle_checked: bool = False
     pickup: Optional[Place] = None  # where on the route; the trip's ends if left out
     drop: Optional[Place] = None
 
@@ -124,6 +143,7 @@ class Parcel(ParcelSummary):
     receiver_name: str
     receiver_phone: Optional[str] = None
     vehicle_number: Optional[str] = None
+    check_docs: bool = False  # sender must look at the carrier's documents to get the pickup code
     pickup_code: Optional[str] = None  # sender only
     delivery_code: Optional[str] = None  # sender only, who passes it to the receiver
     position: Optional[Position] = None
