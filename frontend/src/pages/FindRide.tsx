@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Show, SignInButton } from "@clerk/react";
-import { Truck, ArrowDownUp, CalendarDays, Loader2, Minus, Plus, Route as RouteIcon, Search } from "lucide-react";
+import { Truck, ArrowDownUp, Loader2, Minus, Plus, Route as RouteIcon, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import JoinRideButton from "@/components/JoinRideButton";
 import MapView from "@/components/MapView";
@@ -14,28 +14,22 @@ import { errorMessage, formatKm, formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { GeoPoint, Place, RideSearchResult } from "@/lib/types";
 
-const RADII = [2, 5, 10, 20, 50];
+/** How far from the chosen places a ride may start and end. */
+const RADIUS_KM = "10";
 const VEHICLES = [["", "Any"], ["car", "Car"], ["bike", "Bike"], ["cab", "Cab"]] as const;
 const BASIS: Record<string, string> = { seat: "price set by the ride owner", booked: "from the booked fare", estimate: "from the cab estimate", fuel: "fuel share" };
 
 interface Query {
   from: Place;
   to: Place;
-  date: string;
-  seats: number;
-  radius: number;
   vehicle: "" | "car" | "bike" | "cab";
-  after: string;
 }
 
 export default function FindRide() {
   const [from, setFrom] = useState<Place | null>(null);
   const [to, setTo] = useState<Place | null>(null);
-  const [date, setDate] = useState("");
   const [seats, setSeats] = useState(1);
-  const [radius, setRadius] = useState(10);
   const [vehicle, setVehicle] = useState<Query["vehicle"]>("");
-  const [after, setAfter] = useState("");
   const [query, setQuery] = useState<Query | null>(null);
   // Which field the map is open for, and where to start it when neither place is known yet.
   const [picking, setPicking] = useState<"pickup" | "destination" | null>(null);
@@ -75,19 +69,18 @@ export default function FindRide() {
       const p = new URLSearchParams({
         from_lat: String(q.from.point.lat), from_lng: String(q.from.point.lng),
         to_lat: String(q.to.point.lat), to_lng: String(q.to.point.lng),
-        from_radius_km: String(q.radius), to_radius_km: String(q.radius), seats: String(q.seats),
+        from_radius_km: RADIUS_KM, to_radius_km: RADIUS_KM, seats: "1",
       });
-      if (q.date) p.set("date", q.date);
       if (q.vehicle) p.set("vehicle", q.vehicle);
-      if (q.after) p.set("leaving_after", q.after);
       return apiGet<RideSearchResult[]>(`/rides/search?${p}`);
     },
     enabled: !!query,
     refetchInterval: 30_000,
   });
 
+  const mySeats = (r: RideSearchResult) => Math.min(seats, Math.max(1, r.ride.seats_available));
   const canSearch = !!from && !!to;
-  const search = () => canSearch && setQuery({ from: from!, to: to!, date, seats, radius, vehicle, after });
+  const search = () => canSearch && setQuery({ from: from!, to: to!, vehicle });
 
   return (
     <div className="space-y-6" data-testid="find-ride-page">
@@ -120,30 +113,7 @@ export default function FindRide() {
           <PlacePicker id="destination" title="To" accent="#10B981" value={to} onChange={setTo} near={from?.point} pickingOnMap={picking === "destination"} onPickOnMap={() => pickOnMap("destination")} />
           {picking === "destination" && map}
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="space-y-1">
-            <span className="flex items-center gap-1 text-xs text-slate-400"><CalendarDays className="size-3.5" /> Travel date (optional)</span>
-            <input data-testid="find-date-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-11 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 text-sm text-white [color-scheme:dark]" />
-          </label>
           <div className="space-y-1">
-            <span className="text-xs text-slate-400">Seats needed</span>
-            <div className="flex h-11 items-center justify-between rounded-xl border border-slate-700 bg-slate-900 px-2">
-              <button type="button" data-testid="find-seats-decrement" aria-label="Fewer seats" onClick={() => setSeats(Math.max(1, seats - 1))} className="flex size-8 items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800"><Minus className="size-4" /></button>
-              <span data-testid="find-seats-value" className="font-mono text-white">{seats}</span>
-              <button type="button" data-testid="find-seats-increment" aria-label="More seats" onClick={() => setSeats(Math.min(6, seats + 1))} className="flex size-8 items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800"><Plus className="size-4" /></button>
-            </div>
-          </div>
-          <div className="space-y-1">
-            <span className="text-xs text-slate-400">Search within</span>
-            <div className="flex h-11 items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 p-1">
-              {RADII.map((r) => (
-                <button key={r} type="button" data-testid={`find-radius-${r}`} onClick={() => setRadius(r)} className={cn("h-full flex-1 rounded-lg text-xs transition-colors", radius === r ? "bg-sky-500/20 text-sky-200" : "text-slate-400 hover:text-white")}>{r} km</button>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="space-y-1 sm:col-span-2">
             <span className="text-xs text-slate-400">Vehicle</span>
             <div className="flex h-11 items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 p-1">
               {VEHICLES.map(([v, label]) => (
@@ -151,11 +121,6 @@ export default function FindRide() {
               ))}
             </div>
           </div>
-          <label className="space-y-1">
-            <span className="text-xs text-slate-400">Leaving after</span>
-            <input data-testid="find-after-input" type="time" value={after} onChange={(e) => setAfter(e.target.value)} className="h-11 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 text-sm text-white [color-scheme:dark]" />
-          </label>
-        </div>
         <Show when="signed-in">
           <Button data-testid="find-search-button" disabled={!canSearch || results.isFetching} onClick={search} className="h-12 w-full rounded-xl bg-sky-500 text-base font-semibold text-white hover:bg-sky-400">
             {results.isFetching ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />} Search rides
@@ -181,7 +146,7 @@ export default function FindRide() {
           {results.data?.length === 0 && (
             <div data-testid="find-results-empty" className="space-y-3 rounded-2xl border border-dashed border-slate-700 p-5 text-sm text-slate-400">
               <p className="font-semibold text-slate-200">No published rides on this route yet.</p>
-              <p>Try a wider search distance or another date.</p>
+              <p>Check the places, or try again later.</p>
             </div>
           )}
           {results.data?.map((r) => (
@@ -216,7 +181,17 @@ export default function FindRide() {
                         {r.my_request_status === "pending" ? "Request sent · waiting for reply — Open" : r.my_request_status === "accepted" ? "Accepted — waiting to be confirmed · Open" : "Confirmed — you're travelling together · Open"}
                       </Link>
                     ) : (
-                      <JoinRideButton result={r} from={query.from} to={query.to} seats={query.seats} testId={`find-join-${r.ride.id}`} />
+                      <>
+                      <div className="flex items-center justify-between text-sm text-slate-300">
+                        <span>Seats you need</span>
+                        <span className="flex h-10 items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-1">
+                          <button type="button" data-testid="find-seats-decrement" aria-label="Fewer seats" onClick={() => setSeats(Math.max(1, mySeats(r) - 1))} className="flex size-8 items-center justify-center rounded-lg hover:bg-slate-800"><Minus className="size-4" /></button>
+                          <b data-testid="find-seats-value" className="w-4 text-center text-white">{mySeats(r)}</b>
+                          <button type="button" data-testid="find-seats-increment" aria-label="More seats" onClick={() => setSeats(Math.min(r.ride.seats_available, mySeats(r) + 1))} className="flex size-8 items-center justify-center rounded-lg hover:bg-slate-800"><Plus className="size-4" /></button>
+                        </span>
+                      </div>
+                      <JoinRideButton result={r} from={query.from} to={query.to} seats={mySeats(r)} testId={`find-join-${r.ride.id}`} />
+                      </>
                     )}
                   </div>
                 }
