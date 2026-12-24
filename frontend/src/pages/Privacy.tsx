@@ -26,7 +26,7 @@ export default function Privacy() {
         <li><b>Requests, chat messages and ratings</b> you exchange with other travellers, senders and carriers.</li>
         <li><b>Goods:</b> carriers give a name, mobile number, truck number and photos of the vehicle, driving licence and RC. Signed-in users can see the vehicle photo and truck number. The licence and RC are seen only by the app's admin and by senders whose parcel the carrier has accepted, until it is delivered. Senders give a parcel photo. After the carrier accepts, they add their own number, seen by the carrier until delivery, and the receiver's name and number, seen by the carrier only while the parcel is on board. Pickup and delivery photos are seen by the sender and carrier.</li>
         <li><b>Alert token:</b> from the installed app, or from your browser if you turn on phone alerts.</li>
-        <li><b>Safety:</b> your vehicle number (seen only by a confirmed rider), the ride start code, anyone you block, and reports you send. If you tap "Share my trip", anyone with that link can see your first name, your partner's first name, the vehicle, and the route until the ride ends (at most 24 hours).</li>
+        <li><b>Safety:</b> your vehicle number (seen only by a confirmed rider), anyone you block, and reports you send. If you tap "Share my trip", anyone with that link can see your first name, your partner's first name, the vehicle, and the route until the ride ends (at most 24 hours).</li>
       </ul>
       <H>How we use it</H>
       <p>

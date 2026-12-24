@@ -7,7 +7,6 @@ import RideCard, { EmptyState, PastRideCard } from "@/components/RideCard";
 import RideMenu from "@/components/RideMenu";
 import ProfileCard from "@/components/ProfileCard";
 import BlockedList from "@/components/BlockedList";
-import EndRide from "@/components/EndRide";
 import MyGoods, { splitGoods, useMyGoods } from "@/components/goods/MyGoods";
 import { cn } from "@/lib/utils";
 import ReviewsButton from "@/components/Reviews";
@@ -122,7 +121,6 @@ export default function MyRides() {
                 <p className="text-sm text-slate-300">{ride.pickup_label.split(",")[0]} → {ride.destination_label.split(",")[0]} · {formatDeparture(ride.departure_at)}</p>
                 {c.seat_price != null && <p className="text-sm text-slate-300">You pay <b className="font-heading text-xl text-emerald-300">{formatMoney(c.seat_price * c.party_size, c.currency)}</b></p>}
                 <Link to={`/requests/${c.id}`} data-testid={`joined-ride-open-${c.id}`} className="flex h-11 items-center justify-center rounded-lg bg-sky-500 text-sm font-semibold text-white hover:bg-sky-400">Open ride and chat</Link>
-                {c.status === "confirmed" && <EndRide connectionId={c.id} />}
               </div>
             );
           })}

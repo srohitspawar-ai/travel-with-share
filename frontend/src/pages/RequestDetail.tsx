@@ -11,14 +11,12 @@ import { useConnectionAction } from "@/pages/Requests";
 import ChatPanel from "@/components/ChatPanel";
 import ContactPanel from "@/components/ContactPanel";
 import PartnerCard from "@/components/PartnerCard";
-import StartCode from "@/components/StartCode";
-import EndRide from "@/components/EndRide";
 import SafetyButtons from "@/components/SafetyButtons";
 import ReportBlock from "@/components/ReportBlock";
 import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { CAB_PROVIDERS, CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatMoney, MODE_LABELS } from "@/lib/format";
-import type { Connection, Ride, RideMode, StartState } from "@/lib/types";
+import type { Connection, Ride, RideMode } from "@/lib/types";
 
 function RatePanel({ c, me, other }: { c: Connection; me: string; other: string }) {
   const qc = useQueryClient();
@@ -56,7 +54,7 @@ function RatePanel({ c, me, other }: { c: Connection; me: string; other: string 
   );
 }
 
-const STEPS = ["Interested", "Accepted", "Pickup", "Completed"];
+const STEPS = ["Interested", "Accepted", "Completed"];
 
 export default function RequestDetail() {
   const { id = "" } = useParams();
@@ -66,9 +64,6 @@ export default function RequestDetail() {
   const act = useConnectionAction();
   const q = useQuery({ queryKey: ["connection", id], queryFn: () => apiGet<Connection>(`/connections/${id}`), refetchInterval: 15_000 });
   const c = q.data;
-  // Same query as the start-code box: tells us whether the pickup has happened.
-  const start = useQuery({ queryKey: ["start-code", id], queryFn: () => apiGet<StartState>(`/connections/${id}/start`), enabled: c?.status === "confirmed" && !c.outcome, refetchInterval: 10_000 });
-  const pickedUp = !!start.data?.started;
 
   const [bookedProvider, setBookedProvider] = useState<RideMode>("uber");
   const [bookedFare, setBookedFare] = useState("");
@@ -110,7 +105,7 @@ export default function RequestDetail() {
     );
   }
 
-  const step = pickedUp ? 2 : confirmed || c.status === "accepted" ? 1 : 0;
+  const step = confirmed || c.status === "accepted" ? 1 : 0;
   const hostDrives = c.vehicle_ride_id ? c.vehicle_ride_id === c.to_ride.id : c.to_ride.participation !== "join";
   const vehicleRide = hostDrives ? c.to_ride : c.from_ride;
   const passengerRide = hostDrives ? c.from_ride : c.to_ride;
@@ -141,7 +136,7 @@ export default function RequestDetail() {
         <StatusPill testId="request-detail-status" className={CONN_STATUS_STYLE[c.status]}>{CONNECTION_STATUS_LABELS[c.status]}</StatusPill>
       </div>
 
-      <ol className="grid grid-cols-4 gap-1" data-testid="request-progress">
+      <ol className="grid grid-cols-3 gap-1" data-testid="request-progress">
         {STEPS.map((s, i) => (
           <li key={s} className="space-y-1">
             <div className={cn("h-1.5 rounded-full", i <= step ? "bg-emerald-500" : "bg-slate-800")} />
@@ -197,8 +192,6 @@ export default function RequestDetail() {
       {/* Straight after accepting, the two arrange everything themselves: chat and phone numbers come first. */}
       {(confirmed || c.status === "accepted") && <ChatPanel connectionId={c.id} me={me} otherName={other} empty="Say hello and decide the pickup place and time." />}
       {(confirmed || c.status === "accepted") && <ContactPanel connectionId={c.id} otherName={other} />}
-      {confirmed && <StartCode connectionId={c.id} otherName={other} />}
-      {confirmed && pickedUp && <EndRide connectionId={c.id} />}
       {confirmed && <SafetyButtons connectionId={c.id} />}
 
       {sameRoute ? (
