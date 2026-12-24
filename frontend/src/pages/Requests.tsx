@@ -6,6 +6,7 @@ import { Check, Clock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CONN_STATUS_STYLE, EmptyState, RouteLines, StatusPill } from "@/components/RideCard";
+import { rideState } from "@/components/RideTime";
 import { apiGet, apiPost } from "@/lib/api";
 import { CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatMoney } from "@/lib/format";
 import type { Connection, LiveConnection } from "@/lib/types";
@@ -27,7 +28,8 @@ export function useConnectionAction() {
 
 /** What is happening now, in plain words. */
 function nowText(c: LiveConnection, departure: string) {
-  if (c.started) return "Ride started · on the way";
+  const now = c.status === "confirmed" ? rideState(c) : null;
+  if (now) return now.phase === "going" ? `${now.text} · reaches ${new Date(now.arrives).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}` : now.text;
   const min = Math.round((new Date(departure).getTime() - Date.now()) / 60_000);
   const gap = Math.abs(min);
   const length = gap < 60 ? `${gap} min` : gap < 1440 ? `${Math.floor(gap / 60)} h ${gap % 60} min` : `${Math.round(gap / 1440)} days`;

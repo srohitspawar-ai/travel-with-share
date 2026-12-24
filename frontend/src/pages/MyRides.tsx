@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import RideCard, { EmptyState, PastRideCard } from "@/components/RideCard";
+import { rideState } from "@/components/RideTime";
 import RideMenu from "@/components/RideMenu";
 import ProfileCard from "@/components/ProfileCard";
 import BlockedList from "@/components/BlockedList";
@@ -119,6 +120,7 @@ export default function MyRides() {
                   <span className="shrink-0 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-xs text-emerald-200">{c.status === "confirmed" ? "Confirmed" : "Accepted"}</span>
                 </div>
                 <p className="text-sm text-slate-300">{ride.pickup_label.split(",")[0]} → {ride.destination_label.split(",")[0]} · {formatDeparture(ride.departure_at)}</p>
+                {rideState(c) && <p data-testid={`joined-ride-now-${c.id}`} className="text-sm font-semibold text-emerald-300">{rideState(c)!.text}</p>}
                 {c.seat_price != null && <p className="text-sm text-slate-300">You pay <b className="font-heading text-xl text-emerald-300">{formatMoney(c.seat_price * c.party_size, c.currency)}</b></p>}
                 <Link to={`/requests/${c.id}`} data-testid={`joined-ride-open-${c.id}`} className="flex h-11 items-center justify-center rounded-lg bg-sky-500 text-sm font-semibold text-white hover:bg-sky-400">Open ride and chat</Link>
               </div>

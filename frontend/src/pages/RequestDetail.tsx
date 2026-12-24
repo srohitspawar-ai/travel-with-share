@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { useConnectionAction } from "@/pages/Requests";
 import ChatPanel from "@/components/ChatPanel";
 import ContactPanel from "@/components/ContactPanel";
+import RideTime from "@/components/RideTime";
 import PartnerCard from "@/components/PartnerCard";
 import SafetyButtons from "@/components/SafetyButtons";
 import ReportBlock from "@/components/ReportBlock";
@@ -188,6 +189,7 @@ export default function RequestDetail() {
         </div>
       )}
 
+      {confirmed && <RideTime c={c} />}
       {confirmed && <PartnerCard connectionId={c.id} />}
       {/* Straight after accepting, the two arrange everything themselves: chat and phone numbers come first. */}
       {(confirmed || c.status === "accepted") && <ChatPanel connectionId={c.id} me={me} otherName={other} empty="Say hello and decide the pickup place and time." />}

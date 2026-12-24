@@ -274,6 +274,10 @@ class Connection(BaseModel):
     seat_price: Optional[float] = None  # price per seat when the ride was confirmed
     rated_by: list[str] = Field(default_factory=list)
     outcome: Optional[Literal["completed", "cancelled"]] = None  # set in replies once the shared ride is over
+    # Set in replies: when the vehicle leaves, should arrive, and when the ride completes by itself.
+    leaves_at: Optional[datetime] = None
+    arrives_at: Optional[datetime] = None
+    closes_at: Optional[datetime] = None
     currency: str = "INR"
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
