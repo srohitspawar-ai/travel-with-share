@@ -9,10 +9,8 @@ import { CONN_STATUS_STYLE, ParticipationBadge, PastRideCard, RouteLines, Status
 import { Input } from "@/components/ui/input";
 import { useConnectionAction } from "@/pages/Requests";
 import ChatPanel from "@/components/ChatPanel";
-import ContactPanel from "@/components/ContactPanel";
 import RideTime from "@/components/RideTime";
 import PartnerCard from "@/components/PartnerCard";
-import SafetyButtons from "@/components/SafetyButtons";
 import ReportBlock from "@/components/ReportBlock";
 import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -100,7 +98,7 @@ export default function RequestDetail() {
         <h1 className="font-heading text-2xl font-extrabold text-white">Ride with {other}</h1>
         <PastRideCard testId="request-past" pickup={own.pickup_label} destination={own.destination_label} when={own.departure_at} status={c.outcome} />
         {confirmed && c.outcome === "completed" && <RatePanel c={c} me={me} other={other} />}
-        <p className="text-center text-xs text-slate-400">This ride is over, so chat and phone numbers are closed.</p>
+        <p className="text-center text-xs text-slate-400">This ride is over, so chat is closed.</p>
         <ReportBlock connectionId={c.id} otherName={other} />
       </div>
     );
@@ -191,10 +189,8 @@ export default function RequestDetail() {
 
       {confirmed && <RideTime c={c} finishId={iAmOwner ? vehicleRide.id : undefined} />}
       {confirmed && <PartnerCard connectionId={c.id} />}
-      {/* Straight after accepting, the two arrange everything themselves: chat and phone numbers come first. */}
+      {/* Straight after accepting, the two arrange everything themselves: in chat. */}
       {(confirmed || c.status === "accepted") && <ChatPanel connectionId={c.id} me={me} otherName={other} empty="Say hello and decide the pickup place and time." />}
-      {(confirmed || c.status === "accepted") && <ContactPanel connectionId={c.id} otherName={other} />}
-      {confirmed && <SafetyButtons connectionId={c.id} />}
 
       {sameRoute ? (
         <div data-testid="request-route" className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">

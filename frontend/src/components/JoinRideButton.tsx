@@ -51,7 +51,7 @@ export default function JoinRideButton({ result, from, to, seats, testId }: { re
             <DialogTitle>{JOIN_EN}</DialogTitle>
             <DialogDescription>
               Ask {ride.owner_name} to share the ride on {formatDeparture(ride.departure_at)}. They can accept or decline; once they accept, the ride is confirmed
-              and you can chat. Your phone number is shared only if you both agree.
+              and you can chat.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-sm text-slate-300">
