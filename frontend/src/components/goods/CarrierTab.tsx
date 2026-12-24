@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CheckCircle2, ChevronRight, FileCheck2 } from "lucide-react";
@@ -105,6 +105,7 @@ const soon = () => toLocalInputValue(new Date(Date.now() + 3_600_000));
 function PublishForm({ carrier, onChange }: { carrier: Carrier; onChange: (docs: CarrierDocs) => void }) {
   const [docsOk, setDocsOk] = useState(false);
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const [from, setFrom] = useState<Place | null>(null);
   const [to, setTo] = useState<Place | null>(null);
   const [f, setF] = useState({ when: soon(), kg: "", price: "", note: "" });
@@ -112,9 +113,8 @@ function PublishForm({ carrier, onChange }: { carrier: Carrier; onChange: (docs:
     mutationFn: () => apiPost<Trip>("/goods/trips", { pickup: from, destination: to, departure_at: new Date(f.when).toISOString(), space_kg: Number(f.kg), price: Number(f.price), note: f.note.trim() }),
     onSuccess: () => {
       toast.success("Your free space is published");
-      setF({ when: soon(), kg: "", price: "", note: "" });
-      setDocsOk(false);
       qc.invalidateQueries({ queryKey: ["goods"] });
+      navigate("/my-rides?type=goods");
     },
     onError: (e) => toast.error(errorMessage(e, "Check the details and try again")),
   });
@@ -149,6 +149,14 @@ export default function CarrierTab({ carrier }: { carrier: Carrier | null }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["goods"] }),
     onError: (e) => toast.error(errorMessage(e)),
   });
+  const finish = useMutation({
+    mutationFn: (id: string) => apiPost(`/goods/trips/${id}/finish`),
+    onSuccess: () => {
+      toast.success("Trip finished. You can publish the next one");
+      qc.invalidateQueries({ queryKey: ["goods"] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   const [editing, setEditing] = useState<CarrierDocs | null>(null);
   const agree = useMutation({
     mutationFn: () => apiPost("/goods/carrier/share"),
@@ -172,9 +180,14 @@ export default function CarrierTab({ carrier }: { carrier: Carrier | null }) {
         <Button data-testid="carrier-agree-button" disabled={agree.isPending} onClick={() => agree.mutate()} className="h-12 w-full bg-sky-500 text-white hover:bg-sky-400">I agree, continue</Button>
       </div>
     );
+  const active = trips.data?.filter((t) => !t.over) ?? [];
   return (
     <div className="space-y-3">
-      {editing ? (
+      {trips.isPending ? (
+        <div className="h-64 animate-pulse rounded-2xl bg-slate-900" />
+      ) : active.length > 0 ? (
+        <p data-testid="one-trip-note" className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-100">You have an active goods trip. Finish or cancel it to publish another.</p>
+      ) : editing ? (
         <>
           <ApplyForm carrier={carrier} docs={editing} onSaved={() => setEditing(null)} />
           <Button variant="ghost" onClick={() => setEditing(null)} className="w-full text-slate-300">Back</Button>
@@ -182,7 +195,7 @@ export default function CarrierTab({ carrier }: { carrier: Carrier | null }) {
       ) : (
         <PublishForm carrier={carrier} onChange={setEditing} />
       )}
-      {trips.data?.filter((t) => !t.over).map((t) => (
+      {active.map((t) => (
         <div key={t.id} data-testid={`my-trip-${t.id}`} className={CARD}>
           <p className="text-sm text-white">{t.pickup.label.split(",")[0]} → {t.destination.label.split(",")[0]} · {formatDeparture(t.departure_at)}</p>
           <p className="text-sm text-slate-300">{t.free_kg} of {t.space_kg} kg free · {formatMoney(t.price, "INR")}</p>
@@ -192,6 +205,7 @@ export default function CarrierTab({ carrier }: { carrier: Carrier | null }) {
               <p className="text-xs text-slate-300">{p.from_label.split(",")[0]} → {p.to_label.split(",")[0]} · {p.weight_kg} kg</p>
             </Link>
           ))}
+          {new Date(t.departure_at) <= new Date() && <Button data-testid={`trip-finish-${t.id}`} disabled={finish.isPending} onClick={() => window.confirm("Have you reached and finished this trip?") && finish.mutate(t.id)} className="h-11 w-full bg-emerald-500 text-white hover:bg-emerald-400">Finish trip</Button>}
           <Button variant="outline" disabled={cancel.isPending} onClick={() => window.confirm("Cancel this trip?") && cancel.mutate(t.id)} className="h-9 w-full border-slate-700">Cancel trip</Button>
         </div>
       ))}

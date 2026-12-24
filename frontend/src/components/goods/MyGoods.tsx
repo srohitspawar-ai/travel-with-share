@@ -48,7 +48,7 @@ export default function MyGoods({ past }: { past: boolean }) {
             <div key={t.id} className={CARD}>
               <div className="flex items-start justify-between gap-2 text-sm font-semibold text-white">
                 <span className="min-w-0 flex-1">{t.pickup.label.split(",")[0]} → {t.destination.label.split(",")[0]}</span>
-                <span className="shrink-0 text-emerald-300">{t.status === "cancelled" ? "Cancelled" : t.over ? "Finished" : new Date(t.departure_at) < new Date() ? "On the way" : "Open"}</span>
+                <span className="shrink-0 text-emerald-300">{t.status === "cancelled" ? "Cancelled" : t.status === "completed" || t.over ? "Finished" : new Date(t.departure_at) < new Date() ? "On the way" : "Open"}</span>
                 <TripMenu trip={t} />
               </div>
               <p className="text-xs text-slate-400">{formatDeparture(t.departure_at)} · {t.free_kg} of {t.space_kg} kg free · {formatMoney(t.price, "INR")}</p>

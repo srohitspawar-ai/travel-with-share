@@ -48,7 +48,7 @@ export interface Trip {
   free_kg: number;
   price: number;
   note: string;
-  status: "open" | "cancelled";
+  status: "open" | "completed" | "cancelled";
   over: boolean;
   verified: boolean;
   rating: number | null;

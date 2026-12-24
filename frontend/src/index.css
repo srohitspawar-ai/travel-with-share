@@ -149,3 +149,9 @@ input[type="date"], input[type="time"], input[type="datetime-local"] { -webkit-a
 .leaflet-control-attribution { background: rgba(9,13,20,.75) !important; color: #94A3B8 !important; font-size: 9px; }
 .leaflet-control-attribution a { color: #7DD3FC !important; }
 @keyframes radar-ping { 0% { transform: scale(.6); opacity: .7 } 100% { transform: scale(1.6); opacity: 0 } }
+
+/* iPhone draws the date at the top left of a tall box: centre it. */
+@supports (-webkit-touch-callout: none) {
+  input[type="date"], input[type="datetime-local"] { display: flex; align-items: center; }
+  input::-webkit-date-and-time-value { margin: auto 0; text-align: left; }
+}

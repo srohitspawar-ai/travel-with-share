@@ -92,7 +92,7 @@ class Trip(BaseModel):
     note: str = ""
     over: bool = False  # it should have arrived by now, and nothing is on board
     verified: bool = False  # the admin has checked the carrier's documents
-    status: Literal["open", "cancelled"] = "open"
+    status: Literal["open", "completed", "cancelled"] = "open"
     rating: Optional[float] = None
     rating_count: int = 0
 
