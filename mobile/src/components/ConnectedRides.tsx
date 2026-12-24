@@ -23,7 +23,7 @@ export default function ConnectedRides() {
   const router = useRouter();
   const me = useMe();
   const q = useQuery({ queryKey: ["connections", "all"], queryFn: () => apiGet<Connection[]>("/connections?box=all"), refetchInterval: 30_000 });
-  const shared = (q.data ?? []).filter((c) => SHARED.includes(c.status));
+  const shared = (q.data ?? []).filter((c) => SHARED.includes(c.status) && !c.outcome);
 
   return (
     <View style={{ gap: 10 }} testID="connected-rides">

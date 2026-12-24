@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUser } from "@clerk/react";
 import { toast } from "sonner";
 import { ArrowLeft, CheckCircle2, Handshake, Loader2, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CONN_STATUS_STYLE, ParticipationBadge, RouteLines, StatusPill } from "@/components/RideCard";
+import { CONN_STATUS_STYLE, ParticipationBadge, PastRideCard, RouteLines, StatusPill } from "@/components/RideCard";
 import { Input } from "@/components/ui/input";
 import { useConnectionAction } from "@/pages/Requests";
 import ChatPanel from "@/components/ChatPanel";
@@ -66,13 +66,9 @@ export default function RequestDetail() {
   const qc = useQueryClient();
   const act = useConnectionAction();
   const q = useQuery({ queryKey: ["connection", id], queryFn: () => apiGet<Connection>(`/connections/${id}`), refetchInterval: 15_000 });
-  // Either traveller marking their ride "Completed" finishes the shared journey.
-  const rideIds = q.data?.status === "confirmed" ? [q.data.to_ride.id, q.data.from_ride.id] : [];
-  const rideStates = useQueries({ queries: rideIds.map((rideId) => ({ queryKey: ["rides", rideId], queryFn: () => apiGet<Ride>(`/rides/${rideId}`), refetchInterval: 30_000 })) });
-  const completed = rideStates.some((r) => r.data?.status === "completed");
   const c = q.data;
   // Same query as the start-code box: tells us whether the pickup has happened.
-  const start = useQuery({ queryKey: ["start-code", id], queryFn: () => apiGet<StartState>(`/connections/${id}/start`), enabled: c?.status === "confirmed", refetchInterval: 10_000 });
+  const start = useQuery({ queryKey: ["start-code", id], queryFn: () => apiGet<StartState>(`/connections/${id}/start`), enabled: c?.status === "confirmed" && !c.outcome, refetchInterval: 10_000 });
   const pickedUp = !!start.data?.started;
 
   const [bookedProvider, setBookedProvider] = useState<RideMode>("uber");
@@ -99,7 +95,23 @@ export default function RequestDetail() {
   const isHost = c.host_id === me;
   const other = isHost ? c.requester_name : c.host_name;
   const confirmed = c.status === "confirmed";
-  const step = completed ? 3 : pickedUp ? 2 : confirmed || c.status === "accepted" ? 1 : 0;
+
+  // Once the ride is over the two are strangers again: the route, how it ended and a first name. No chat.
+  if (c.outcome) {
+    const own = isHost ? c.to_ride : c.from_ride;
+    return (
+      <div className="space-y-4" data-testid="request-detail-page">
+        <Link to="/my-rides?when=past" data-testid="request-detail-back" className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-white"><ArrowLeft className="size-4" /> My rides</Link>
+        <h1 className="font-heading text-2xl font-extrabold text-white">Ride with {other}</h1>
+        <PastRideCard testId="request-past" pickup={own.pickup_label} destination={own.destination_label} when={own.departure_at} status={c.outcome} />
+        {confirmed && c.outcome === "completed" && <RatePanel c={c} me={me} other={other} />}
+        <p className="text-center text-xs text-slate-400">This ride is over, so chat and phone numbers are closed.</p>
+        <ReportBlock connectionId={c.id} otherName={other} />
+      </div>
+    );
+  }
+
+  const step = pickedUp ? 2 : confirmed || c.status === "accepted" ? 1 : 0;
   const hostDrives = c.vehicle_ride_id ? c.vehicle_ride_id === c.to_ride.id : c.to_ride.participation !== "join";
   const vehicleRide = hostDrives ? c.to_ride : c.from_ride;
   const passengerRide = hostDrives ? c.from_ride : c.to_ride;
@@ -130,18 +142,14 @@ export default function RequestDetail() {
         <StatusPill testId="request-detail-status" className={CONN_STATUS_STYLE[c.status]}>{CONNECTION_STATUS_LABELS[c.status]}</StatusPill>
       </div>
 
-      {c.status !== "declined" && c.status !== "cancelled" && (
-        <ol className="grid grid-cols-4 gap-1" data-testid="request-progress">
-          {STEPS.map((s, i) => (
-            <li key={s} className="space-y-1">
-              <div className={cn("h-1.5 rounded-full", i <= step ? "bg-emerald-500" : "bg-slate-800")} />
-              <p className={cn("text-[10px]", i <= step ? "text-emerald-300" : "text-slate-500")}>{s}</p>
-            </li>
-          ))}
-        </ol>
-      )}
-
-      {completed && <RatePanel c={c} me={me} other={other} />}
+      <ol className="grid grid-cols-4 gap-1" data-testid="request-progress">
+        {STEPS.map((s, i) => (
+          <li key={s} className="space-y-1">
+            <div className={cn("h-1.5 rounded-full", i <= step ? "bg-emerald-500" : "bg-slate-800")} />
+            <p className={cn("text-[10px]", i <= step ? "text-emerald-300" : "text-slate-500")}>{s}</p>
+          </li>
+        ))}
+      </ol>
 
       {(c.status === "pending" || c.status === "accepted") && (
         <div data-testid="request-decision" className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
@@ -187,9 +195,9 @@ export default function RequestDetail() {
       )}
 
       {confirmed && <PartnerCard connectionId={c.id} />}
-      {confirmed && !completed && <StartCode connectionId={c.id} otherName={other} />}
-      {confirmed && !completed && pickedUp && <EndRide connectionId={c.id} />}
-      {confirmed && !completed && <SafetyButtons connectionId={c.id} />}
+      {confirmed && <StartCode connectionId={c.id} otherName={other} />}
+      {confirmed && pickedUp && <EndRide connectionId={c.id} />}
+      {confirmed && <SafetyButtons connectionId={c.id} />}
 
       {sameRoute ? (
         <div data-testid="request-route" className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
@@ -211,7 +219,7 @@ export default function RequestDetail() {
       {(confirmed || c.status === "accepted") && <ContactPanel connectionId={c.id} otherName={other} />}
       {(confirmed || c.status === "accepted") && <ChatPanel connectionId={c.id} me={me} otherName={other} />}
 
-      {!completed && (c.status === "pending" || c.status === "accepted" || confirmed) && (
+      {(c.status === "pending" || c.status === "accepted" || confirmed) && (
         <Button data-testid="request-detail-cancel" variant="ghost" onClick={() => act.mutate({ id: c.id, action: "cancel" })} disabled={act.isPending} className="w-full text-rose-300 hover:text-rose-200">
           {confirmed ? "Cancel this shared ride" : "Cancel request"}
         </Button>

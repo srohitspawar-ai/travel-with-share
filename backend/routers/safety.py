@@ -16,7 +16,7 @@ from lib.profiles import rating_summaries
 from lib.seats import release
 from lib.webpush import allowed_endpoint, keys
 from models.rides import Connection, GeoPoint, as_utc, utcnow
-from routers.connections import _get_for_participant, _other
+from routers.connections import _get_for_participant, _other, _still_on
 from routers.rides import OPEN_STATUSES, _complete_connections, _ride_connections, get_ride_or_404
 
 router = APIRouter(tags=["safety"])
@@ -107,7 +107,7 @@ class TripView(BaseModel):
 
 @router.post("/connections/{conn_id}/share", response_model=TripLink)
 async def share_trip(conn_id: str, user: dict = Depends(require_user)):
-    await _confirmed(conn_id, user["user_id"])
+    _still_on(await _confirmed(conn_id, user["user_id"]))
     key = {"connection_id": conn_id, "user_id": user["user_id"]}
     await db.trip_shares.update_one(key, {"$setOnInsert": {**key, "token": secrets.token_urlsafe(18), "created_at": utcnow()}}, upsert=True)
     return TripLink(token=(await db.trip_shares.find_one(key, {"_id": 0}))["token"])
@@ -172,6 +172,7 @@ async def save_photo(body: Photo, user: dict = Depends(require_user)):
 @router.get("/connections/{conn_id}/partner", response_model=Partner)
 async def partner(conn_id: str, user: dict = Depends(require_user)):
     c = await _confirmed(conn_id, user["user_id"])
+    _still_on(c)
     other_id = c.requester_id if user["user_id"] == c.host_id else c.host_id
     name = c.requester_name if other_id == c.requester_id else c.host_name
     profile = await db.profiles.find_one({"user_id": other_id}, {"_id": 0}) or {}

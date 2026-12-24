@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
 import ChatPanel from "@/components/ChatPanel";
 import ContactPanel from "@/components/ContactPanel";
@@ -52,10 +52,6 @@ export default function RequestDetail() {
   const qc = useQueryClient();
   const act = useConnectionAction();
   const q = useQuery({ queryKey: ["connection", id], queryFn: () => apiGet<Connection>(`/connections/${id}`), refetchInterval: 15_000 });
-  // Either traveller marking their ride "Completed" finishes the shared journey.
-  const rideIds = q.data?.status === "confirmed" ? [q.data.to_ride.id, q.data.from_ride.id] : [];
-  const rideStates = useQueries({ queries: rideIds.map((rideId) => ({ queryKey: ["rides", rideId], queryFn: () => apiGet<Ride>(`/rides/${rideId}`), refetchInterval: 30_000 })) });
-  const completed = rideStates.some((r) => r.data?.status === "completed");
   const c = q.data;
 
   const [bookedProvider, setBookedProvider] = useState<RideMode>("uber");
@@ -76,7 +72,24 @@ export default function RequestDetail() {
   const isHost = c.host_id === me;
   const other = isHost ? c.requester_name : c.host_name;
   const confirmed = c.status === "confirmed";
-  const step = completed ? 3 : confirmed || c.status === "accepted" ? 1 : 0;
+
+  // Once the ride is over: the route, how it ended and a first name. No chat.
+  if (c.outcome) {
+    const own = isHost ? c.to_ride : c.from_ride;
+    return (
+      <Screen testID="request-detail-screen">
+        <T v="h1">Ride with {other}</T>
+        <Card testID="request-past">
+          <T v="small">{`${c.outcome === "completed" ? "Completed" : "Cancelled"} · ${formatDeparture(own.departure_at)}`}</T>
+          <RouteLines pickup={own.pickup_label} destination={own.destination_label} />
+        </Card>
+        {confirmed && c.outcome === "completed" ? <RatePanel c={c} me={me} other={other} /> : null}
+        <T v="tiny" style={{ textAlign: "center" }}>This ride is over, so chat and phone numbers are closed.</T>
+      </Screen>
+    );
+  }
+
+  const step = confirmed || c.status === "accepted" ? 1 : 0;
   const hostDrives = c.vehicle_ride_id ? c.vehicle_ride_id === c.to_ride.id : c.to_ride.participation !== "join";
   const vehicleRide = hostDrives ? c.to_ride : c.from_ride;
   const passengerRide = hostDrives ? c.from_ride : c.to_ride;
@@ -179,9 +192,8 @@ export default function RequestDetail() {
 
       {confirmed || c.status === "accepted" ? <ContactPanel connectionId={c.id} otherName={other} /> : null}
       {confirmed || c.status === "accepted" ? <ChatPanel connectionId={c.id} me={me} otherName={other} /> : null}
-      {completed ? <RatePanel c={c} me={me} other={other} /> : null}
 
-      {!completed && (c.status === "pending" || c.status === "accepted" || confirmed) ? (
+      {(c.status === "pending" || c.status === "accepted" || confirmed) ? (
         <View style={{ borderTopWidth: 1, borderTopColor: tint(C.rose, 0.2), paddingTop: 8 }}>
           <Btn testID="request-detail-cancel" variant="ghost" disabled={act.isPending} label={confirmed ? "Cancel this shared ride" : "Cancel request"} onPress={() => act.mutate({ id: c.id, action: "cancel" })} />
         </View>

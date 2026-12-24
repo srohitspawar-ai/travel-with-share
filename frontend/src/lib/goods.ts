@@ -82,9 +82,13 @@ export interface Parcel extends ParcelSummary {
   drop_point: { lat: number; lng: number };
   other_id: string;
   other_phone: string | null;
-  receiver_name: string;
+  receiver_name: string | null;
   receiver_phone: string | null;
   vehicle_number: string | null;
+  offer: number | null;
+  /** What the sender still has to do before pickup. */
+  needs: ("documents" | "contacts" | "price")[];
+  chat_open: boolean;
   check_docs: boolean;
   pickup_code: string | null;
   delivery_code: string | null;

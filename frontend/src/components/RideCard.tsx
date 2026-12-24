@@ -47,6 +47,23 @@ export function RouteLines({ pickup, destination, pickupType, destType }: { pick
   );
 }
 
+/** A ride that is over: only where from, where to, when and how it ended. */
+export function PastRideCard({ pickup, destination, when, status, menu, children, testId }: { pickup: string; destination: string; when: string; status: "completed" | "cancelled"; menu?: React.ReactNode; children?: React.ReactNode; testId?: string }) {
+  return (
+    <div data-testid={testId} className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-slate-400">{formatDeparture(when)}</p>
+        <div className="flex items-center gap-2">
+          <StatusPill className={RIDE_STATUS_STYLE[status]}>{status === "completed" ? "Completed" : "Cancelled"}</StatusPill>
+          {menu}
+        </div>
+      </div>
+      <RouteLines pickup={pickup} destination={destination} />
+      {children}
+    </div>
+  );
+}
+
 export function fareLabel(r: Pick<Ride, "participation" | "booked_fare" | "estimated_fare" | "fuel_cost_per_km" | "currency" | "seat_price">): string {
   if (r.participation !== "join" && r.seat_price != null) return `${formatMoney(r.seat_price, r.currency)} per seat`;
   if (r.participation === "own_car") return `Fuel ${formatMoney(r.fuel_cost_per_km ?? 0, r.currency)}/km`;

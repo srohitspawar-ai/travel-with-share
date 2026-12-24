@@ -40,17 +40,22 @@ async def _current(docs: list[dict]) -> list[dict]:
         ).to_list(200)
     ride_ids = [r for d in docs for r in (_after(d["link"], "/matches?ride="), d.get("ride_id")) if r]
     ride_ids += [c[side]["id"] for c in conns for side in ("from_ride", "to_ride")]
-    gone, deleted = set(), set()
+    gone, deleted, done = set(), set(), set()
     if ride_ids:
         async for r in db.rides.find({"id": {"$in": ride_ids}}, {"_id": 0, "id": 1, "status": 1, "deleted_at": 1}):
             if r.get("deleted_at"):
                 deleted.add(r["id"])
+            if r.get("status") == "completed":
+                done.add(r["id"])
             if r.get("deleted_at") or r.get("status") == "cancelled":
                 gone.add(r["id"])
     closed = {
         c["id"] for c in conns
         if c["status"] in ("cancelled", "declined") or {c["from_ride"]["id"], c["to_ride"]["id"]} & deleted
     }
+    # The chat closes with the ride, so its messages leave the bell too.
+    over = {c["id"] for c in conns if {c["from_ride"]["id"], c["to_ride"]["id"]} & done}
+    docs = [d for d in docs if d["kind"] not in ("message", "contact") or _after(d["link"], "/requests/") not in over]
     return [
         d for d in docs
         if d["kind"] in ("cancelled", "declined")

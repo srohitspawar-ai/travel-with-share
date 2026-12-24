@@ -3,7 +3,8 @@ import { useUser } from "@clerk/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import RideCard, { EmptyState } from "@/components/RideCard";
+import RideCard, { EmptyState, PastRideCard } from "@/components/RideCard";
+import RideMenu from "@/components/RideMenu";
 import ProfileCard from "@/components/ProfileCard";
 import BlockedList from "@/components/BlockedList";
 import EndRide from "@/components/EndRide";
@@ -21,6 +22,17 @@ const HEADING = "font-heading text-sm font-semibold tracking-wide text-slate-400
 /** The ride whose vehicle or cab is shared: whoever owns it is the publisher, the other joined. */
 function vehicleRideId(c: Connection) {
   return c.vehicle_ride_id ?? (c.to_ride.participation !== "join" ? c.to_ride.id : c.from_ride.id);
+}
+
+/** After the ride: a first name, and rating or reporting. No chat. */
+function PastPartner({ c, me }: { c: Connection; me?: string }) {
+  const rate = c.outcome === "completed" && !c.rated_by.includes(me ?? "");
+  return (
+    <div className="flex items-center justify-between gap-2 border-t border-slate-800 pt-3 text-sm">
+      <p className="text-slate-300">With <b className="text-white">{c.host_id === me ? c.requester_name : c.host_name}</b></p>
+      <Link to={`/requests/${c.id}`} data-testid={`past-ride-open-${c.id}`} className={rate ? "font-semibold text-amber-300" : "text-xs text-slate-400"}>{rate ? "★ Rate" : "Report a problem"}</Link>
+    </div>
+  );
 }
 
 export default function MyRides() {
@@ -59,7 +71,7 @@ export default function MyRides() {
   const shownGoods = splitGoods(goods.trips.data ?? [], goods.parcels.data ?? [], past);
   const noGoods = !!goods.trips.data && !!goods.parcels.data && !shownGoods.trips.length && !shownGoods.parcels.length;
   const showRides = type !== "goods";
-  const isDone = (c: Connection) => [c.from_ride.id, c.to_ride.id].some((id) => ["completed", "cancelled"].includes(mine.get(id)?.status ?? ""));
+  const isDone = (c: Connection) => !!c.outcome || [c.from_ride.id, c.to_ride.id].some((id) => ["completed", "cancelled"].includes(mine.get(id)?.status ?? ""));
   const joinedShown = joined.filter((c) => isDone(c) === past);
   const publishedShown = published.filter((r) => (r.status !== "active" && r.status !== "full") === past);
   const noRides = !joinedShown.length && !publishedShown.length;
@@ -92,17 +104,25 @@ export default function MyRides() {
             const iAmHost = c.host_id === me;
             const owner = iAmHost ? c.requester_name : c.host_name;
             const ride = vehicleRideId(c) === c.to_ride.id ? c.to_ride : c.from_ride;
-            const done = [c.from_ride.id, c.to_ride.id].some((id) => mine.get(id)?.status === "completed");
+            if (past) {
+              const own = iAmHost ? c.to_ride : c.from_ride;
+              const myRide = mine.get(own.id);
+              return (
+                <PastRideCard key={c.id} testId={`joined-ride-${c.id}`} pickup={own.pickup_label} destination={own.destination_label} when={own.departure_at} status={c.outcome ?? "completed"} menu={myRide && <RideMenu ride={myRide} />}>
+                  <PastPartner c={c} me={me} />
+                </PastRideCard>
+              );
+            }
             return (
               <div key={c.id} data-testid={`joined-ride-${c.id}`} className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
                 <div className="flex items-start justify-between gap-3">
                   <p className="font-heading font-bold text-white">{owner}'s ride</p>
-                  <span className="shrink-0 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-xs text-emerald-200">{done ? "Completed" : c.status === "confirmed" ? "Confirmed" : "Accepted"}</span>
+                  <span className="shrink-0 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-xs text-emerald-200">{c.status === "confirmed" ? "Confirmed" : "Accepted"}</span>
                 </div>
                 <p className="text-sm text-slate-300">{ride.pickup_label.split(",")[0]} → {ride.destination_label.split(",")[0]} · {formatDeparture(ride.departure_at)}</p>
                 {c.seat_price != null && <p className="text-sm text-slate-300">You pay <b className="font-heading text-xl text-emerald-300">{formatMoney(c.seat_price * c.party_size, c.currency)}</b></p>}
-                <Link to={`/requests/${c.id}`} data-testid={`joined-ride-open-${c.id}`} className="flex h-11 items-center justify-center rounded-lg bg-sky-500 text-sm font-semibold text-white hover:bg-sky-400">{done && !c.rated_by.includes(me ?? "") ? "★ Rate this ride" : "Open ride and chat"}</Link>
-                {!done && c.status === "confirmed" && <EndRide connectionId={c.id} />}
+                <Link to={`/requests/${c.id}`} data-testid={`joined-ride-open-${c.id}`} className="flex h-11 items-center justify-center rounded-lg bg-sky-500 text-sm font-semibold text-white hover:bg-sky-400">Open ride and chat</Link>
+                {c.status === "confirmed" && <EndRide connectionId={c.id} />}
               </div>
             );
           })}
@@ -114,7 +134,12 @@ export default function MyRides() {
           <h2 className={HEADING}>Rides I published</h2>
           {publishedShown.map((r) => {
             const riders = shared.filter((c) => vehicleRideId(c) === r.id);
-            const open = r.status === "active" || r.status === "full";
+            if (r.status === "completed" || r.status === "cancelled")
+              return (
+                <PastRideCard key={r.id} testId={`my-ride-${r.id}`} pickup={r.pickup.label} destination={r.destination.label} when={r.departure_at} status={r.status} menu={<RideMenu ride={r} />}>
+                  {riders.map((c) => <PastPartner key={c.id} c={c} me={me} />)}
+                </PastRideCard>
+              );
             return (
               <RideCard
                 key={r.id}
@@ -126,17 +151,15 @@ export default function MyRides() {
                     {riders.map((c) => (
                       <Link key={c.id} to={`/requests/${c.id}`} data-testid={`my-ride-rider-${c.id}`} className="flex h-11 items-center justify-between rounded-lg border border-slate-700 px-3 text-sm text-white hover:bg-slate-800">
                         <b>{c.host_id === me ? c.requester_name : c.host_name}</b>
-                        <span className="text-sky-300">{r.status === "completed" && !c.rated_by.includes(me ?? "") ? "★ Rate →" : "Open and chat →"}</span>
+                        <span className="text-sky-300">Open and chat →</span>
                       </Link>
                     ))}
-                    {open && !riders.length && <p className="text-sm text-slate-400">No one has joined yet.</p>}
+                    {!riders.length && <p className="text-sm text-slate-400">No one has joined yet.</p>}
                     {r.status === "active" && <ShareRideButton id={r.id} participation={r.participation} from={r.pickup.label} to={r.destination.label} testId={`my-ride-share-${r.id}`} />}
-                    {open && (
-                      <div className="flex gap-2">
-                        {r.status === "active" && <Link to={`/matches?ride=${r.id}`} data-testid={`my-ride-matches-${r.id}`} className="flex h-10 flex-1 items-center justify-center rounded-lg bg-emerald-500 text-sm font-semibold text-white hover:bg-emerald-400">Matches</Link>}
-                        <Button data-testid={`my-ride-complete-${r.id}`} variant="outline" disabled={update.isPending} onClick={() => update.mutate({ id: r.id, body: { status: "completed" } })} className="h-10 flex-1 border-slate-700">Completed</Button>
-                      </div>
-                    )}
+                    <div className="flex gap-2">
+                      {r.status === "active" && <Link to={`/matches?ride=${r.id}`} data-testid={`my-ride-matches-${r.id}`} className="flex h-10 flex-1 items-center justify-center rounded-lg bg-emerald-500 text-sm font-semibold text-white hover:bg-emerald-400">Matches</Link>}
+                      <Button data-testid={`my-ride-complete-${r.id}`} variant="outline" disabled={update.isPending} onClick={() => update.mutate({ id: r.id, body: { status: "completed" } })} className="h-10 flex-1 border-slate-700">Completed</Button>
+                    </div>
                   </div>
                 }
               />

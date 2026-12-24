@@ -280,7 +280,7 @@ async def search_rides(
 async def public_ride(ride_id: str):
     """Shareable link preview (no sign-in). Women-only rides reveal no traveller name."""
     r = await get_ride_or_404(ride_id)
-    if r.status == "cancelled" or (r.visible_from and r.visible_from > utcnow()):
+    if r.status in ("cancelled", "completed") or (r.visible_from and r.visible_from > utcnow()):
         raise HTTPException(status_code=404, detail="Ride not found")
     s = (await rating_summaries([r.owner_id])).get(r.owner_id)
     fare = {
@@ -302,7 +302,7 @@ async def public_ride(ride_id: str):
 @router.get("/{ride_id}", response_model=Ride)
 async def get_ride(ride_id: str, user: dict = Depends(require_user)):
     r = await get_ride_or_404(ride_id)
-    if r.status == "cancelled" and r.owner_id != user["user_id"]:
+    if r.status in ("cancelled", "completed") and r.owner_id != user["user_id"]:
         raise HTTPException(status_code=404, detail="Ride not found")
     if r.women_only and r.owner_id != user["user_id"] and await gender_of(user["user_id"]) != "female":
         raise HTTPException(status_code=404, detail="Ride not found")
