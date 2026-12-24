@@ -405,7 +405,8 @@ async def parcel(parcel_id: str, user: dict = Depends(require_user)):
     carrier = await db.goods_carriers.find_one({"user_id": d["carrier_id"]}, {"_id": 0, "phone": 1, "vehicle_number": 1, "share_docs": 1}) or {}
     check_docs = mine and d["status"] == "accepted" and carrier.get("share_docs", False) and not d.get("docs_checked_at")
     pos = d.get("position")
-    fresh = pos and as_utc(d["position_at"]) >= utcnow() - timedelta(minutes=2)
+    # Once the parcel is on board its last known place stays visible, with its time.
+    visible = pos and (d["status"] == "picked" or (d["status"] == "accepted" and as_utc(d["position_at"]) >= utcnow() - timedelta(minutes=2)))
     return Parcel(
         **_summary(d, uid).model_dump(),
         value=d["value"],
@@ -417,7 +418,8 @@ async def parcel(parcel_id: str, user: dict = Depends(require_user)):
         check_docs=check_docs,
         pickup_code=d.get("pickup_code") if mine and d["status"] == "accepted" and not check_docs else None,
         delivery_code=d.get("delivery_code") if mine and shared else None,
-        position=Position(**pos) if fresh and d["status"] in ("accepted", "picked") else None,
+        position=Position(**pos) if visible else None,
+        position_at=as_utc(d["position_at"]) if visible else None,
         rated=uid in d.get("rated_by", []),
     )
 
@@ -499,7 +501,7 @@ async def pickup(parcel_id: str, body: CodeAndPhoto, user: dict = Depends(requir
     _photo(body.photo)
     await _check_code(d, "pickup_code", body.code)
     await db.parcels.update_one({"id": parcel_id, "status": "accepted"}, {"$set": {"status": "picked", "pickup_photo": body.photo, "tries": 0}})
-    await notify(d["sender_id"], "confirmed", "Your parcel was picked up", "Send the delivery code to the receiver.", f"/goods/parcels/{parcel_id}")
+    await notify(d["sender_id"], "confirmed", "Your parcel was picked up", "Open it to track it live, and send the delivery code to the receiver.", f"/goods/parcels/{parcel_id}")
 
 
 @router.post("/parcels/{parcel_id}/deliver", status_code=204)
@@ -513,6 +515,13 @@ async def deliver(parcel_id: str, body: CodeAndPhoto, user: dict = Depends(requi
                                 {"$set": {"status": "delivered", "delivery_photo": body.photo, "delivered_at": utcnow()}, "$unset": {"position": ""}})
     await notify(d["sender_id"], "completed", "Your parcel was delivered", "See the delivery photo and rate the carrier.", f"/goods/parcels/{parcel_id}")
     await _end_delivered(user["user_id"])
+
+
+@router.post("/location", status_code=204)
+async def truck_location(body: Position, user: dict = Depends(require_user)):
+    """One position for every parcel this carrier has on board."""
+    await db.parcels.update_many({"carrier_id": user["user_id"], "status": "picked"},
+                                 {"$set": {"position": body.model_dump(), "position_at": utcnow()}})
 
 
 @router.post("/parcels/{parcel_id}/location", status_code=204)

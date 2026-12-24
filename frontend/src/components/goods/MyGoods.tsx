@@ -30,10 +30,11 @@ export default function MyGoods({ past }: { past: boolean }) {
       <section className="space-y-3" data-testid={testId}>
         <h2 className={HEADING}>{title}</h2>
         {list.map((p) => (
-          <Link key={p.id} to={`/goods/parcels/${p.id}`} className={`${CARD} hover:border-slate-600`}>
+          <Link key={p.id} to={`/goods/parcels/${p.id}${p.mine && p.status === "picked" ? "?map=1" : ""}`} className={`${CARD} hover:border-slate-600`}>
             <p className="flex justify-between gap-2 text-sm font-semibold text-white">{p.what} <span className="shrink-0 text-emerald-300">{PARCEL_STATUS[p.status]}</span></p>
             <p className="text-xs text-slate-400">{p.from_label.split(",")[0]} → {p.to_label.split(",")[0]} · {formatDeparture(p.departure_at)}</p>
             <p className="text-xs text-slate-400">{p.mine ? "Carried by" : "Sent by"} {p.other_name} · {formatMoney(p.price, "INR")}</p>
+            {p.mine && p.status === "picked" && <p className="pt-1 text-sm font-semibold text-emerald-300">See where it is on the map →</p>}
           </Link>
         ))}
       </section>
