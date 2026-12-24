@@ -21,6 +21,7 @@ from lib.geo import haversine_km, nearest, resample
 from lib.notify import notify
 from lib.osm import road_route
 from lib.profiles import rating_summaries
+from lib.traffic import drive_minutes
 from models.goods import (
     PHOTO_PREFIX, CarrierApply, Carrier, CarrierDocs, CodeAndPhoto, Decision, DocumentCheck, GoodsMe, Parcel,
     ParcelContacts, ParcelCreate, ParcelPhotos, ParcelSummary, Position, PriceOffer, Reason, RoutePlaces, Trip, TripCreate, VehicleCheck,
@@ -236,7 +237,7 @@ async def publish(body: TripCreate, user: dict = Depends(require_user)):
     if await _active_trips(uid):
         raise HTTPException(status_code=409, detail="You already have an active goods trip. Finish or cancel it first.")
     route = await road_route((body.pickup.point.lng, body.pickup.point.lat), (body.destination.point.lng, body.destination.point.lat))
-    doc = {**body.model_dump(), "route": route["geometry"], "duration_min": route["duration_min"], "id": str(uuid.uuid4()), "carrier_id": uid, "carrier_name": carrier["name"],
+    doc = {**body.model_dump(), "route": route["geometry"], "duration_min": drive_minutes(route["distance_km"], body.departure_at, route["duration_min"]), "id": str(uuid.uuid4()), "carrier_id": uid, "carrier_name": carrier["name"],
            "vehicle_kind": carrier["vehicle_kind"], "free_kg": body.space_kg, "status": "open"}
     await db.goods_trips.insert_one(dict(doc))
     return Trip(**doc, verified=carrier["status"] == "approved")

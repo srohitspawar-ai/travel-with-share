@@ -75,7 +75,7 @@ def _summary(r: Ride) -> RideSummary:
     )
 
 
-RIDE_STATE = {"_id": 0, "id": 1, "status": 1, "deleted_at": 1, "departure_at": 1, "route.duration_min": 1}
+RIDE_STATE = {"_id": 0, "id": 1, "status": 1, "deleted_at": 1, "departure_at": 1, "route.duration_min": 1, "route.distance_km": 1}
 
 
 def _add_times(d: dict, rides: dict[str, dict]) -> None:
@@ -83,7 +83,7 @@ def _add_times(d: dict, rides: dict[str, dict]) -> None:
     host_drives = d["to_ride"].get("participation") != "join"
     vehicle = rides.get(d.get("vehicle_ride_id") or d["to_ride" if host_drives else "from_ride"]["id"])
     if vehicle and vehicle.get("route"):
-        d["leaves_at"], d["arrives_at"], d["closes_at"] = ride_times(vehicle["departure_at"], vehicle["route"]["duration_min"])
+        d["leaves_at"], d["arrives_at"], d["closes_at"] = ride_times(vehicle["departure_at"], vehicle["route"])
 
 
 async def _with_outcome(docs: list[dict]) -> list[Connection]:
