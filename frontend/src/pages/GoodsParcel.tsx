@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowLeft, Phone, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import PhotoInput from "@/components/PhotoInput";
 import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
-import { PARCEL_STATUS, type Parcel } from "@/lib/goods";
+import { PARCEL_STATUS, type Parcel, type ParcelPhotos } from "@/lib/goods";
 
 const CARD = "space-y-2 rounded-2xl border border-slate-800 bg-[#111827] p-4";
 const STEPS = ["requested", "accepted", "picked", "delivered"] as const;
@@ -119,10 +119,12 @@ export default function GoodsParcel() {
     onError: (e) => toast.error(errorMessage(e)),
   });
   const p = q.data;
+  // Photos are large and change only when the status does, so they are not part of the 10-second refresh.
+  const pics = useQuery({ queryKey: ["parcel-photos", id, p?.status], queryFn: () => apiGet<ParcelPhotos>(`/goods/parcels/${id}/photos`), enabled: !!p, staleTime: Infinity, placeholderData: keepPreviousData }).data;
   if (q.isError) return <p className="text-sm text-rose-300">{errorMessage(q.error, "Parcel not found")}</p>;
   if (!p) return <div className="h-64 animate-pulse rounded-2xl bg-slate-900" />;
   const at = STEPS.indexOf(p.status as (typeof STEPS)[number]);
-  const photos = [["Parcel", p.photo], ["At pickup", p.pickup_photo], ["At delivery", p.delivery_photo]].filter((x): x is [string, string] => !!x[1]);
+  const photos = [["Parcel", pics?.photo], ["At pickup", pics?.pickup_photo], ["At delivery", pics?.delivery_photo]].filter((x): x is [string, string] => !!x[1]);
   return (
     <div className="space-y-3" data-testid="parcel-page">
       <Link to="/goods?tab=mine" className="inline-flex items-center gap-1 text-sm text-slate-400"><ArrowLeft className="size-4" /> My parcels</Link>

@@ -1,21 +1,24 @@
+import { lazy } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import ClerkAuthProvider from "@/components/auth/ClerkAuthProvider";
 import AppShell, { RequireAuth } from "@/components/AppShell";
 import FindRide from "@/pages/FindRide";
-import Explore from "@/pages/Explore";
-import Broadcast from "@/pages/Broadcast";
-import Matches from "@/pages/Matches";
-import Requests from "@/pages/Requests";
-import RequestDetail from "@/pages/RequestDetail";
-import MyRides from "@/pages/MyRides";
-import SharedRide from "@/pages/SharedRide";
-import Privacy from "@/pages/Privacy";
-import TrackTrip from "@/pages/TrackTrip";
-import Goods from "@/pages/Goods";
-import GoodsParcel from "@/pages/GoodsParcel";
-import GoodsAdmin from "@/pages/GoodsAdmin";
 import { SignInPage, SignUpPage } from "@/pages/AuthPages";
+
+// Each page is its own file, downloaded when first opened.
+const Explore = lazy(() => import("@/pages/Explore"));
+const Broadcast = lazy(() => import("@/pages/Broadcast"));
+const Matches = lazy(() => import("@/pages/Matches"));
+const Requests = lazy(() => import("@/pages/Requests"));
+const RequestDetail = lazy(() => import("@/pages/RequestDetail"));
+const MyRides = lazy(() => import("@/pages/MyRides"));
+const SharedRide = lazy(() => import("@/pages/SharedRide"));
+const Privacy = lazy(() => import("@/pages/Privacy"));
+const TrackTrip = lazy(() => import("@/pages/TrackTrip"));
+const Goods = lazy(() => import("@/pages/Goods"));
+const GoodsParcel = lazy(() => import("@/pages/GoodsParcel"));
+const GoodsAdmin = lazy(() => import("@/pages/GoodsAdmin"));
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
 export default function App() {

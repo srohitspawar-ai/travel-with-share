@@ -14,13 +14,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from clerk_auth import require_user
 from lib.blocks import blocked_ids
 from lib.db import db
-from lib.geo import haversine_km, resample
+from lib.geo import nearest, resample
 from lib.notify import notify
 from lib.osm import road_route
 from lib.profiles import rating_summaries
 from models.goods import (
     PHOTO_PREFIX, CarrierApply, Carrier, CarrierDocs, CodeAndPhoto, Decision, GoodsMe, Parcel,
-    ParcelCreate, ParcelSummary, Position, Reason, Trip, TripCreate,
+    ParcelCreate, ParcelPhotos, ParcelSummary, Position, Reason, Trip, TripCreate,
 )
 from models.profile import Rating, RatingCreate
 from models.rides import as_utc, utcnow
@@ -29,6 +29,9 @@ from routers.safety import block_user
 router = APIRouter(prefix="/goods", tags=["goods"])
 
 CODE_TRIES = 5
+# Photos are about half a megabyte each: read them only where they are shown.
+NO_PHOTOS = {"_id": 0, "photo": 0, "pickup_photo": 0, "delivery_photo": 0}
+NO_DOCS = {"_id": 0, "vehicle_photo": 0, "licence_photo": 0, "rc_photo": 0}
 CODE_LOCK = timedelta(minutes=10)
 # How far off the carrier's road a pickup or drop may be.
 ON_ROUTE_KM = 10
@@ -43,7 +46,7 @@ def _on_route(trip: dict, start: Optional[dict], end: Optional[dict]) -> bool:
         if point is None:
             continue
         p = (point["lng"], point["lat"])
-        distance, index = min((haversine_km(p, q), i) for i, q in enumerate(line))
+        index, distance = nearest(p, line)
         if distance > ON_ROUTE_KM:
             return False
         at.append(index)
@@ -74,7 +77,7 @@ async def _admin(user: dict = Depends(require_user)) -> dict:
 @router.get("/me", response_model=GoodsMe)
 async def me(user: dict = Depends(require_user)):
     uid = user["user_id"]
-    doc = await db.goods_carriers.find_one({"user_id": uid}, {"_id": 0})
+    doc = await db.goods_carriers.find_one({"user_id": uid}, NO_DOCS)
     return GoodsMe(is_admin=await _is_admin(uid), carrier=Carrier(**doc) if doc else None)
 
 
@@ -126,7 +129,7 @@ async def _with_ratings(docs: list[dict]) -> list[Trip]:
 @router.post("/trips", response_model=Trip, status_code=201)
 async def publish(body: TripCreate, user: dict = Depends(require_user)):
     uid = user["user_id"]
-    carrier = await db.goods_carriers.find_one({"user_id": uid, "status": "approved"}, {"_id": 0})
+    carrier = await db.goods_carriers.find_one({"user_id": uid, "status": "approved"}, NO_DOCS)
     if not carrier:
         raise HTTPException(status_code=403, detail="Your documents must be approved before you can publish")
     if as_utc(body.departure_at) < utcnow() - timedelta(minutes=15):
@@ -162,7 +165,7 @@ async def open_trips(
 @router.get("/trips/mine", response_model=list[Trip])
 async def my_trips(all: bool = False, user: dict = Depends(require_user)):
     query = {"carrier_id": user["user_id"]} if all else {"carrier_id": user["user_id"], "status": "open"}
-    docs = await db.goods_trips.find(query, {"_id": 0}).sort("departure_at", -1).to_list(20)
+    docs = await db.goods_trips.find(query, {"_id": 0, "route": 0}).sort("departure_at", -1).to_list(20)
     return await _with_ratings(docs)
 
 
@@ -220,13 +223,12 @@ def _summary(d: dict, uid: str) -> ParcelSummary:
 @router.get("/parcels", response_model=list[ParcelSummary])
 async def my_parcels(user: dict = Depends(require_user)):
     uid = user["user_id"]
-    # Photos are left out of lists; they are large.
-    docs = await db.parcels.find({"$or": [{"sender_id": uid}, {"carrier_id": uid}]}, {"_id": 0, "photo": 0, "pickup_photo": 0, "delivery_photo": 0}).sort("created_at", -1).to_list(50)
+    docs = await db.parcels.find({"$or": [{"sender_id": uid}, {"carrier_id": uid}]}, NO_PHOTOS).sort("created_at", -1).to_list(50)
     return [_summary(d, uid) for d in docs]
 
 
 async def _parcel(parcel_id: str, uid: str, role: Optional[str] = None) -> dict:
-    d = await db.parcels.find_one({"id": parcel_id, "$or": [{"sender_id": uid}, {"carrier_id": uid}]}, {"_id": 0})
+    d = await db.parcels.find_one({"id": parcel_id, "$or": [{"sender_id": uid}, {"carrier_id": uid}]}, NO_PHOTOS)
     if not d or (role and d[f"{role}_id"] != uid):
         raise HTTPException(status_code=404, detail="Parcel not found")
     return d
@@ -238,13 +240,13 @@ async def parcel(parcel_id: str, user: dict = Depends(require_user)):
     d = await _parcel(parcel_id, uid)
     mine = d["sender_id"] == uid
     shared = d["status"] in ("accepted", "picked")
-    trip = await db.goods_trips.find_one({"id": d["trip_id"]}, {"_id": 0})
+    trip = await db.goods_trips.find_one({"id": d["trip_id"]}, {"_id": 0, "pickup": 1, "destination": 1})
     carrier = await db.goods_carriers.find_one({"user_id": d["carrier_id"]}, {"_id": 0, "phone": 1, "vehicle_number": 1}) or {}
     pos = d.get("position")
     fresh = pos and as_utc(d["position_at"]) >= utcnow() - timedelta(minutes=2)
     return Parcel(
         **_summary(d, uid).model_dump(),
-        value=d["value"], photo=d["photo"], pickup_photo=d.get("pickup_photo"), delivery_photo=d.get("delivery_photo"),
+        value=d["value"],
         pickup_point=d.get("pickup_point") or trip["pickup"]["point"], drop_point=d.get("drop_point") or trip["destination"]["point"],
         other_id=d["carrier_id"] if mine else d["sender_id"],
         other_phone=(carrier.get("phone") if mine else d["sender_phone"]) if shared else None,
@@ -255,6 +257,16 @@ async def parcel(parcel_id: str, user: dict = Depends(require_user)):
         position=Position(**pos) if fresh and d["status"] in ("accepted", "picked") else None,
         rated=uid in d.get("rated_by", []),
     )
+
+
+@router.get("/parcels/{parcel_id}/photos", response_model=ParcelPhotos)
+async def parcel_photos(parcel_id: str, user: dict = Depends(require_user)):
+    """Separate from the parcel itself, which the page reloads every few seconds."""
+    uid = user["user_id"]
+    d = await db.parcels.find_one({"id": parcel_id, "$or": [{"sender_id": uid}, {"carrier_id": uid}]}, {"_id": 0, "photo": 1, "pickup_photo": 1, "delivery_photo": 1})
+    if not d:
+        raise HTTPException(status_code=404, detail="Parcel not found")
+    return ParcelPhotos(**d)
 
 
 @router.post("/parcels/{parcel_id}/accept", status_code=204)

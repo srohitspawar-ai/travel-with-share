@@ -7,6 +7,8 @@ intercity scales, which is all the matcher needs.
 import math
 from typing import Sequence
 
+import numpy as np
+
 EARTH_RADIUS_KM = 6371.0088
 # Straight-line → road distance multiplier used for detour *estimates* (no extra routing calls).
 ROAD_FACTOR = 1.3
@@ -37,29 +39,27 @@ def bearing_diff_deg(x: float, y: float) -> float:
     return min(d, 360 - d)
 
 
-def _xy(p: Point, lat0: float) -> tuple[float, float]:
-    return (
-        math.radians(p[0]) * EARTH_RADIUS_KM * math.cos(math.radians(lat0)),
-        math.radians(p[1]) * EARTH_RADIUS_KM,
-    )
+def nearest_each(points: Sequence[Point], line: Sequence[Point]) -> tuple[np.ndarray, np.ndarray]:
+    """For every point: (index, km) of the closest point of `line`. Same maths as haversine_km, all at once."""
+    p, q = np.radians(np.asarray(points, dtype=float)), np.radians(np.asarray(line, dtype=float))
+    lng1, lat1 = p[:, 0][:, None], p[:, 1][:, None]
+    h = np.sin((q[:, 1] - lat1) / 2) ** 2 + np.cos(lat1) * np.cos(q[:, 1]) * np.sin((q[:, 0] - lng1) / 2) ** 2
+    i = h.argmin(axis=1)
+    return i, 2 * EARTH_RADIUS_KM * np.arcsin(np.minimum(1.0, np.sqrt(h[np.arange(len(p)), i])))
 
 
-def point_segment_km(p: Point, a: Point, b: Point) -> float:
-    lat0 = p[1]
-    px, py = _xy(p, lat0)
-    ax, ay = _xy(a, lat0)
-    bx, by = _xy(b, lat0)
-    dx, dy = bx - ax, by - ay
-    seg2 = dx * dx + dy * dy
-    t = 0.0 if seg2 == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / seg2))
-    cx, cy = ax + t * dx, ay + t * dy
-    return math.hypot(px - cx, py - cy)
+def nearest(p: Point, line: Sequence[Point]) -> tuple[int, float]:
+    """(index, km) of the point of `line` closest to `p`."""
+    i, km = nearest_each([p], line)
+    return int(i[0]), float(km[0])
 
 
-def point_polyline_km(p: Point, line: Sequence[Point]) -> float:
-    if len(line) == 1:
-        return haversine_km(p, line[0])
-    return min(point_segment_km(p, line[i], line[i + 1]) for i in range(len(line) - 1))
+def running_km(line: Sequence[Point]) -> np.ndarray:
+    """Distance (km) covered at each point of a line, starting at 0."""
+    r = np.radians(np.asarray(line, dtype=float))
+    lng, lat = r[:, 0], r[:, 1]
+    h = np.sin(np.diff(lat) / 2) ** 2 + np.cos(lat[:-1]) * np.cos(lat[1:]) * np.sin(np.diff(lng) / 2) ** 2
+    return np.concatenate(([0.0], np.cumsum(2 * EARTH_RADIUS_KM * np.arcsin(np.minimum(1.0, np.sqrt(h))))))
 
 
 def resample(line: Sequence[Point], n: int = 80) -> list[Point]:
@@ -67,23 +67,12 @@ def resample(line: Sequence[Point], n: int = 80) -> list[Point]:
     would otherwise be under-weighted in overlap)."""
     if len(line) < 2:
         return list(line)
-    cum = [0.0]
-    for i in range(1, len(line)):
-        cum.append(cum[-1] + haversine_km(line[i - 1], line[i]))
-    total = cum[-1]
-    if total == 0:
+    pts = np.asarray(line, dtype=float)
+    cum = running_km(pts)
+    if cum[-1] == 0:
         return [line[0]]
-    out: list[Point] = []
-    j = 0
-    for k in range(n):
-        target = total * k / (n - 1)
-        while j < len(cum) - 2 and cum[j + 1] < target:
-            j += 1
-        span = cum[j + 1] - cum[j]
-        t = 0.0 if span == 0 else (target - cum[j]) / span
-        a, b = line[j], line[j + 1]
-        out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
-    return out
+    at = cum[-1] * np.arange(n) / (n - 1)
+    return list(zip(np.interp(at, cum, pts[:, 0]).tolist(), np.interp(at, cum, pts[:, 1]).tolist()))
 
 
 def coverage(route: Sequence[Point], other: Sequence[Point], tolerance_km: float) -> float:
@@ -91,8 +80,17 @@ def coverage(route: Sequence[Point], other: Sequence[Point], tolerance_km: float
     pts = resample(route)
     if not pts or len(other) == 0:
         return 0.0
-    near = sum(1 for p in pts if point_polyline_km(p, other) <= tolerance_km)
-    return near / len(pts)
+    if len(other) == 1:
+        return sum(haversine_km(p, other[0]) <= tolerance_km for p in pts) / len(pts)
+    # Flat map around each point: one row per point, one column per segment of `other`.
+    p, o = np.radians(np.asarray(pts, dtype=float)), np.radians(np.asarray(other, dtype=float))
+    scale = np.cos(p[:, 1])[:, None] * EARTH_RADIUS_KM
+    x, y = (o[None, :, 0] - p[:, None, 0]) * scale, (o[None, :, 1] - p[:, None, 1]) * EARTH_RADIUS_KM
+    ax, ay, dx, dy = x[:, :-1], y[:, :-1], np.diff(x, axis=1), np.diff(y, axis=1)
+    seg2 = dx * dx + dy * dy
+    t = np.clip(-(ax * dx + ay * dy) / np.where(seg2 == 0, 1.0, seg2), 0.0, 1.0)
+    near = (np.hypot(ax + t * dx, ay + t * dy).min(axis=1) <= tolerance_km).sum()
+    return int(near) / len(pts)
 
 
 def shared_trip_detour(

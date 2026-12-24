@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Show, SignInButton, UserButton, useUser } from "@clerk/react";
 import { useQuery } from "@tanstack/react-query";
@@ -88,7 +88,9 @@ export default function AppShell() {
       </header>
 
       <main className="mx-auto max-w-3xl px-4 pt-4 pb-28">
-        <Outlet />
+        <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-slate-900" />}>
+          <Outlet />
+        </Suspense>
       </main>
 
       <Show when="signed-in">

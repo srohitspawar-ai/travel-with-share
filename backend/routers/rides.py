@@ -1,10 +1,12 @@
 """Ride broadcasts + smart matching."""
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 import os
 from zoneinfo import ZoneInfo
 from typing import Literal, Optional
 
+import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from clerk_auth import require_user
@@ -20,7 +22,7 @@ from lib.fare import calculate
 from lib.profiles import gender_of, rating_summaries, with_ratings
 from models.profile import PublicRide
 from models.search import RideSearchResult
-from lib.geo import haversine_km, resample
+from lib.geo import haversine_km, nearest, nearest_each, resample, running_km
 from models.rides import (
     MarkBooked,
     FareInput,
@@ -147,30 +149,19 @@ async def open_rides(
     return await with_ratings([Ride(**d) for d in docs])
 
 
-def _nearest(p: tuple[float, float], line: list[tuple[float, float]]) -> tuple[int, float]:
-    best_i, best_d = 0, float("inf")
-    for i, q in enumerate(line):
-        d = haversine_km(p, q)
-        if d < best_d:
-            best_i, best_d = i, d
-    return best_i, best_d
-
-
 SAME_ROAD_KM = 2.0  # how close two routes must run to count as the same stretch
 
 
-def _shared_km(ride_line: list[tuple[float, float]], mine: list[tuple[float, float]]) -> float:
-    """Longest stretch of `mine` (km) that the ride also drives, in the same direction."""
-    cum = [0.0]
-    for p, q in zip(mine, mine[1:]):
-        cum.append(cum[-1] + haversine_km(p, q))
+def _shared_km(ride_line: list[tuple[float, float]], mine: np.ndarray, cum: list[float]) -> float:
+    """Longest stretch of `mine` (km) that the ride also drives, in the same direction.
+    `cum` is the distance covered at each point of `mine`."""
     tol = max(SAME_ROAD_KM, cum[-1] / max(len(mine) - 1, 1))
-    pad = tol / 90  # km → degrees, generous; skips points that cannot be close
-    west, east = min(p[0] for p in mine) - pad, max(p[0] for p in mine) + pad
-    south, north = min(p[1] for p in mine) - pad, max(p[1] for p in mine) + pad
+    pad = tol / 90  # km → degrees, generous; skips rides that cannot be close
+    pts = np.asarray(ride_line, dtype=float)
+    if not ((pts >= mine.min(axis=0) - pad) & (pts <= mine.max(axis=0) + pad)).all(axis=1).any():
+        return 0.0
     best, first, last = 0.0, None, -1
-    for pt in ride_line:
-        i, d = _nearest(pt, mine) if west <= pt[0] <= east and south <= pt[1] <= north else (0, float("inf"))
+    for i, d in zip(*(x.tolist() for x in nearest_each(pts, mine))):
         if d > tol or i < last:  # left the route, or heading back the other way
             first, last = None, -1
         if d <= tol:
@@ -216,11 +207,14 @@ async def search_rides(
     stretch of YOUR road route are returned too, flagged `part_of_route`."""
     await release_due_rides()
     now = utcnow()
+    a, b = (from_lng, from_lat), (to_lng, to_lat)
+    # None of these depends on another, so they wait together instead of in turn.
+    blocked, gender, my_route = await asyncio.gather(blocked_ids(user["user_id"]), gender_of(user["user_id"]), road_route(a, b))
     query: dict = {
         "status": "active",
         "deleted_at": None,
         "seats_available": {"$gte": seats},
-        "owner_id": {"$nin": [user["user_id"], *await blocked_ids(user["user_id"])]},
+        "owner_id": {"$nin": [user["user_id"], *blocked]},
         "participation": {"$in": ["will_book", "booked", "own_car"]},
         "visible_from": {"$not": {"$gt": now}},
         "departure_at": {"$gte": now - timedelta(minutes=30)},
@@ -235,14 +229,13 @@ async def search_rides(
         start = datetime.fromisoformat(date).replace(tzinfo=app_tz)
         start_utc = start.astimezone(timezone.utc)
         query["departure_at"] = {"$gte": max(start_utc, now - timedelta(minutes=30)), "$lt": start_utc + timedelta(days=1)}
-    if await gender_of(user["user_id"]) != "female":
+    if gender != "female":
         query["women_only"] = {"$ne": True}
     docs = await db.rides.find(query, {"_id": 0}).sort("departure_at", 1).to_list(500)
 
-    a, b = (from_lng, from_lat), (to_lng, to_lat)
-    my_route = await road_route(a, b)
-    mine_line = [a, *resample([tuple(c) for c in my_route["geometry"]] or [a, b], 200), b]
-    min_shared = min(5.0, 0.5 * sum(haversine_km(p, q) for p, q in zip(mine_line, mine_line[1:])))
+    mine_line = np.array([a, *resample(my_route["geometry"] or [a, b], 200), b], dtype=float)
+    mine_km = running_km(mine_line).tolist()
+    min_shared = min(5.0, 0.5 * mine_km[-1])
     hits: list[tuple[Ride, float, float, bool, float | None]] = []
     for d in docs:
         ride = Ride(**d)
@@ -253,12 +246,11 @@ async def search_rides(
         end_pt = (ride.destination.point.lng, ride.destination.point.lat)
         line = resample([tuple(c) for c in ride.route.geometry] or [start_pt, end_pt], 200)
         line = [start_pt, *line, end_pt]
-        ia, da = _nearest(a, line)
-        ib, db_ = _nearest(b, line)
+        (ia, ib), (da, db_) = (x.tolist() for x in nearest_each([a, b], line))
         if da > from_radius_km or db_ > to_radius_km or ia >= ib:
-            shared = _shared_km(resample(line, 100), mine_line)
+            shared = _shared_km(resample(line, 100), mine_line, mine_km)
             if shared > 0 and shared >= min_shared:
-                off_start, off_end = _nearest(start_pt, mine_line)[1], _nearest(end_pt, mine_line)[1]
+                off_start, off_end = nearest(start_pt, mine_line)[1], nearest(end_pt, mine_line)[1]
                 hits.append((ride, round(off_start, 2), round(off_end, 2), True, round(shared, 1)))
             continue
         # "On the way" = you get on / off partway along the route, not just near its start / end.
@@ -275,6 +267,7 @@ async def search_rides(
     }
     out = []
     for ride, fk, tk, ow, shared in hits:
+        ride.route.geometry = []  # large, and the result list draws no road; GET /rides/{id} has it
         cost, basis = share_cost(ride, seats)
         req = mine.get(ride.id)
         out.append(RideSearchResult(ride=ride, from_km=fk, to_km=tk, on_the_way=ow, part_of_route=shared is not None, shared_km=shared, share_cost_per_seat=cost, cost_basis=basis,

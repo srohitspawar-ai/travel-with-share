@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI, APIRouter
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 import os
 import logging
 from pathlib import Path
@@ -79,6 +80,7 @@ app.include_router(clerk_router)  # /api/clerk/config and /api/__clerk/*
 # Include the router in the main app
 app.include_router(api_router)
 
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,

@@ -51,11 +51,12 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("updated_at", ASCENDING)], name="stale_ttl", expireAfterSeconds=3600),  # positions are not kept
     ],
     "goods_carriers": [IndexModel([("user_id", ASCENDING)], name="user", unique=True)],
-    "goods_trips": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("status", ASCENDING), ("departure_at", ASCENDING)], name="status_departure")],
+    "goods_trips": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("status", ASCENDING), ("departure_at", ASCENDING)], name="status_departure"), IndexModel([("carrier_id", ASCENDING), ("departure_at", DESCENDING)], name="carrier_departure")],
     "parcels": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),
         IndexModel([("sender_id", ASCENDING), ("created_at", DESCENDING)], name="sender"),
         IndexModel([("carrier_id", ASCENDING), ("created_at", DESCENDING)], name="carrier"),
+        IndexModel([("trip_id", ASCENDING), ("status", ASCENDING)], name="trip_status"),
     ],
     "ride_codes": [IndexModel([("connection_id", ASCENDING)], name="conn", unique=True)],
     "trip_shares": [
@@ -70,6 +71,7 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("requester_id", ASCENDING), ("updated_at", DESCENDING)], name="requester_updated"),
         IndexModel([("from_ride.id", ASCENDING), ("status", ASCENDING)], name="from_ride_status"),
         IndexModel([("to_ride.id", ASCENDING), ("status", ASCENDING)], name="to_ride_status"),
+        IndexModel([("vehicle_ride_id", ASCENDING), ("status", ASCENDING)], name="vehicle_status"),
     ],
 }
 
