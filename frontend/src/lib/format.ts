@@ -110,13 +110,31 @@ export const CONNECTION_STATUS_LABELS: Record<ConnectionStatus, string> = {
   confirmed: "Confirmed",
 };
 
+/** Indian mobile: 10 digits starting 6 to 9, with or without 0 or +91 in front. */
+export const isMobile = (text: string) => /^(?:\+?91|0)?[6-9]\d{9}$/.test(text.replace(/[\s-]/g, ""));
+export const MOBILE_HINT = "Enter a 10-digit mobile number";
+
+const FIELD_NAMES: Record<string, string> = {
+  what: "what you are sending", weight_kg: "the weight", value: "the parcel value", photo: "the photo", name: "the name", sender_name: "your name",
+  receiver_name: "the receiver's name", vehicle_number: "the truck number", space_kg: "the free space", price: "the price", note: "the note", code: "the 4-digit code", reason: "what happened",
+};
+
+/** The server's checks speak to programmers ("String should match pattern..."): say it in plain words. */
+function plainFieldError(e: { msg?: string; loc?: (string | number)[] }): string | null {
+  const msg = e.msg ?? "";
+  if (msg.startsWith("Value error, ")) return msg.slice(13); // already written for people
+  const field = String(e.loc?.at(-1) ?? "");
+  if (field.includes("phone")) return `${field.startsWith("receiver") ? "Receiver's number" : "Your number"}: ${MOBILE_HINT.toLowerCase()}`;
+  return FIELD_NAMES[field] ? `Please check ${FIELD_NAMES[field]}` : null;
+}
+
 export function errorMessage(err: unknown, fallback = "Something went wrong"): string {
   if (err instanceof ApiError) {
     const body = err.body as { detail?: unknown } | null;
     if (typeof body?.detail === "string") return body.detail;
     if (Array.isArray(body?.detail) && body.detail.length) {
-      const first = body.detail[0] as { msg?: string };
-      if (first?.msg) return first.msg.replace(/^Value error, /, "");
+      const plain = plainFieldError(body.detail[0] as { msg?: string; loc?: (string | number)[] });
+      return plain ?? (fallback === "Something went wrong" ? "Please check the details and try again" : fallback);
     }
     if (err.status === 401) return "Please sign in again";
   }
