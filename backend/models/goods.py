@@ -153,6 +153,7 @@ class Parcel(ParcelSummary):
     pickup_code: Optional[str] = None  # sender only
     delivery_code: Optional[str] = None  # sender only, who passes it to the receiver
     position: Optional[Position] = None
+    position_at: Optional[datetime] = None
     rated: bool = False
 
 

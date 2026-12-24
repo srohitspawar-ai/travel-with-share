@@ -41,10 +41,11 @@ export default function Goods() {
           {parcels.isError && <p className="text-sm text-rose-300">Could not load your parcels.</p>}
           {parcels.data && active.length === 0 && <p data-testid="no-active-parcels" className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-sm text-slate-300">No active parcels.</p>}
           {active.map((p) => (
-            <Link key={p.id} to={`/goods/parcels/${p.id}`} data-testid={`parcel-row-${p.id}`} className="block space-y-1 rounded-2xl border border-slate-800 bg-[#111827] p-4 hover:border-slate-600">
+            <Link key={p.id} to={`/goods/parcels/${p.id}${p.mine && p.status === "picked" ? "?map=1" : ""}`} data-testid={`parcel-row-${p.id}`} className="block space-y-1 rounded-2xl border border-slate-800 bg-[#111827] p-4 hover:border-slate-600">
               <p className="flex justify-between gap-2 text-sm font-semibold text-white">{p.what} <span className="shrink-0 text-emerald-300">{PARCEL_STATUS[p.status]}</span></p>
               <p className="text-xs text-slate-400">{p.from_label.split(",")[0]} → {p.to_label.split(",")[0]} · {formatDeparture(p.departure_at)}</p>
               <p className="text-xs text-slate-400">{p.mine ? "Carried by" : "Sent by"} {p.other_name}</p>
+              {p.mine && p.status === "picked" && <p className="pt-1 text-sm font-semibold text-emerald-300">See where it is on the map →</p>}
             </Link>
           ))}
           <Link to="/my-rides?type=goods&when=past" data-testid="past-parcels-link" className="block py-2 text-center text-sm text-sky-300">See finished parcels →</Link>
