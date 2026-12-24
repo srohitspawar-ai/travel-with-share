@@ -34,9 +34,10 @@ export default function TruckTracker() {
     if (!on || !navigator.geolocation) return;
     let last: { lat: number; lng: number; at: number } | null = null;
     let sentAt = 0;
+    let ended = false; // after Stop, late answers from the phone are ignored
     const send = () => {
       // Older than this and the phone has lost its position: the sender then sees "Last seen", not "Live".
-      if (!last || Date.now() - last.at > STILL_HERE || Date.now() - sentAt < MIN_GAP) return;
+      if (ended || !last || Date.now() - last.at > STILL_HERE || Date.now() - sentAt < MIN_GAP) return;
       sentAt = Date.now();
       apiPost("/goods/location", { lat: last.lat, lng: last.lng }).catch(() => {});
     };
@@ -48,10 +49,12 @@ export default function TruckTracker() {
     const failed = (e: GeolocationPositionError) => e.code === e.PERMISSION_DENIED && setDenied(true);
     const watch = navigator.geolocation.watchPosition(got, failed, { enableHighAccuracy: true });
     // A parked truck may give no new readings, so ask again to show it is still there.
-    const timer = setInterval(() => navigator.geolocation.getCurrentPosition(got, send, { enableHighAccuracy: true, maximumAge: 10_000, timeout: 8_000 }), SEND_EVERY);
+    const timer = setInterval(() => {
+      send();
+      navigator.geolocation.getCurrentPosition(got, () => {}, { enableHighAccuracy: true, maximumAge: 10_000, timeout: 12_000 });
+    }, SEND_EVERY);
 
     let lock: WakeLockSentinel | null = null;
-    let ended = false;
     const keepScreenOn = () => {
       if (document.visibilityState !== "visible" || !("wakeLock" in navigator)) return;
       navigator.wakeLock.request("screen").then(
