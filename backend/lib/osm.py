@@ -26,6 +26,8 @@ USER_AGENT = "TravelWithShare/1.0 (ride-sharing app)"
 _client = httpx.AsyncClient(timeout=10, headers={"User-Agent": USER_AGENT})
 _nominatim_lock = asyncio.Lock()
 _last_nominatim = 0.0
+PHOTON_URL = os.environ.get("PHOTON_URL") or "https://photon.komoot.io/api"
+INDIA_BOX = "68,6,98,37"
 _cache: "OrderedDict[str, Any]" = OrderedDict()
 _CACHE_MAX = 500
 
@@ -107,7 +109,7 @@ async def search_places(q: str, near: Optional[tuple[float, float]] = None, limi
         except (geoapify.GeoapifyError, httpx.HTTPError, ValueError, KeyError) as exc:
             # Log the type only: the exception text can contain the URL with the key.
             logger.warning("Geoapify search failed, using OpenStreetMap: %s", type(exc).__name__)
-    params: dict = {"q": q, "limit": limit, "addressdetails": 0}
+    params: dict = {"q": q, "limit": limit, "addressdetails": 0, "countrycodes": "in"}
     if near:
         lng, lat = near
         # Bias (not restrict) results to ~50 km around the user.
@@ -123,6 +125,47 @@ async def search_places(q: str, near: Optional[tuple[float, float]] = None, limi
         }
         for r in rows
     ]
+
+
+async def _photon(q: str, near: Optional[tuple[float, float]], limit: int) -> list[dict]:
+    """OpenStreetMap search made for typing (Nominatim does not allow a request per letter)."""
+    params: dict = {"q": q, "limit": limit, "lang": "en", "bbox": INDIA_BOX}
+    if near:
+        params["lon"], params["lat"] = near
+    res = await _client.get(PHOTON_URL, params=params, timeout=5)
+    if res.status_code != 200:
+        raise UpstreamError(f"suggestions unavailable ({res.status_code})")
+    out = []
+    for f in res.json().get("features", []):
+        p, (lng, lat) = f["properties"], f["geometry"]["coordinates"]
+        if p.get("countrycode", "IN") != "IN":
+            continue
+        parts = [p.get("name") or p.get("street"), p.get("street"), p.get("locality") or p.get("district"), p.get("city"), p.get("state")]
+        parts = list(dict.fromkeys(x for x in parts if x))
+        if parts:
+            out.append({"label": ", ".join(parts), "name": parts[0], "lat": float(lat), "lng": float(lng), "place_type": infer_place_type(p.get("osm_key", ""), p.get("osm_value", ""))})
+    return out
+
+
+async def suggest_places(q: str, near: Optional[tuple[float, float]] = None, limit: int = 6) -> list[dict]:
+    """Suggestions while typing. Never raises: no answer just means no suggestions."""
+    if near:
+        near = (round(near[0], 2), round(near[1], 2))  # about 1 km, so nearby people share cached answers
+    key = f"suggest:{q.lower()}:{near}"
+    cached = _cache_get(key)
+    if cached is not None:
+        return cached
+    sources = ([geoapify.search_places] if geoapify.enabled() else []) + [_photon]
+    for source in sources:
+        try:
+            out = await source(q, near, limit)
+        except (UpstreamError, geoapify.GeoapifyError, httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+            logger.warning("Suggestions failed: %s", type(exc).__name__)  # type only: the text can hold the key
+            continue
+        if out:
+            _cache_put(key, out)
+            return out
+    return []
 
 
 async def reverse_place(lat: float, lng: float) -> dict:

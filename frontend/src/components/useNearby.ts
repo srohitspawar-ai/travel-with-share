@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { apiGet } from "@/lib/api";
+import { ApiError, apiGet } from "@/lib/api";
 import { errorMessage } from "@/lib/format";
 import { nearbyDirect } from "@/lib/nearbyDirect";
 import type { NearbyPlace, Place, PlaceType } from "@/lib/types";
 
 export const NEARBY = {
-  airport: { plural: "airports", radiusKm: 100 },
+  airport: { plural: "airports", radiusKm: 250 },
   railway: { plural: "railway stations", radiusKm: 30 },
   bus_stop: { plural: "bus stops", radiusKm: 10 },
 } as const;
@@ -62,7 +62,9 @@ export function useNearby(value: Place | null, onChange: (p: Place) => void) {
     list: current && !search.isPending && current.type === value?.place_type ? current : null,
     loading: search.isPending,
     message: search.isError
-      ? errorMessage(search.error, "Could not search nearby")
+      ? search.error instanceof ApiError
+        ? errorMessage(search.error, "Could not search nearby")
+        : search.error.message
       : search.data?.items.length === 0 && asked
         ? `No ${NEARBY[asked.type].plural} found within ${NEARBY[asked.type].radiusKm} km.`
         : null,

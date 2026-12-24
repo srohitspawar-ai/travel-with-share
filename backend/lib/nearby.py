@@ -1,6 +1,6 @@
 """Airports, railway stations and bus stops around a point, best choice first.
 
-OpenStreetMap (Overpass) is the main source. Geoapify is the backup when GEOAPIFY_API_KEY is set.
+Airports come from the built-in list (lib/airports.py). For the rest, OpenStreetMap (Overpass) is the main source. Geoapify is the backup when GEOAPIFY_API_KEY is set.
 """
 
 import logging
@@ -8,7 +8,7 @@ import os
 
 import httpx
 
-from lib import geoapify
+from lib import airports, geoapify
 from lib.geo import haversine_km
 
 logger = logging.getLogger(__name__)
@@ -67,6 +67,8 @@ def parse(kind: str, lat: float, lng: float, elements: list[dict]) -> list[dict]
 
 
 async def nearby_places(kind: str, lat: float, lng: float) -> list[dict]:
+    if kind == "airport":
+        return airports.nearest(lat, lng)
     key = f"{kind}:{lat:.3f}:{lng:.3f}"
     if key in _cache:
         return _cache[key]

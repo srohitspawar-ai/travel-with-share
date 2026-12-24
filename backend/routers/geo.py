@@ -8,7 +8,8 @@ from pydantic import BaseModel
 from clerk_auth import require_user
 from lib import gmaps
 from lib.nearby import NearbyError, nearby_places
-from lib.osm import UpstreamError, reverse_place, road_route, search_places
+from lib.airports import add_airports
+from lib.osm import UpstreamError, reverse_place, road_route, search_places, suggest_places
 from models.rides import PlaceType, RouteInfo
 
 router = APIRouter(prefix="/geo", tags=["geo"])
@@ -40,9 +41,21 @@ async def search(
 ):
     try:
         near = (lng, lat) if lat is not None and lng is not None else None
-        return await search_places(q.strip(), near)
+        return add_airports(q, await search_places(q.strip(), near), near)
     except (UpstreamError, Exception) as exc:  # upstream down / rate limited
         raise HTTPException(status_code=503, detail=f"Place search is temporarily unavailable: {exc}")
+
+
+@router.get("/suggest", response_model=list[PlaceResult])
+async def suggest(
+    q: str = Query(min_length=2, max_length=200),
+    lat: Optional[float] = Query(default=None, ge=-90, le=90),
+    lng: Optional[float] = Query(default=None, ge=-180, le=180),
+    _user: dict = Depends(require_user),
+):
+    """Suggestions while the person types."""
+    near = (lng, lat) if lat is not None and lng is not None else None
+    return add_airports(q, await suggest_places(q.strip(), near), near)
 
 
 class NearbyPlace(PlaceResult):
