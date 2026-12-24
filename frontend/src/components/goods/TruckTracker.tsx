@@ -5,6 +5,7 @@ import { apiGet, apiPost } from "@/lib/api";
 import type { ParcelSummary } from "@/lib/goods";
 
 const SEND_EVERY = 15_000; // checked this often, even when parked
+const STILL_HERE = 180_000; // a parked phone may report nothing new for this long
 const MIN_GAP = 10_000; // and never sent more often than this
 const OFF_KEY = "truck-tracker-off";
 
@@ -34,8 +35,8 @@ export default function TruckTracker() {
     let last: { lat: number; lng: number; at: number } | null = null;
     let sentAt = 0;
     const send = () => {
-      // Only a position the phone gave in the last minute: never an old one shown as live.
-      if (!last || Date.now() - last.at > 60_000 || Date.now() - sentAt < MIN_GAP) return;
+      // Older than this and the phone has lost its position: the sender then sees "Last seen", not "Live".
+      if (!last || Date.now() - last.at > STILL_HERE || Date.now() - sentAt < MIN_GAP) return;
       sentAt = Date.now();
       apiPost("/goods/location", { lat: last.lat, lng: last.lng }).catch(() => {});
     };
@@ -47,7 +48,7 @@ export default function TruckTracker() {
     const failed = (e: GeolocationPositionError) => e.code === e.PERMISSION_DENIED && setDenied(true);
     const watch = navigator.geolocation.watchPosition(got, failed, { enableHighAccuracy: true });
     // A parked truck may give no new readings, so ask again to show it is still there.
-    const timer = setInterval(() => navigator.geolocation.getCurrentPosition(got, () => {}, { enableHighAccuracy: true, maximumAge: 10_000, timeout: 12_000 }), SEND_EVERY);
+    const timer = setInterval(() => navigator.geolocation.getCurrentPosition(got, send, { enableHighAccuracy: true, maximumAge: 10_000, timeout: 8_000 }), SEND_EVERY);
 
     let lock: WakeLockSentinel | null = null;
     let ended = false;
