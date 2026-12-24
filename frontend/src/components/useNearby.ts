@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ApiError, apiGet } from "@/lib/api";
 import { errorMessage } from "@/lib/format";
@@ -20,10 +20,18 @@ export function samePoint(p: NearbyPlace, place: Place | null) {
 
 const toPlace = (p: NearbyPlace): Place => ({ label: p.name, place_type: p.place_type, point: { lat: p.lat, lng: p.lng } });
 
-/** Lists the airports / stations / bus stops near a place and selects the best one. */
+const at = (p: Place | null) => (p ? `${p.point.lat},${p.point.lng}` : "");
+
+/** Lists the airports / stations / bus stops near a place. Nothing is selected until the person taps one. */
 export function useNearby(value: Place | null, onChange: (p: Place) => void) {
-  // `around` is the place the person started from, so switching type does not drift from it.
-  const [found, setFound] = useState<{ type: NearbyType; around: Place; items: NearbyPlace[] } | null>(null);
+  const latest = useRef(value);
+  useEffect(() => {
+    latest.current = value;
+  }, [value]);
+  // `shownFor` is what the field held when the list opened: the list closes once that changes.
+  const [found, setFound] = useState<{ type: NearbyType; around: Place; items: NearbyPlace[]; shownFor: string } | null>(null);
+  // The place the person started from, so trying another type does not drift from it.
+  const [origin, setOrigin] = useState<{ around: Place; picked: string } | null>(null);
   const search = useMutation({
     mutationFn: async ({ type, around }: { type: NearbyType; around: () => Promise<Place> }) => {
       const center = await around();
@@ -33,33 +41,32 @@ export function useNearby(value: Place | null, onChange: (p: Place) => void) {
       return { type, around: center, items };
     },
   });
-  // Stale once the field holds something else (cleared, swapped or searched again).
-  const current = found && found.items.some((p) => samePoint(p, value)) ? found : null;
 
   const find = (type: NearbyType, around: () => Promise<Place>) => {
+    setFound(null);
     search.reset();
-    search.mutate(
-      { type, around },
-      {
-        onSuccess: (r) => {
-          setFound(r);
-          if (r.items.length) onChange(toPlace(r.items[0]));
-        },
-      },
-    );
+    search.mutate({ type, around }, { onSuccess: (r) => setFound({ ...r, shownFor: at(latest.current) }) });
+  };
+  const reset = () => {
+    search.reset();
+    setFound(null);
   };
 
   const asked = search.variables;
+  const list = found && found.items.length > 0 && !search.isPending && found.shownFor === at(value) ? found : null;
   return {
     find,
-    around: current?.around ?? value,
+    around: origin && origin.picked === at(value) ? origin.around : value,
     asked: search.isPending ? asked?.type : undefined,
-    choose: (i: number) => current && onChange(toPlace(current.items[i])),
-    reset: () => {
-      search.reset();
-      setFound(null);
+    choose: (i: number) => {
+      if (!list) return;
+      const place = toPlace(list.items[i]);
+      setOrigin({ around: list.around, picked: at(place) });
+      reset();
+      onChange(place);
     },
-    list: current && !search.isPending && current.type === value?.place_type ? current : null,
+    reset,
+    list,
     loading: search.isPending,
     message: search.isError
       ? search.error instanceof ApiError
