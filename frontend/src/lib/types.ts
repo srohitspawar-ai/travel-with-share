@@ -205,6 +205,8 @@ export interface Connection {
   party_size: number;
   seat_price?: number | null;
   rated_by: string[];
+  /** How the shared ride ended; null while it is still on. */
+  outcome?: "completed" | "cancelled" | null;
   currency: string;
   created_at: string;
   updated_at: string;
