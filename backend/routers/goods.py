@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from clerk_auth import require_user
 from lib.blocks import blocked_ids
 from lib.db import db
-from lib.geo import nearest, resample
+from lib.geo import haversine_km, nearest, resample
 from lib.notify import notify
 from lib.osm import road_route
 from lib.profiles import rating_summaries
@@ -52,6 +52,26 @@ def _on_route(trip: dict, start: Optional[dict], end: Optional[dict]) -> bool:
             return False
         at.append(index)
     return len(at) < 2 or at[0] < at[1]
+
+
+def _arrived(trip: dict) -> bool:
+    """Past the arrival time, with two hours for traffic and loading."""
+    minutes = trip.get("duration_min")
+    if minutes is None:  # published before the driving time was saved
+        a, b = trip["pickup"]["point"], trip["destination"]["point"]
+        minutes = haversine_km((a["lng"], a["lat"]), (b["lng"], b["lat"])) * 1.3 / 40 * 60
+    return as_utc(trip["departure_at"]) + timedelta(minutes=minutes, hours=2) < utcnow()
+
+
+async def _drop_missed(uid: str) -> None:
+    """Requests nobody answered, and accepted parcels never handed over, end once the trip is well past."""
+    now = utcnow()
+    await db.parcels.update_many(
+        {"$and": [{"$or": [{"sender_id": uid}, {"carrier_id": uid}]},
+                  {"$or": [{"status": "requested", "departure_at": {"$lt": now - timedelta(hours=3)}},
+                           {"status": "accepted", "departure_at": {"$lt": now - timedelta(hours=24)}}]}]},
+        {"$set": {"status": "cancelled"}},
+    )
 
 
 def _photo(value: str) -> str:
@@ -166,7 +186,7 @@ async def publish(body: TripCreate, user: dict = Depends(require_user)):
     if await db.goods_trips.count_documents({"carrier_id": uid, "status": "open", "departure_at": {"$gt": utcnow()}}) >= 5:
         raise HTTPException(status_code=409, detail="You already have 5 upcoming trips")
     route = await road_route((body.pickup.point.lng, body.pickup.point.lat), (body.destination.point.lng, body.destination.point.lat))
-    doc = {**body.model_dump(), "route": route["geometry"], "id": str(uuid.uuid4()), "carrier_id": uid, "carrier_name": carrier["name"],
+    doc = {**body.model_dump(), "route": route["geometry"], "duration_min": route["duration_min"], "id": str(uuid.uuid4()), "carrier_id": uid, "carrier_name": carrier["name"],
            "vehicle_kind": carrier["vehicle_kind"], "free_kg": body.space_kg, "status": "open"}
     await db.goods_trips.insert_one(dict(doc))
     return Trip(**doc, verified=carrier["status"] == "approved")
@@ -207,7 +227,8 @@ async def open_trips(
 async def my_trips(all: bool = False, user: dict = Depends(require_user)):
     query = {"carrier_id": user["user_id"]} if all else {"carrier_id": user["user_id"], "status": "open"}
     docs = await db.goods_trips.find(query, {"_id": 0, "route": 0}).sort("departure_at", -1).to_list(20)
-    return await _with_ratings(docs)
+    busy = set(await db.parcels.distinct("trip_id", {"carrier_id": user["user_id"], "status": {"$in": ["accepted", "picked"]}}))
+    return await _with_ratings([{**d, "over": d["id"] not in busy and _arrived(d)} for d in docs])
 
 
 @router.delete("/trips/{trip_id}", status_code=204)
@@ -266,6 +287,7 @@ def _summary(d: dict, uid: str) -> ParcelSummary:
 @router.get("/parcels", response_model=list[ParcelSummary])
 async def my_parcels(user: dict = Depends(require_user)):
     uid = user["user_id"]
+    await _drop_missed(uid)
     docs = await db.parcels.find({"$or": [{"sender_id": uid}, {"carrier_id": uid}]}, NO_PHOTOS).sort("created_at", -1).to_list(50)
     return [_summary(d, uid) for d in docs]
 

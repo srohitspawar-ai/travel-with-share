@@ -90,6 +90,7 @@ class Trip(BaseModel):
     free_kg: int
     price: float
     note: str = ""
+    over: bool = False  # it should have arrived by now, and nothing is on board
     verified: bool = False  # the admin has checked the carrier's documents
     status: Literal["open", "cancelled"] = "open"
     rating: Optional[float] = None

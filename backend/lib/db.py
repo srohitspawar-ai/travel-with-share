@@ -11,7 +11,8 @@ from pymongo import ASCENDING, DESCENDING, GEOSPHERE, IndexModel
 load_dotenv(Path(__file__).parent.parent / ".env")
 
 mongo_url = os.environ["MONGO_URL"]
-client = AsyncIOMotorClient(mongo_url)
+# tz_aware: dates come back marked as UTC. Without it the website reads them as local time (5:30 off in India).
+client = AsyncIOMotorClient(mongo_url, tz_aware=True)
 db = client[os.environ["DB_NAME"]]
 
 logger = logging.getLogger(__name__)

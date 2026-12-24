@@ -14,7 +14,7 @@ export function useMyGoods() {
   return { trips, parcels };
 }
 
-const activeTrip = (t: Trip) => t.status === "open" && new Date(t.departure_at) > new Date();
+const activeTrip = (t: Trip) => t.status === "open" && !t.over;
 const activeParcel = (p: ParcelSummary) => p.status === "requested" || p.status === "accepted" || p.status === "picked";
 
 export function splitGoods(trips: Trip[], parcels: ParcelSummary[], past: boolean) {
@@ -47,7 +47,7 @@ export default function MyGoods({ past }: { past: boolean }) {
             <div key={t.id} className={CARD}>
               <p className="flex justify-between gap-2 text-sm font-semibold text-white">
                 {t.pickup.label.split(",")[0]} → {t.destination.label.split(",")[0]}
-                <span className="shrink-0 text-emerald-300">{t.status === "cancelled" ? "Cancelled" : new Date(t.departure_at) < new Date() ? "Finished" : "Open"}</span>
+                <span className="shrink-0 text-emerald-300">{t.status === "cancelled" ? "Cancelled" : t.over ? "Finished" : new Date(t.departure_at) < new Date() ? "On the way" : "Open"}</span>
               </p>
               <p className="text-xs text-slate-400">{formatDeparture(t.departure_at)} · {t.free_kg} of {t.space_kg} kg free · {formatMoney(t.price, "INR")}</p>
               <Link to="/goods?tab=carry" className="inline-block pt-1 text-sm text-sky-300">See who wants to send →</Link>
