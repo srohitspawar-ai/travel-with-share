@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import SendTab from "@/components/goods/SendTab";
 import CarrierTab from "@/components/goods/CarrierTab";
+import { activeParcel } from "@/components/goods/MyGoods";
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatDeparture } from "@/lib/format";
@@ -15,6 +16,8 @@ export default function Goods() {
   const [tab, setTab] = useState<string>(params.get("tab") ?? "send");
   const me = useQuery({ queryKey: ["goods", "me"], queryFn: () => apiGet<GoodsMe>("/goods/me"), refetchInterval: 30_000 });
   const parcels = useQuery({ queryKey: ["goods", "parcels"], queryFn: () => apiGet<ParcelSummary[]>("/goods/parcels"), refetchInterval: 15_000 });
+  // Delivered, refused and cancelled parcels are only in My rides > Past.
+  const active = parcels.data?.filter(activeParcel) ?? [];
   const waiting = parcels.data?.filter((p) => !p.mine && p.status === "requested").length ?? 0;
   return (
     <div className="space-y-4" data-testid="goods-page">
@@ -35,14 +38,16 @@ export default function Goods() {
       {tab === "carry" && me.data && <CarrierTab carrier={me.data.carrier} />}
       {tab === "mine" && (
         <div className="space-y-2">
-          {parcels.data?.length === 0 && <p className="text-sm text-slate-400">No parcels yet.</p>}
-          {parcels.data?.map((p) => (
+          {parcels.isError && <p className="text-sm text-rose-300">Could not load your parcels.</p>}
+          {parcels.data && active.length === 0 && <p data-testid="no-active-parcels" className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-sm text-slate-300">No active parcels.</p>}
+          {active.map((p) => (
             <Link key={p.id} to={`/goods/parcels/${p.id}`} data-testid={`parcel-row-${p.id}`} className="block space-y-1 rounded-2xl border border-slate-800 bg-[#111827] p-4 hover:border-slate-600">
               <p className="flex justify-between gap-2 text-sm font-semibold text-white">{p.what} <span className="shrink-0 text-emerald-300">{PARCEL_STATUS[p.status]}</span></p>
               <p className="text-xs text-slate-400">{p.from_label.split(",")[0]} → {p.to_label.split(",")[0]} · {formatDeparture(p.departure_at)}</p>
               <p className="text-xs text-slate-400">{p.mine ? "Carried by" : "Sent by"} {p.other_name}</p>
             </Link>
           ))}
+          <Link to="/my-rides?type=goods&when=past" data-testid="past-parcels-link" className="block py-2 text-center text-sm text-sky-300">See finished parcels →</Link>
         </div>
       )}
     </div>

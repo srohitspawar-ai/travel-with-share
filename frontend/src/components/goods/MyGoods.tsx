@@ -16,7 +16,7 @@ export function useMyGoods() {
 }
 
 const activeTrip = (t: Trip) => t.status === "open" && !t.over;
-const activeParcel = (p: ParcelSummary) => p.status === "requested" || p.status === "accepted" || p.status === "picked";
+export const activeParcel = (p: ParcelSummary) => p.status === "requested" || p.status === "accepted" || p.status === "picked";
 
 export function splitGoods(trips: Trip[], parcels: ParcelSummary[], past: boolean) {
   return { trips: trips.filter((t) => activeTrip(t) !== past), parcels: parcels.filter((p) => activeParcel(p) !== past) };
