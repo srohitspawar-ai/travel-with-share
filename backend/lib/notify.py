@@ -8,7 +8,7 @@ from lib.autoclose import close_old_rides
 from lib.blocks import blocked_ids
 from lib.db import db
 from lib.matching import breakdown, radius_query
-from models.rides import Notification, Ride, utcnow
+from models.rides import Notification, Ride, utcnow, not_started
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +51,7 @@ async def announce_matches(ride: Ride) -> int:
     from datetime import timedelta
 
     window = timedelta(minutes=ride.preferences.time_window_min)
-    query = radius_query(ride, ride.preferences, ride.owner_id, max(ride.departure_at - window, now - timedelta(minutes=30)), ride.departure_at + window)
+    query = radius_query(ride, ride.preferences, ride.owner_id, max(ride.departure_at - window, not_started()), ride.departure_at + window)
     query["visible_from"] = {"$not": {"$gt": now}}
     docs = await db.rides.find(query, {"_id": 0}).limit(100).to_list(100)
     count = 0

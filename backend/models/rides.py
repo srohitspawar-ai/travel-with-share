@@ -1,7 +1,7 @@
 """Ride + matching + connection models. Mirrored by hand in frontend/src/lib/types.ts."""
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -182,6 +182,11 @@ class Match(BaseModel):
     breakdown: MatchBreakdown
     connection_id: Optional[str] = None
     connection_status: Optional[ConnectionStatus] = None
+
+
+def not_started() -> datetime:
+    """Rides leaving after this can still be found and joined. The leaving minute itself counts as not started."""
+    return utcnow() - timedelta(minutes=1)
 
 
 class RideSummary(BaseModel):

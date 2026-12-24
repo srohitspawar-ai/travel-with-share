@@ -42,6 +42,7 @@ from models.rides import (
     RideSummary,
     RouteInfo,
     as_utc,
+    not_started,
     utcnow,
 )
 from routers.rides import OPEN_STATUSES, get_ride_or_404
@@ -165,6 +166,8 @@ async def _create(mine: Ride, theirs: Ride, user_id: str, message: str | None) -
         raise HTTPException(status_code=409, detail=JOINED)
     if mine.status != "active" or theirs.status != "active" or theirs.seats_available < 1:
         raise HTTPException(status_code=409, detail="One of these rides is no longer open")
+    if theirs.departure_at < not_started():
+        raise HTTPException(status_code=409, detail="This ride has already started")
     if not pair_allowed(mine.participation, theirs.participation):
         raise HTTPException(
             status_code=400,
