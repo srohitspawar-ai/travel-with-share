@@ -12,6 +12,7 @@ import MyGoods from "@/components/goods/MyGoods";
 import { VehicleCheck, VerifiedBadge } from "@/components/goods/Checks";
 import ReviewsButton from "@/components/Reviews";
 import { apiGet, apiPost } from "@/lib/api";
+import { km } from "@/lib/nearbyDirect";
 import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
 import { BANNED, MAX_VALUE, VEHICLE_KINDS, type ParcelSummary, type Trip } from "@/lib/goods";
 import type { Place } from "@/lib/types";
@@ -68,6 +69,15 @@ export default function SendTab() {
   // Vehicles are listed only for a searched route, never to everyone.
   const qs = from && to ? `from_lat=${from.point.lat}&from_lng=${from.point.lng}&to_lat=${to.point.lat}&to_lng=${to.point.lng}` : "";
   const q = useQuery({ queryKey: ["goods", "trips", qs], queryFn: () => apiGet<Trip[]>(`/goods/trips?${qs}`), enabled: !!qs, refetchInterval: 30_000 });
+  // Nothing found: maybe the vehicle goes to another village with the same name.
+  const names = from && to ? `&from_name=${encodeURIComponent(from.label)}&to_name=${encodeURIComponent(to.label)}` : "";
+  const same = useQuery({
+    queryKey: ["goods", "same-name", qs],
+    queryFn: () => apiGet<{ pickup: Place; destination: Place }[]>(`/goods/trips/same-name?${qs}${names}`),
+    enabled: !!qs && q.data?.length === 0,
+    refetchInterval: 30_000,
+  });
+  const others = q.data?.length === 0 ? (same.data ?? []) : [];
   return (
     <div className="space-y-3">
       <div className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
@@ -80,7 +90,22 @@ export default function SendTab() {
       {qs && q.isPending && <div className="h-32 animate-pulse rounded-2xl bg-slate-900" />}
       {q.data && q.data.length > 0 && <h2 className="font-heading text-sm font-semibold uppercase tracking-wide text-slate-400">Vehicles with space</h2>}
       {q.isError && <p className="text-sm text-rose-300">Could not load the trips.</p>}
-      {q.data?.length === 0 && <p data-testid="goods-no-trips" className="text-sm text-slate-400">No goods vehicle on this route yet. Some villages have the same name, so check that From and To show the right district.</p>}
+      {from && to && others.length > 0 && (
+        <div data-testid="goods-same-name" className="space-y-2 rounded-2xl border-2 border-amber-500/60 bg-amber-500/10 p-4">
+          <p className="font-heading font-bold text-amber-100">Did you mean another place with this name?</p>
+          <p className="text-sm text-slate-300">There is a vehicle, but it goes to a different one.</p>
+          {others.map((o, i) => (
+            <div key={i} className="space-y-2 rounded-xl bg-slate-900 p-3">
+              <p className="text-sm text-white">{o.pickup.label.split(",")[0]} → <b>{o.destination.label}</b></p>
+              <p className="text-xs text-slate-400">
+                {Math.round(km(o.pickup.point.lat, o.pickup.point.lng, o.destination.point.lat, o.destination.point.lng))} km trip · {Math.round(km(to.point.lat, to.point.lng, o.destination.point.lat, o.destination.point.lng))} km away from the {to.label.split(",")[0]} you chose
+              </p>
+              <Button data-testid={`goods-use-place-${i}`} onClick={() => { setFrom(o.pickup); setTo(o.destination); }} className="h-11 w-full bg-amber-500 font-bold text-slate-950 hover:bg-amber-400">Yes, use this place</Button>
+            </div>
+          ))}
+        </div>
+      )}
+      {q.data?.length === 0 && !others.length && <p data-testid="goods-no-trips" className="text-sm text-slate-400">No goods vehicle on this route yet. Some villages have the same name, so check that From and To show the right district.</p>}
       {q.data?.map((t) => (
         <div key={t.id} data-testid={`goods-trip-${t.id}`} className="space-y-2 rounded-2xl border border-slate-800 bg-[#111827] p-4">
           <p className="flex items-center gap-2 font-heading font-bold text-white"><Truck className="size-4 text-amber-400" /> {t.carrier_name} · {VEHICLE_KINDS[t.vehicle_kind]}</p>

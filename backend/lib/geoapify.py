@@ -72,10 +72,11 @@ async def reverse_place(lat: float, lng: float) -> Optional[dict]:
 def _full_label(r: dict) -> str:
     """Adds the district when it is missing: many villages share a name ("Loni Bk, MH, India")."""
     label = r.get("formatted", "")
-    district = (r.get("county") or r.get("state_district") or "").strip()
-    if not label or not district or district.lower() in label.lower():
-        return label
+    district = (r.get("county") or r.get("state_district") or "").removesuffix(" Subdistrict").removesuffix(" District").strip()
     parts = label.split(", ")
+    # "Pune, Pune City" says nothing new.
+    if not label or not district or district.lower() in label.lower() or parts[0].lower() in district.lower():
+        return label
     parts.insert(max(1, len(parts) - 2), district)
     return ", ".join(parts)
 

@@ -22,7 +22,7 @@ from lib.osm import road_route
 from lib.profiles import rating_summaries
 from models.goods import (
     PHOTO_PREFIX, CarrierApply, Carrier, CarrierDocs, CodeAndPhoto, Decision, DocumentCheck, GoodsMe, Parcel,
-    ParcelCreate, ParcelPhotos, ParcelSummary, Position, Reason, Trip, TripCreate, VehicleCheck,
+    ParcelCreate, ParcelPhotos, ParcelSummary, Position, Reason, RoutePlaces, Trip, TripCreate, VehicleCheck,
 )
 from models.profile import Rating, RatingCreate
 from models.rides import as_utc, utcnow
@@ -253,6 +253,35 @@ async def check_vehicle(trip_id: str, user: dict = Depends(require_user)):
     return VehicleCheck(carrier_name=c["name"], vehicle_number=c["vehicle_number"], vehicle_photo=c["vehicle_photo"], verified=c["status"] == "approved")
 
 
+async def _open_docs(uid: str) -> list[dict]:
+    hidden = [uid, *await blocked_ids(uid)]
+    return await db.goods_trips.find(
+        {"status": "open", "carrier_id": {"$nin": hidden}, "free_kg": {"$gt": 0}, "departure_at": {"$gt": utcnow() - timedelta(hours=1)}},
+        {"_id": 0},
+    ).sort("departure_at", 1).to_list(200)
+
+
+@router.get("/trips/same-name", response_model=list[RoutePlaces])
+async def same_name(
+    from_lat: float = Query(ge=-90, le=90),
+    from_lng: float = Query(ge=-180, le=180),
+    to_lat: float = Query(ge=-90, le=90),
+    to_lng: float = Query(ge=-180, le=180),
+    from_name: str = Query(min_length=2, max_length=300),
+    to_name: str = Query(min_length=2, max_length=300),
+    user: dict = Depends(require_user),
+):
+    """When a search finds nothing: vehicles between places with the same two names that are elsewhere."""
+    name = lambda label: label.split(",")[0].strip().casefold()  # noqa: E731
+    start, end = {"lat": from_lat, "lng": from_lng}, {"lat": to_lat, "lng": to_lng}
+    out: dict = {}
+    for d in await _open_docs(user["user_id"]):
+        if name(d["pickup"]["label"]) == name(from_name) and name(d["destination"]["label"]) == name(to_name) and not _on_route(d, start, end):
+            p = d["destination"]["point"]
+            out.setdefault((round(p["lat"], 1), round(p["lng"], 1)), RoutePlaces(pickup=d["pickup"], destination=d["destination"]))
+    return list(out.values())[:5]
+
+
 @router.get("/trips", response_model=list[Trip])
 async def open_trips(
     from_lat: Optional[float] = Query(default=None, ge=-90, le=90),
@@ -264,12 +293,7 @@ async def open_trips(
     """Vehicles going along the searched route. Without both places nothing is listed."""
     if None in (from_lat, from_lng, to_lat, to_lng):
         return []
-    hidden = [user["user_id"], *await blocked_ids(user["user_id"])]
-    docs = await db.goods_trips.find(
-        {"status": "open", "carrier_id": {"$nin": hidden}, "free_kg": {"$gt": 0}, "departure_at": {"$gt": utcnow() - timedelta(hours=1)}},
-        {"_id": 0},
-    ).sort("departure_at", 1).to_list(200)
-
+    docs = await _open_docs(user["user_id"])
     start, end = {"lat": from_lat, "lng": from_lng}, {"lat": to_lat, "lng": to_lng}
     gaps = [(d, _route_gap(d, start, end)) for d in docs]
     if gaps and all(gap for _, gap in gaps):
