@@ -10,7 +10,7 @@ import PhotoInput from "@/components/PhotoInput";
 import { VerifiedBadge } from "@/components/goods/Checks";
 import { apiDelete, apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
+import { errorMessage, formatDeparture, formatMoney, toLocalInputValue } from "@/lib/format";
 import { PARCEL_STATUS, VEHICLE_KINDS, type Carrier, type CarrierDocs, type ParcelSummary, type Trip, type VehicleKind } from "@/lib/goods";
 import type { Place } from "@/lib/types";
 
@@ -99,17 +99,20 @@ function DocumentsStep({ carrier, confirmed, onConfirm, onChange }: { carrier: C
   );
 }
 
+/** One hour from now, so the box is never empty (an empty one looks blank on iPhone). */
+const soon = () => toLocalInputValue(new Date(Date.now() + 3_600_000));
+
 function PublishForm({ carrier, onChange }: { carrier: Carrier; onChange: (docs: CarrierDocs) => void }) {
   const [docsOk, setDocsOk] = useState(false);
   const qc = useQueryClient();
   const [from, setFrom] = useState<Place | null>(null);
   const [to, setTo] = useState<Place | null>(null);
-  const [f, setF] = useState({ when: "", kg: "", price: "", note: "" });
+  const [f, setF] = useState({ when: soon(), kg: "", price: "", note: "" });
   const publish = useMutation({
     mutationFn: () => apiPost<Trip>("/goods/trips", { pickup: from, destination: to, departure_at: new Date(f.when).toISOString(), space_kg: Number(f.kg), price: Number(f.price), note: f.note.trim() }),
     onSuccess: () => {
       toast.success("Your free space is published");
-      setF({ when: "", kg: "", price: "", note: "" });
+      setF({ when: soon(), kg: "", price: "", note: "" });
       setDocsOk(false);
       qc.invalidateQueries({ queryKey: ["goods"] });
     },
@@ -179,7 +182,7 @@ export default function CarrierTab({ carrier }: { carrier: Carrier | null }) {
       ) : (
         <PublishForm carrier={carrier} onChange={setEditing} />
       )}
-      {trips.data?.map((t) => (
+      {trips.data?.filter((t) => !t.over).map((t) => (
         <div key={t.id} data-testid={`my-trip-${t.id}`} className={CARD}>
           <p className="text-sm text-white">{t.pickup.label.split(",")[0]} → {t.destination.label.split(",")[0]} · {formatDeparture(t.departure_at)}</p>
           <p className="text-sm text-slate-300">{t.free_kg} of {t.space_kg} kg free · {formatMoney(t.price, "INR")}</p>

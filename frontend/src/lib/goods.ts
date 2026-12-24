@@ -49,6 +49,7 @@ export interface Trip {
   price: number;
   note: string;
   status: "open" | "cancelled";
+  over: boolean;
   verified: boolean;
   rating: number | null;
   rating_count: number;
