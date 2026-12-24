@@ -19,17 +19,18 @@ from lib.busy import JOINED, PUBLISHED, drop_auto_ride, joined_ride, own_ride
 from lib.db import db
 from lib.fare import calculate
 from lib.matching import VEHICLES, breakdown, pair_allowed
+from lib.names import first_name
 from lib.notify import notify, release_due_rides
 from lib.osm import road_route
 from lib.seats import release, reserve
 from lib.profiles import gender_of
-from lib.resplit import passenger_names, resplit
+from lib.passengers import passengers
+from lib.resplit import resplit
 from models.profile import Rating, RatingCreate
-from models.search import ContactShare, ContactState, LivePerson, LocationUpdate, SharedContact, TrackState
+from models.search import ContactShare, ContactState, LivePerson, LocationUpdate, RidePassenger, SharedContact, TrackState
 from models.rides import (
     ChatMessage,
     ChatMessageCreate,
-    CoRider,
     Connection,
     ConnectionCreate,
     GeoPoint,
@@ -110,12 +111,6 @@ async def _get_for_participant(conn_id: str, user_id: str) -> Connection:
     if not found:
         raise HTTPException(status_code=404, detail="Request not found")
     return found[0]
-
-
-def first_name(name: str) -> str:
-    """'Pratibha Chavan' and 'pratibha96' both become just the name."""
-    word = (name.split() or [""])[0].split("@")[0]
-    return word.rstrip("0123456789._-") or "Traveller"
 
 
 def _shown(conn: Connection, uid: str) -> Connection:
@@ -473,21 +468,15 @@ async def agree_pickup(conn_id: str, user: dict = Depends(require_user)):
     return await _maybe_confirm(conn)
 
 
-@router.get("/{conn_id}/co-riders", response_model=list[CoRider])
+@router.get("/{conn_id}/co-riders", response_model=list[RidePassenger])
 async def co_riders(conn_id: str, user: dict = Depends(require_user)):
-    """Other travellers already confirmed on the same vehicle ride — included in group fare splits."""
-    conn = await _get_for_participant(conn_id, user["user_id"])
-    if conn.outcome is not None:
+    """The others confirmed on the same vehicle, for people who are on it themselves."""
+    uid = user["user_id"]
+    conn = await _get_for_participant(conn_id, uid)
+    if conn.outcome is not None or conn.status != "confirmed":
         return []
     vehicle = conn.vehicle_ride_id or conn.to_ride.id
-    docs = await db.connections.find(
-        {"vehicle_ride_id": vehicle, "status": "confirmed", "id": {"$ne": conn_id}},
-        {"_id": 0, "from_ride": 1, "to_ride": 1, "party_size": 1},
-    ).to_list(10)
-    out = []
-    for d in docs:
-        out += [CoRider(**p) for p in passenger_names(d, vehicle)]
-    return out
+    return (await passengers([vehicle], uid, set(await blocked_ids(uid)), skip=conn_id))[vehicle]
 
 
 @router.get("/{conn_id}/messages", response_model=list[ChatMessage])

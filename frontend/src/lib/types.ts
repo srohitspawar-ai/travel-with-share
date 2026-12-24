@@ -314,6 +314,15 @@ export interface InterestCreate {
 }
 
 /** backend models/search.py */
+/** Someone who already has a seat: first name and area only. */
+export interface RidePassenger {
+  name: string;
+  is_me: boolean;
+  seats: number;
+  from_place: string;
+  to_place: string;
+}
+
 export interface RideSearchResult {
   ride: Ride;
   from_km: number;
@@ -325,6 +334,7 @@ export interface RideSearchResult {
   cost_basis: "seat" | "booked" | "estimate" | "fuel" | null;
   my_request_id: string | null;
   my_request_status: "pending" | "accepted" | "confirmed" | null;
+  passengers?: RidePassenger[];
 }
 
 export interface ContactShare {

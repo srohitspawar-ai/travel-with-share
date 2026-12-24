@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import JoinRideButton from "@/components/JoinRideButton";
 import MapView from "@/components/MapView";
 import PlacePicker, { resultToPlace, reversePlace } from "@/components/PlacePicker";
+import Passengers from "@/components/Passengers";
+import RideActions from "@/components/RideActions";
 import RideCard from "@/components/RideCard";
 import { apiGet } from "@/lib/api";
 import { errorMessage, formatKm, formatMoney } from "@/lib/format";
@@ -177,6 +179,7 @@ export default function FindRide() {
                     ) : (
                       <p className="text-sm text-slate-400">No price set — ask in chat</p>
                     )}
+                    {r.ride.participation !== "join" && r.passengers && <Passengers people={r.passengers} testId={`find-passengers-${r.ride.id}`} />}
                     {r.my_request_id ? (
                       <Link to={`/requests/${r.my_request_id}`} data-testid={`find-open-request-${r.ride.id}`} className="flex h-12 w-full items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-sm font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/20">
                         {r.my_request_status === "pending" ? "Request sent · waiting for reply — Open" : r.my_request_status === "accepted" ? "Accepted — waiting to be confirmed · Open" : "Confirmed — you're travelling together · Open"}
@@ -194,6 +197,7 @@ export default function FindRide() {
                         <JoinRideButton result={r} from={query.from} to={query.to} seats={mySeats(r)} testId={`find-join-${r.ride.id}`} />
                       </>
                     )}
+                    <RideActions ride={r.ride} />
                   </div>
                 }
               />

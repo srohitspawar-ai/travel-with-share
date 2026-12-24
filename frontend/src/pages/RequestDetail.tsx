@@ -10,12 +10,13 @@ import { Input } from "@/components/ui/input";
 import { useConnectionAction } from "@/pages/Requests";
 import ChatPanel from "@/components/ChatPanel";
 import RideTime from "@/components/RideTime";
+import Passengers from "@/components/Passengers";
 import PartnerCard from "@/components/PartnerCard";
 import ReportBlock from "@/components/ReportBlock";
 import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { CAB_PROVIDERS, CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatMoney, MODE_LABELS } from "@/lib/format";
-import type { Connection, Ride, RideMode } from "@/lib/types";
+import type { Connection, Ride, RideMode, RidePassenger } from "@/lib/types";
 
 function RatePanel({ c, me, other }: { c: Connection; me: string; other: string }) {
   const qc = useQueryClient();
@@ -63,6 +64,11 @@ export default function RequestDetail() {
   const act = useConnectionAction();
   const q = useQuery({ queryKey: ["connection", id], queryFn: () => apiGet<Connection>(`/connections/${id}`), refetchInterval: 15_000 });
   const c = q.data;
+  const riders = useQuery({
+    queryKey: ["connection", id, "co-riders"], queryFn: () => apiGet<RidePassenger[]>(`/connections/${id}/co-riders`),
+    enabled: c?.status === "confirmed" && !c.outcome, refetchInterval: 60_000,
+  });
+  const others = Array.isArray(riders.data) ? riders.data : [];
 
   const [bookedProvider, setBookedProvider] = useState<RideMode>("uber");
   const [bookedFare, setBookedFare] = useState("");
@@ -189,6 +195,7 @@ export default function RequestDetail() {
 
       {confirmed && <RideTime c={c} finishId={iAmOwner ? vehicleRide.id : undefined} />}
       {confirmed && <PartnerCard connectionId={c.id} />}
+      {confirmed && !!others.length && <div className="rounded-2xl border border-slate-800 bg-[#111827] p-4"><Passengers people={others} title="Also on this ride" testId="co-passengers" /></div>}
       {/* Straight after accepting, the two arrange everything themselves: in chat. */}
       {(confirmed || c.status === "accepted") && <ChatPanel connectionId={c.id} me={me} otherName={other} empty="Say hello and decide the pickup place and time." />}
 
