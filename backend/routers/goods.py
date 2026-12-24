@@ -38,20 +38,18 @@ CODE_LOCK = timedelta(minutes=10)
 ON_ROUTE_KM = 10
 
 
-def _on_route(trip: dict, start: Optional[dict], end: Optional[dict]) -> bool:
+def _on_route(trip: dict, start: dict, end: dict) -> bool:
     """True when the pickup and drop both lie along the trip's road, in the direction of travel."""
     ends = [(trip[k]["point"]["lng"], trip[k]["point"]["lat"]) for k in ("pickup", "destination")]
     line = [ends[0], *resample([tuple(c) for c in trip.get("route") or ends], 200), ends[1]]
     at = []
     for point in (start, end):
-        if point is None:
-            continue
         p = (point["lng"], point["lat"])
         index, distance = nearest(p, line)
         if distance > ON_ROUTE_KM:
             return False
         at.append(index)
-    return len(at) < 2 or at[0] < at[1]
+    return at[0] < at[1]
 
 
 def _arrived(trip: dict) -> bool:
@@ -212,14 +210,16 @@ async def open_trips(
     to_lng: Optional[float] = Query(default=None, ge=-180, le=180),
     user: dict = Depends(require_user),
 ):
+    """Vehicles going along the searched route. Without both places nothing is listed."""
+    if None in (from_lat, from_lng, to_lat, to_lng):
+        return []
     hidden = [user["user_id"], *await blocked_ids(user["user_id"])]
     docs = await db.goods_trips.find(
         {"status": "open", "carrier_id": {"$nin": hidden}, "free_kg": {"$gt": 0}, "departure_at": {"$gt": utcnow() - timedelta(hours=1)}},
         {"_id": 0},
     ).sort("departure_at", 1).to_list(200)
 
-    start = None if from_lat is None or from_lng is None else {"lat": from_lat, "lng": from_lng}
-    end = None if to_lat is None or to_lng is None else {"lat": to_lat, "lng": to_lng}
+    start, end = {"lat": from_lat, "lng": from_lng}, {"lat": to_lat, "lng": to_lng}
     return await _with_ratings([d for d in docs if _on_route(d, start, end)][:50])
 
 
