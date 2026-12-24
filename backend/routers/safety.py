@@ -143,7 +143,7 @@ async def view_trip(token: str):
         start=host.pickup.point.model_dump(),
         destination=host.destination.point.model_dump(),
         route=[list(p) for p in host.route.geometry],
-        position={"lat": pos["lat"], "lng": pos["lng"]} if pos else None,
+        position={"lat": pos["lat"], "lng": pos["lng"], "accuracy": pos.get("accuracy")} if pos else None,
     )
 
 

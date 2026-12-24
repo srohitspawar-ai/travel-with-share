@@ -52,6 +52,7 @@ class LivePerson(BaseModel):
     is_me: bool
     lat: float
     lng: float
+    accuracy: Optional[float] = None  # metres: how far off this may be
     updated_at: datetime
 
 

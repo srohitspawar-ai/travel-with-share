@@ -596,7 +596,7 @@ async def get_locations(conn_id: str, user: dict = Depends(require_user)):
     fresh = utcnow() - LIVE_STALE
     people = [
         LivePerson(user_id=d["user_id"], name=names.get(d["user_id"], "Traveller"), is_me=d["user_id"] == user["user_id"],
-                   lat=d["lat"], lng=d["lng"], updated_at=as_utc(d["updated_at"]))
+                   lat=d["lat"], lng=d["lng"], accuracy=d.get("accuracy"), updated_at=as_utc(d["updated_at"]))
         for d in docs if as_utc(d["updated_at"]) >= fresh
     ]
     start, end = ride.pickup.point, ride.destination.point
@@ -615,7 +615,7 @@ async def share_location(conn_id: str, body: LocationUpdate, user: dict = Depend
     conn, _ = await _live_journey(conn_id, user["user_id"])
     await db.live_locations.update_one(
         {"connection_id": conn_id, "user_id": user["user_id"]},
-        {"$set": {"lat": body.lat, "lng": body.lng, "updated_at": utcnow()}},
+        {"$set": {"lat": body.lat, "lng": body.lng, "accuracy": body.accuracy, "updated_at": utcnow()}},
         upsert=True,
     )
     return {"ended": await end_if_arrived(conn, user["user_id"], GeoPoint(lat=body.lat, lng=body.lng), body.accuracy)}
