@@ -33,7 +33,7 @@ export default function MyGoods({ past }: { past: boolean }) {
           <Link key={p.id} to={`/goods/parcels/${p.id}${p.mine && p.status === "picked" ? "?map=1" : ""}`} className={`${CARD} hover:border-slate-600`}>
             <p className="flex justify-between gap-2 text-sm font-semibold text-white">{p.what} <span className="shrink-0 text-emerald-300">{PARCEL_STATUS[p.status]}</span></p>
             <p className="text-xs text-slate-400">{p.from_label.split(",")[0]} → {p.to_label.split(",")[0]} · {formatDeparture(p.departure_at)}</p>
-            <p className="text-xs text-slate-400">{p.mine ? "Carried by" : "Sent by"} {p.other_name} · {formatMoney(p.price, "INR")}</p>
+            <p className="text-xs text-slate-400">{p.mine ? "Carried by" : "Sent by"} {p.other_name}{p.price > 0 && ` · ${formatMoney(p.price, "INR")}`}</p>
             {p.mine && p.status === "picked" && <p className="pt-1 text-sm font-semibold text-emerald-300">See where it is on the map →</p>}
           </Link>
         ))}
@@ -52,7 +52,7 @@ export default function MyGoods({ past }: { past: boolean }) {
                 <span className="shrink-0 text-emerald-300">{t.status === "cancelled" ? "Cancelled" : t.status === "completed" || t.over ? "Finished" : new Date(t.departure_at) < new Date() ? "On the way" : "Open"}</span>
                 <TripMenu trip={t} />
               </div>
-              <p className="text-xs text-slate-400">{formatDeparture(t.departure_at)} · {t.free_kg} of {t.space_kg} kg free · {formatMoney(t.price, "INR")}</p>
+              <p className="text-xs text-slate-400">{formatDeparture(t.departure_at)} · {t.free_kg} of {t.space_kg} kg free{t.price > 0 && ` · ${formatMoney(t.price, "INR")}`}</p>
               {!past && <Link to="/goods?tab=carry" className="inline-block pt-1 text-sm text-sky-300">See who wants to send →</Link>}
             </div>
           ))}

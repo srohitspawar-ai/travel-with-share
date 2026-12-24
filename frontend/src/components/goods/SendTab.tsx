@@ -56,8 +56,8 @@ function SendForm({ trip, from, to }: { trip: Trip; from: Place; to: Place }) {
         <input type="checkbox" data-testid="parcel-declare" checked={ok} onChange={(e) => setOk(e.target.checked)} className="mt-0.5 size-4" />
         My parcel has nothing banned: {BANNED}.
       </label>
-      <Button type="submit" data-testid="parcel-send" disabled={!ready || send.isPending} className="h-12 w-full bg-emerald-500 text-base text-white hover:bg-emerald-400">Ask to send · {formatMoney(trip.price, "INR")}</Button>
-      <p className="text-center text-xs text-slate-400">Pay the carrier directly by cash or UPI.</p>
+      <Button type="submit" data-testid="parcel-send" disabled={!ready || send.isPending} className="h-12 w-full bg-emerald-500 text-base text-white hover:bg-emerald-400">Ask to send{trip.price > 0 && ` · ${formatMoney(trip.price, "INR")}`}</Button>
+      <p className="text-center text-xs text-slate-400">{trip.price > 0 ? "Pay the carrier directly by cash or UPI." : "After the carrier accepts, call them and agree the price before pickup."}</p>
     </form>
   );
 }
@@ -113,7 +113,7 @@ export default function SendTab() {
           <VerifiedBadge verified={t.verified} />
           {t.rating != null && <ReviewsButton path={`/users/${t.carrier_id}/reviews`} average={t.rating} count={t.rating_count} name={t.carrier_name} />}
           <p className="text-sm text-slate-300">{t.pickup.label.split(",")[0]} → {t.destination.label.split(",")[0]} · {formatDeparture(t.departure_at)}</p>
-          <p className="text-sm text-slate-300">{t.free_kg} kg free · <b className="font-heading text-xl text-emerald-300">{formatMoney(t.price, "INR")}</b> per parcel</p>
+          <p className="text-sm text-slate-300"><b className="font-heading text-xl text-emerald-300">{t.free_kg} kg</b> free{t.price > 0 && ` · ${formatMoney(t.price, "INR")} per parcel`}</p>
           {t.note && <p className="text-xs text-slate-400">{t.note}</p>}
           {from && to && (chosen === t.id ? (checked === t.id ? <SendForm trip={t} from={from} to={to} /> : <VehicleCheck tripId={t.id} onChecked={() => setChecked(t.id)} />) : <Button data-testid={`goods-choose-${t.id}`} onClick={() => setChosen(t.id)} className="h-11 w-full bg-sky-500 text-white hover:bg-sky-400">Send with this vehicle</Button>)}
         </div>

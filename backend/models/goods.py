@@ -74,7 +74,8 @@ class TripCreate(BaseModel):
     destination: Place
     departure_at: datetime
     space_kg: int = Field(ge=1, le=20_000)
-    price: float = Field(ge=1, le=100_000)  # per parcel, set by the carrier
+    # 0 = not set: sender and carrier agree it between themselves. Trips published earlier may still have one.
+    price: float = Field(default=0, ge=0, le=100_000)
     note: str = Field(default="", max_length=200)
 
 

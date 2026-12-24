@@ -150,7 +150,7 @@ export default function GoodsParcel() {
       <div className={CARD}>
         <p className="text-sm text-slate-300">{p.from_label.split(",")[0]} → {p.to_label.split(",")[0]} · {formatDeparture(p.departure_at)}</p>
         <p className="text-sm text-slate-300">{p.weight_kg} kg · value {formatMoney(p.value, "INR")}</p>
-        <p className="text-sm text-slate-300">{p.mine ? "You pay" : "You get"} <b className="font-heading text-2xl text-emerald-300">{formatMoney(p.price, "INR")}</b> <span className="text-xs text-slate-400">cash or UPI, directly</span></p>
+        {p.price > 0 ? <p className="text-sm text-slate-300">{p.mine ? "You pay" : "You get"} <b className="font-heading text-2xl text-emerald-300">{formatMoney(p.price, "INR")}</b> <span className="text-xs text-slate-400">cash or UPI, directly</span></p> : p.status !== "delivered" && <p data-testid="agree-price" className="text-sm text-amber-200">{p.status === "accepted" ? `Call ${p.mine ? "the carrier" : "the sender"} and agree the price before pickup.` : "Price: agreed directly between sender and carrier."}</p>}
         <p className="text-sm text-slate-300">{p.mine ? "Carrier" : "Sender"}: <b>{p.other_name}</b>{p.mine && p.vehicle_number ? ` · ${p.vehicle_number}` : ""}</p>
         {p.other_phone && <a href={`tel:${p.other_phone}`} className="flex items-center gap-2 text-sm text-sky-300"><Phone className="size-4" /> {p.other_phone}</a>}
         <p className="text-sm text-slate-300">Receiver: <b>{p.receiver_name}</b></p>
