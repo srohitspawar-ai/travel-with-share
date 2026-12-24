@@ -1,10 +1,11 @@
-import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Crosshair, Loader2, MapPin, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { apiGet } from "@/lib/api";
+import { lastSpot, refreshSpotQuietly, rememberSpot, roughSpot } from "@/lib/whereAmI";
 import { cn } from "@/lib/utils";
 import { errorMessage, PLACE_TYPE_LABELS } from "@/lib/format";
 import type { GeoPoint, NearbyPlace, Place, PlaceResult, PlaceType } from "@/lib/types";
@@ -40,15 +41,32 @@ export default function PlacePicker({
   showNearby?: boolean;
 }) {
   const [q, setQ] = useState("");
+  // Wait for a short pause in typing, so there is one request per word and not per letter.
+  const [typed, setTyped] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setTyped(q.trim()), 300);
+    return () => clearTimeout(t);
+  }, [q]);
+  const spot = near ?? lastSpot();
+  const bias = spot ? `&lat=${spot.lat}&lng=${spot.lng}` : "";
+  const suggest = useQuery({
+    queryKey: ["place-suggest", typed.toLowerCase(), bias],
+    queryFn: () => apiGet<PlaceResult[]>(`/geo/suggest?q=${encodeURIComponent(typed)}${bias}`),
+    enabled: !value && typed.length >= 3,
+    placeholderData: keepPreviousData,
+    staleTime: 300_000,
+    retry: false,
+  });
   const search = useMutation({
     mutationFn: (query: string) =>
-      apiGet<PlaceResult[]>(`/geo/search?q=${encodeURIComponent(query)}${near ? `&lat=${near.lat}&lng=${near.lng}` : ""}`),
+      apiGet<PlaceResult[]>(`/geo/search?q=${encodeURIComponent(query)}${bias}`),
     onError: (e) => toast.error(errorMessage(e, "Place search failed")),
   });
   const currentPlace = async () => {
       const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
         navigator.geolocation ? navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 10000 }) : reject(new Error("unsupported")),
       );
+      rememberSpot({ lat: pos.coords.latitude, lng: pos.coords.longitude });
       return resultToPlace(await reversePlace({ lat: pos.coords.latitude, lng: pos.coords.longitude }));
   };
   const locate = useMutation({
@@ -62,7 +80,7 @@ export default function PlacePicker({
   const [wanted, setWanted] = useState<NearbyType | null>(null);
 
   const typedPlace = async (text: string) => {
-    const [first] = await apiGet<PlaceResult[]>(`/geo/search?q=${encodeURIComponent(text)}${near ? `&lat=${near.lat}&lng=${near.lng}` : ""}`);
+    const [first] = await apiGet<PlaceResult[]>(`/geo/search?q=${encodeURIComponent(text)}${bias}`);
     if (!first) throw new Error("No place found with that name");
     return resultToPlace(first);
   };
@@ -76,8 +94,9 @@ export default function PlacePicker({
       onChange({ ...here, ...value, place_type: type });
       nearby.find(type, async () => here);
     } else if (text.length >= 2) nearby.find(type, () => typedPlace(text));
-    // Where you start is where you are; a destination has to be typed.
-    else if (id !== "destination") nearby.find(type, currentPlace);
+    // Where you start is where you are. For "To", airports are listed around the start or you; the rest has to be typed.
+    else if (id !== "destination" || type === "airport")
+      nearby.find(type, async () => ({ label: "Near you", place_type: type, point: id === "destination" && near ? near : await roughSpot() }));
   };
 
   const run = () => {
@@ -92,6 +111,8 @@ export default function PlacePicker({
     setQ("");
     onChange(null);
   };
+  const results = search.data ?? (q.trim().length >= 3 ? suggest.data : undefined);
+  const shown = results && (results.length > 0 || search.data) ? results : null;
   const active = nearby.asked ?? value?.place_type ?? wanted;
   const needsCity = !value && wanted && id === "destination" && !nearby.loading && !nearby.message;
 
@@ -140,20 +161,52 @@ export default function PlacePicker({
             <Input
               data-testid={`${id}-search-input`}
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                setQ(e.target.value);
+                search.reset();
+              }}
+              onFocus={() => void refreshSpotQuietly()}
+              autoComplete="off"
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
                   run();
                 }
               }}
-              placeholder="Airport, station, bus stop, office, address…"
+              placeholder="Type a place name"
               className="h-11 border-slate-700 bg-slate-900"
             />
             <Button type="button" data-testid={`${id}-search-button`} onClick={run} disabled={search.isPending} className="h-11 bg-sky-500 text-white hover:bg-sky-400">
-              {search.isPending ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
+              {search.isPending || (suggest.isFetching && q.trim().length >= 3) ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
             </Button>
           </div>
+          {shown && (
+            <ul data-testid={`${id}-search-results`} className="divide-y divide-slate-800 overflow-hidden rounded-xl border border-slate-700 bg-slate-900">
+              {shown.length === 0 && <li className="p-3 text-sm text-slate-400">No places found — try a different name or pick on the map.</li>}
+              {shown.map((r, i) => (
+                <li key={`${r.lat},${r.lng},${i}`}>
+                  <button
+                    type="button"
+                    data-testid={`${id}-search-result-${i}`}
+                    onClick={() => {
+                      const place = resultToPlace(r);
+                      onChange(place);
+                      // With a type button on, list that type around the chosen place.
+                      if (wanted && showNearby) nearby.find(wanted, async () => place);
+                      search.reset();
+                      setQ("");
+                    }}
+                    className="w-full px-3 py-2.5 text-left transition-colors hover:bg-slate-800"
+                  >
+                    <p className="text-sm font-medium text-slate-100">{r.name}</p>
+                    <p className="line-clamp-1 text-xs text-slate-400">
+                      {r.place_type !== "other" && `${PLACE_TYPE_LABELS[r.place_type]} · `}{r.label}
+                    </p>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="flex flex-wrap gap-2">
             {onPickOnMap && <button
               type="button"
@@ -178,33 +231,6 @@ export default function PlacePicker({
               Use my location
             </button>}
           </div>
-          {search.data && (
-            <ul data-testid={`${id}-search-results`} className="divide-y divide-slate-800 overflow-hidden rounded-xl border border-slate-700 bg-slate-900">
-              {search.data.length === 0 && <li className="p-3 text-sm text-slate-400">No places found — try a different name or pick on the map.</li>}
-              {search.data.map((r, i) => (
-                <li key={`${r.lat},${r.lng},${i}`}>
-                  <button
-                    type="button"
-                    data-testid={`${id}-search-result-${i}`}
-                    onClick={() => {
-                      const place = resultToPlace(r);
-                      onChange(place);
-                      // With a type button on, list that type around the chosen place.
-                      if (wanted && showNearby) nearby.find(wanted, async () => place);
-                      search.reset();
-                      setQ("");
-                    }}
-                    className="w-full px-3 py-2.5 text-left transition-colors hover:bg-slate-800"
-                  >
-                    <p className="text-sm font-medium text-slate-100">{r.name}</p>
-                    <p className="line-clamp-1 text-xs text-slate-400">
-                      {PLACE_TYPE_LABELS[r.place_type]} · {r.label}
-                    </p>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
         </>
       )}
 
