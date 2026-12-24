@@ -29,7 +29,7 @@ function SendForm({ trip, from, to }: { trip: Trip; from: Place; to: Place }) {
     mutationFn: () =>
       apiPost<ParcelSummary>(`/goods/trips/${trip.id}/parcels`, {
         what: f.what.trim(), weight_kg: Number(f.weight), value: Number(f.value || 0), photo,
-        sender_name: user?.firstName || user?.fullName || "Sender", sender_phone: f.phone.trim(),
+        sender_name: user?.firstName || user?.fullName || user?.primaryEmailAddress?.emailAddress.split("@")[0] || "Sender", sender_phone: f.phone.trim(),
         receiver_name: f.receiver.trim(), receiver_phone: f.receiverPhone.trim(), nothing_banned: ok, vehicle_checked: true, pickup: from, drop: to,
       }),
     onSuccess: (p) => {

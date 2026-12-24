@@ -10,7 +10,7 @@ const CARD = "block space-y-1 rounded-2xl border border-slate-800 bg-[#111827] p
 
 /** Everything I did in Goods: trips I published, parcels I sent and parcels I carry. */
 export function useMyGoods() {
-  const trips = useQuery({ queryKey: ["goods", "trips", "mine", "all"], queryFn: () => apiGet<Trip[]>("/goods/trips/mine?all=true") });
+  const trips = useQuery({ queryKey: ["goods", "trips", "mine", "all"], queryFn: () => apiGet<Trip[]>("/goods/trips/mine?all=true"), refetchInterval: 30_000 });
   const parcels = useQuery({ queryKey: ["goods", "parcels"], queryFn: () => apiGet<ParcelSummary[]>("/goods/parcels"), refetchInterval: 30_000 });
   return { trips, parcels };
 }

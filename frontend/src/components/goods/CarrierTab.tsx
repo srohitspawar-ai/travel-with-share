@@ -205,7 +205,7 @@ export default function CarrierTab({ carrier }: { carrier: Carrier | null }) {
               <p className="text-xs text-slate-300">{p.from_label.split(",")[0]} → {p.to_label.split(",")[0]} · {p.weight_kg} kg</p>
             </Link>
           ))}
-          {new Date(t.departure_at) <= new Date() && <Button data-testid={`trip-finish-${t.id}`} disabled={finish.isPending} onClick={() => window.confirm("Have you reached and finished this trip?") && finish.mutate(t.id)} className="h-11 w-full bg-emerald-500 text-white hover:bg-emerald-400">Finish trip</Button>}
+          {(new Date(t.departure_at) <= new Date() || parcels.data?.some((p) => p.trip_id === t.id && p.status === "delivered")) && <Button data-testid={`trip-finish-${t.id}`} disabled={finish.isPending} onClick={() => window.confirm("Have you reached and finished this trip?") && finish.mutate(t.id)} className="h-11 w-full bg-emerald-500 text-white hover:bg-emerald-400">Finish trip</Button>}
           <Button variant="outline" disabled={cancel.isPending} onClick={() => window.confirm("Cancel this trip?") && cancel.mutate(t.id)} className="h-9 w-full border-slate-700">Cancel trip</Button>
         </div>
       ))}
