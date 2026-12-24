@@ -65,11 +65,9 @@ export default function SendTab() {
   const [to, setTo] = useState<Place | null>(null);
   const [chosen, setChosen] = useState("");
   const [checked, setChecked] = useState("");
-  const params = new URLSearchParams();
-  if (from) { params.set("from_lat", String(from.point.lat)); params.set("from_lng", String(from.point.lng)); }
-  if (to) { params.set("to_lat", String(to.point.lat)); params.set("to_lng", String(to.point.lng)); }
-  const qs = params.toString();
-  const q = useQuery({ queryKey: ["goods", "trips", qs], queryFn: () => apiGet<Trip[]>(`/goods/trips${qs ? `?${qs}` : ""}`), refetchInterval: 30_000 });
+  // Vehicles are listed only for a searched route, never to everyone.
+  const qs = from && to ? `from_lat=${from.point.lat}&from_lng=${from.point.lng}&to_lat=${to.point.lat}&to_lng=${to.point.lng}` : "";
+  const q = useQuery({ queryKey: ["goods", "trips", qs], queryFn: () => apiGet<Trip[]>(`/goods/trips?${qs}`), enabled: !!qs, refetchInterval: 30_000 });
   return (
     <div className="space-y-3">
       <div className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
@@ -78,6 +76,8 @@ export default function SendTab() {
       </div>
       {/* What I already have going on. */}
       <MyGoods past={false} />
+      {!qs && <p data-testid="goods-search-hint" className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-sm text-slate-300">Choose From and To to see vehicles going your way.</p>}
+      {qs && q.isPending && <div className="h-32 animate-pulse rounded-2xl bg-slate-900" />}
       {q.data && q.data.length > 0 && <h2 className="font-heading text-sm font-semibold uppercase tracking-wide text-slate-400">Vehicles with space</h2>}
       {q.isError && <p className="text-sm text-rose-300">Could not load the trips.</p>}
       {q.data?.length === 0 && <p data-testid="goods-no-trips" className="text-sm text-slate-400">No goods vehicle on this route yet.</p>}
@@ -89,7 +89,7 @@ export default function SendTab() {
           <p className="text-sm text-slate-300">{t.pickup.label.split(",")[0]} → {t.destination.label.split(",")[0]} · {formatDeparture(t.departure_at)}</p>
           <p className="text-sm text-slate-300">{t.free_kg} kg free · <b className="font-heading text-xl text-emerald-300">{formatMoney(t.price, "INR")}</b> per parcel</p>
           {t.note && <p className="text-xs text-slate-400">{t.note}</p>}
-          {!from || !to ? <p className="text-xs text-amber-200">Choose From and To above to send with this vehicle.</p> : chosen === t.id ? (checked === t.id ? <SendForm trip={t} from={from} to={to} /> : <VehicleCheck tripId={t.id} onChecked={() => setChecked(t.id)} />) : <Button data-testid={`goods-choose-${t.id}`} onClick={() => setChosen(t.id)} className="h-11 w-full bg-sky-500 text-white hover:bg-sky-400">Send with this vehicle</Button>}
+          {from && to && (chosen === t.id ? (checked === t.id ? <SendForm trip={t} from={from} to={to} /> : <VehicleCheck tripId={t.id} onChecked={() => setChecked(t.id)} />) : <Button data-testid={`goods-choose-${t.id}`} onClick={() => setChosen(t.id)} className="h-11 w-full bg-sky-500 text-white hover:bg-sky-400">Send with this vehicle</Button>)}
         </div>
       ))}
     </div>
