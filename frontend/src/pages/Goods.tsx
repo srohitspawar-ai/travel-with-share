@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import SendTab from "@/components/goods/SendTab";
@@ -11,8 +10,10 @@ import { PARCEL_STATUS, type GoodsMe, type ParcelSummary } from "@/lib/goods";
 const TABS = [["send", "Send a parcel"], ["carry", "I have space"], ["mine", "My parcels"]] as const;
 
 export default function Goods() {
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState<string>(params.get("tab") ?? "send");
+  // The tab lives in the address, so links to a tab also work from this same page.
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") ?? "send";
+  const setTab = (id: string) => setParams(id === "send" ? {} : { tab: id }, { replace: true });
   const me = useQuery({ queryKey: ["goods", "me"], queryFn: () => apiGet<GoodsMe>("/goods/me"), refetchInterval: 30_000 });
   const parcels = useQuery({ queryKey: ["goods", "parcels"], queryFn: () => apiGet<ParcelSummary[]>("/goods/parcels"), refetchInterval: 15_000 });
   const waiting = parcels.data?.filter((p) => !p.mine && p.status === "requested").length ?? 0;
