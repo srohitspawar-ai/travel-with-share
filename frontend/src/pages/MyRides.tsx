@@ -72,7 +72,7 @@ export default function MyRides() {
   const noGoods = !!goods.trips.data && !!goods.parcels.data && !shownGoods.trips.length && !shownGoods.parcels.length;
   const showRides = type !== "goods";
   const isDone = (c: Connection) => !!c.outcome || [c.from_ride.id, c.to_ride.id].some((id) => ["completed", "cancelled"].includes(mine.get(id)?.status ?? ""));
-  const joinedShown = joined.filter((c) => isDone(c) === past);
+  const joinedShown = joined.filter((c) => isDone(c) === past).sort((a, b) => b.created_at.localeCompare(a.created_at)); // last ride first
   const publishedShown = published.filter((r) => (r.status !== "active" && r.status !== "full") === past);
   const noRides = !joinedShown.length && !publishedShown.length;
 

@@ -308,7 +308,8 @@ async def my_trips(all: bool = False, user: dict = Depends(require_user)):
     query = {"carrier_id": user["user_id"], "deleted_at": None}
     if not all:
         query["status"] = "open"
-    docs = await db.goods_trips.find(query, {"_id": 0, "route": 0}).sort("departure_at", -1).to_list(20)
+    # Last published first: a cancelled trip for tomorrow must not sit above today's. _id grows with time.
+    docs = await db.goods_trips.find(query, {"_id": 0, "route": 0}).sort("_id", -1).to_list(20)
     busy = await _loaded_trips(user["user_id"])
     return await _with_ratings([{**d, "over": d["id"] not in busy and _arrived(d)} for d in docs])
 

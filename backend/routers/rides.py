@@ -115,7 +115,7 @@ async def publish_blocker(user: dict = Depends(require_user)) -> dict:
 
 @router.get("/mine", response_model=list[Ride])
 async def my_rides(user: dict = Depends(require_user)):
-    docs = await db.rides.find({"owner_id": user["user_id"], "deleted_at": None}, {"_id": 0}).sort("departure_at", -1).to_list(200)
+    docs = await db.rides.find({"owner_id": user["user_id"], "deleted_at": None}, {"_id": 0}).sort("created_at", -1).to_list(200)
     return [Ride(**d) for d in docs]
 
 
