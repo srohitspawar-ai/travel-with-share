@@ -16,7 +16,7 @@ from lib.matching import breakdown, radius_query
 from lib.notify import announce_matches, notify, release_due_rides
 from lib.osm import road_route
 from lib.blocks import blocked_ids
-from lib.busy import publish_block
+from lib.busy import PUBLISHED, own_ride, publish_block
 from lib.resplit import resplit
 from lib.seats import release
 from lib.fare import calculate
@@ -112,7 +112,9 @@ async def broadcast_ride(body: RideCreate, user: dict = Depends(require_user)):
 @router.get("/blocker")
 async def publish_blocker(user: dict = Depends(require_user)) -> dict:
     """Why this user cannot publish right now, or null."""
-    return {"reason": await publish_block(user["user_id"])}
+    reason = await publish_block(user["user_id"])
+    mine = await own_ride(user["user_id"]) if reason == PUBLISHED else None
+    return {"reason": reason, "ride_id": mine["id"] if mine and as_utc(mine["departure_at"]) <= utcnow() else None}  # already left: can be finished right there
 
 
 @router.get("/mine", response_model=list[Ride])

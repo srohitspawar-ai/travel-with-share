@@ -5,9 +5,8 @@ from lib.db import db
 
 LIVE = ["active", "full"]
 OVER = ("completed", "cancelled")
-FINISH = "open My rides and tap Completed (or cancel it). Then you can publish or join another."
-PUBLISHED = f"You already have a published ride. To finish it, {FINISH}"
-JOINED = f"You have already joined a ride. To finish it, {FINISH}"
+PUBLISHED = "You already have a published ride. If you have reached, finish it. If you are not going, cancel it in My rides. Then you can publish or join another."
+JOINED = "You have already joined a ride. It completes by itself after the reaching time. If you need another ride sooner, ask the ride owner to finish it, or cancel it."
 
 
 async def own_ride(user_id: str) -> dict | None:

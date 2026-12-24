@@ -189,7 +189,7 @@ export default function RequestDetail() {
         </div>
       )}
 
-      {confirmed && <RideTime c={c} />}
+      {confirmed && <RideTime c={c} finishId={iAmOwner ? vehicleRide.id : undefined} />}
       {confirmed && <PartnerCard connectionId={c.id} />}
       {/* Straight after accepting, the two arrange everything themselves: chat and phone numbers come first. */}
       {(confirmed || c.status === "accepted") && <ChatPanel connectionId={c.id} me={me} otherName={other} empty="Say hello and decide the pickup place and time." />}

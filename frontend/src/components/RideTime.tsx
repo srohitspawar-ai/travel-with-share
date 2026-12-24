@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Clock } from "lucide-react";
+import FinishRide from "@/components/FinishRide";
 import type { Connection } from "@/lib/types";
 
 const MIN = 60_000;
@@ -25,7 +26,7 @@ export function rideState(c: Connection, now = Date.now()) {
 }
 
 /** Start time, reaching time and how much is left: updates by itself. */
-export default function RideTime({ c }: { c: Connection }) {
+export default function RideTime({ c, finishId }: { c: Connection; finishId?: string }) {
   const [, tick] = useState(0);
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 20_000);
@@ -42,6 +43,7 @@ export default function RideTime({ c }: { c: Connection }) {
         <p className="self-center text-center text-sm text-slate-300">about {howLong(s.arrives - s.leaves)}</p>
         <p className="text-right"><span className="block text-xs text-slate-400">Reaches about</span><b data-testid="ride-time-end" className="font-heading text-xl text-white">{clock(s.arrives)}</b></p>
       </div>
+      {finishId && s.phase !== "before" && <FinishRide rideId={finishId} testId="ride-finish" />}
       <p className="text-xs text-slate-400">The ride completes by itself at {clock(s.closes)}.</p>
     </section>
   );
