@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { useConnectionAction } from "@/pages/Requests";
 import ChatPanel from "@/components/ChatPanel";
 import RideTime from "@/components/RideTime";
-import Passengers from "@/components/Passengers";
+import Passengers, { type RidePerson } from "@/components/Passengers";
 import PartnerCard from "@/components/PartnerCard";
 import ReportBlock from "@/components/ReportBlock";
 import { apiGet, apiPost } from "@/lib/api";
@@ -66,9 +66,8 @@ export default function RequestDetail() {
   const c = q.data;
   const riders = useQuery({
     queryKey: ["connection", id, "co-riders"], queryFn: () => apiGet<RidePassenger[]>(`/connections/${id}/co-riders`),
-    enabled: c?.status === "confirmed" && !c.outcome, refetchInterval: 60_000,
+    enabled: !!c && !c.outcome, refetchInterval: 30_000,
   });
-  const others = Array.isArray(riders.data) ? riders.data : [];
 
   const [bookedProvider, setBookedProvider] = useState<RideMode>("uber");
   const [bookedFare, setBookedFare] = useState("");
@@ -116,6 +115,14 @@ export default function RequestDetail() {
   const passengerRide = hostDrives ? c.from_ride : c.to_ride;
   const iAmOwner = (hostDrives ? c.host_id : c.requester_id) === me;
   const seats = confirmed ? c.party_size : passengerRide.participation === "join" ? passengerRide.seats_total : 1;
+  // Driver first, then everyone with a seat, then the person still waiting for a reply.
+  const [start, end] = [vehicleRide.pickup_label, vehicleRide.destination_label].map((l) => l.split(",")[0]);
+  const seated = Array.isArray(riders.data) ? riders.data : [];
+  const onRide: RidePerson[] = [
+    { name: iAmOwner ? "You" : other, is_me: iAmOwner, seats: 1, from_place: start, to_place: end, tag: vehicleRide.participation === "own_car" ? "Driver" : "Ride owner" },
+    ...seated,
+    ...(confirmed ? [] : [{ name: iAmOwner ? other : "You", is_me: !iAmOwner, seats: 1, from_place: "", to_place: "", tag: "Waiting" }]),
+  ];
   const price = confirmed ? c.seat_price : vehicleRide.seat_price;
   const myRide = isHost ? c.to_ride : c.from_ride;
   const theirRide = isHost ? c.from_ride : c.to_ride;
@@ -195,7 +202,7 @@ export default function RequestDetail() {
 
       {confirmed && <RideTime c={c} finishId={iAmOwner ? vehicleRide.id : undefined} />}
       {confirmed && <PartnerCard connectionId={c.id} />}
-      {confirmed && !!others.length && <div className="rounded-2xl border border-slate-800 bg-[#111827] p-4"><Passengers people={others} title="Also on this ride" testId="co-passengers" /></div>}
+      {riders.isSuccess && <div className="rounded-2xl border border-slate-800 bg-[#111827] p-4"><Passengers people={onRide} title="Who is on this ride" testId="co-passengers" /></div>}
       {/* Straight after accepting, the two arrange everything themselves: in chat. */}
       {(confirmed || c.status === "accepted") && <ChatPanel connectionId={c.id} me={me} otherName={other} empty="Say hello and decide the pickup place and time." />}
 

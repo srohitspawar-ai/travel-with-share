@@ -321,6 +321,8 @@ export interface RidePassenger {
   seats: number;
   from_place: string;
   to_place: string;
+  rating?: number | null;
+  rating_count?: number;
 }
 
 export interface RideSearchResult {
