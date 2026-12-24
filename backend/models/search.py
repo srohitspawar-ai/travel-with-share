@@ -8,6 +8,18 @@ from pydantic import BaseModel, Field
 from models.rides import Ride
 
 
+class RidePassenger(BaseModel):
+    name: str  # first name only
+    is_me: bool = False
+    seats: int = 1
+    from_place: str
+    to_place: str
+
+
+class RideReport(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+
+
 class RideSearchResult(BaseModel):
     ride: Ride
     from_km: float  # searcher's origin → nearest point of the ride (pickup or on its route)
@@ -19,6 +31,7 @@ class RideSearchResult(BaseModel):
     cost_basis: Optional[Literal["seat", "booked", "estimate", "fuel"]] = None
     my_request_id: Optional[str] = None  # I already asked to join this ride (open request)
     my_request_status: Optional[Literal["pending", "accepted", "confirmed"]] = None
+    passengers: list[RidePassenger] = Field(default_factory=list)  # already confirmed on this ride
 
 
 class ContactShare(BaseModel):

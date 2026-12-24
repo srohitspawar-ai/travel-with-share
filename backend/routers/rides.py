@@ -15,6 +15,7 @@ from lib.db import db
 from lib.matching import breakdown, radius_query
 from lib.notify import announce_matches, notify, release_due_rides
 from lib.osm import road_route
+from lib.passengers import passengers
 from lib.blocks import blocked_ids
 from lib.busy import PUBLISHED, own_ride, publish_block
 from lib.resplit import resplit
@@ -22,7 +23,7 @@ from lib.seats import release
 from lib.fare import calculate
 from lib.profiles import gender_of, rating_summaries, with_ratings
 from models.profile import PublicRide
-from models.search import RideSearchResult
+from models.search import RideReport, RideSearchResult
 from lib.geo import haversine_km, nearest, nearest_each, resample, running_km
 from models.rides import (
     MarkBooked,
@@ -293,13 +294,14 @@ async def search_rides(
             {"_id": 0, "id": 1, "status": 1, "to_ride.id": 1},
         )
     }
+    riders = await passengers([h[0].id for h in hits], user["user_id"], set(await blocked_ids(user["user_id"])))
     out = []
     for ride, fk, tk, ow, shared in hits:
         ride.route.geometry = []  # large, and the result list draws no road; GET /rides/{id} has it
         cost, basis = share_cost(ride, seats)
         req = mine.get(ride.id)
         out.append(RideSearchResult(ride=ride, from_km=fk, to_km=tk, on_the_way=ow, part_of_route=shared is not None, shared_km=shared, share_cost_per_seat=cost, cost_basis=basis,
-                                    my_request_id=req["id"] if req else None, my_request_status=req["status"] if req else None))
+                                    my_request_id=req["id"] if req else None, my_request_status=req["status"] if req else None, passengers=riders[ride.id]))
     # Close rides first, then those from a nearby taluka, then rides covering only part of the route.
     out.sort(key=lambda r: (r.part_of_route, max(r.from_km, r.to_km) > NEAR_KM, r.ride.departure_at, r.from_km + r.to_km))
     return out
@@ -336,6 +338,25 @@ async def get_ride(ride_id: str, user: dict = Depends(require_user)):
     if r.women_only and r.owner_id != user["user_id"] and await gender_of(user["user_id"]) != "female":
         raise HTTPException(status_code=404, detail="Ride not found")
     return (await with_ratings([r]))[0]
+
+
+@router.post("/{ride_id}/report", status_code=204)
+async def report_ride(ride_id: str, body: RideReport, user: dict = Depends(require_user)):
+    """Report a published ride before joining it. Reporting again replaces your first report."""
+    uid = user["user_id"]
+    ride = await get_ride(ride_id, user)
+    if ride.owner_id == uid:
+        raise HTTPException(status_code=409, detail="This is your own ride")
+    reason = body.reason.strip()
+    if not reason:
+        raise HTTPException(status_code=422, detail="Tell us what is wrong")
+    saved = await db.reports.update_one(
+        {"reporter_id": uid, "ride_id": ride_id},
+        {"$set": {"reported_id": ride.owner_id, "reported_name": ride.owner_name, "reason": reason, "created_at": utcnow()}}, upsert=True)
+    if saved.matched_count:
+        return
+    for admin in await db.users.find({"is_admin": True}, {"_id": 0, "user_id": 1}).to_list(5):
+        await notify(admin["user_id"], "request", f"A ride by {ride.owner_name} was reported", reason[:120], f"/ride/{ride_id}")
 
 
 def _ride_connections(ride_id: str, statuses: list[str]) -> dict:
