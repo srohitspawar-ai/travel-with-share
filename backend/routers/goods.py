@@ -5,6 +5,7 @@ right after registering; the sender checks the vehicle before asking and the doc
 An admin (users.is_admin = true in the database) can add a Verified badge or refuse a carrier.
 """
 
+import logging
 import secrets
 import uuid
 from datetime import timedelta
@@ -28,6 +29,7 @@ from models.rides import as_utc, utcnow
 from routers.safety import block_user
 
 router = APIRouter(prefix="/goods", tags=["goods"])
+logger = logging.getLogger(__name__)
 
 CODE_TRIES = 5
 # Photos are about half a megabyte each: read them only where they are shown.
@@ -36,22 +38,32 @@ NO_DOCS = {"_id": 0, "vehicle_photo": 0, "licence_photo": 0, "rc_photo": 0}
 CODE_LOCK = timedelta(minutes=10)
 # How far off the carrier's road a pickup or drop may be.
 ON_ROUTE_KM = 10
+END_TOWN_KM = 25
 # A drop this close to the trip's destination is the end of the trip.
 AT_END_KM = 3
 
 
 def _on_route(trip: dict, start: dict, end: dict) -> bool:
     """True when the pickup and drop both lie along the trip's road, in the direction of travel."""
+    return _route_gap(trip, start, end) is None
+
+
+def _route_gap(trip: dict, start: dict, end: dict) -> Optional[str]:
+    """None when it matches, else why not (for the log: distances only, never places)."""
     ends = [(trip[k]["point"]["lng"], trip[k]["point"]["lat"]) for k in ("pickup", "destination")]
     line = [ends[0], *resample([tuple(c) for c in trip.get("route") or ends], 200), ends[1]]
+    # On a long trip "Pune" may mean either side of the city, so the two end towns get more room.
+    end_km = max(ON_ROUTE_KM, min(END_TOWN_KM, haversine_km(*ends) * 0.2))
     at = []
-    for point in (start, end):
+    for name, point, town, town_index in (("from", start, ends[0], 0), ("to", end, ends[1], len(line) - 1)):
         p = (point["lng"], point["lat"])
         index, distance = nearest(p, line)
         if distance > ON_ROUTE_KM:
-            return False
+            if haversine_km(p, town) > end_km:
+                return f"{name} is {distance:.0f} km off the road"
+            index = town_index
         at.append(index)
-    return at[0] < at[1]
+    return None if at[0] < at[1] else "wrong direction"
 
 
 def _arrived(trip: dict) -> bool:
@@ -259,7 +271,10 @@ async def open_trips(
     ).sort("departure_at", 1).to_list(200)
 
     start, end = {"lat": from_lat, "lng": from_lng}, {"lat": to_lat, "lng": to_lng}
-    return await _with_ratings([d for d in docs if _on_route(d, start, end)][:50])
+    gaps = [(d, _route_gap(d, start, end)) for d in docs]
+    if gaps and all(gap for _, gap in gaps):
+        logger.info("Goods search found none of %d open trips: %s", len(gaps), "; ".join(gap for _, gap in gaps[:5]))
+    return await _with_ratings([d for d, gap in gaps if gap is None][:50])
 
 
 @router.get("/trips/mine", response_model=list[Trip])

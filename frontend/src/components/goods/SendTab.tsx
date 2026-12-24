@@ -80,7 +80,7 @@ export default function SendTab() {
       {qs && q.isPending && <div className="h-32 animate-pulse rounded-2xl bg-slate-900" />}
       {q.data && q.data.length > 0 && <h2 className="font-heading text-sm font-semibold uppercase tracking-wide text-slate-400">Vehicles with space</h2>}
       {q.isError && <p className="text-sm text-rose-300">Could not load the trips.</p>}
-      {q.data?.length === 0 && <p data-testid="goods-no-trips" className="text-sm text-slate-400">No goods vehicle on this route yet.</p>}
+      {q.data?.length === 0 && <p data-testid="goods-no-trips" className="text-sm text-slate-400">No goods vehicle on this route yet. Some villages have the same name, so check that From and To show the right district.</p>}
       {q.data?.map((t) => (
         <div key={t.id} data-testid={`goods-trip-${t.id}`} className="space-y-2 rounded-2xl border border-slate-800 bg-[#111827] p-4">
           <p className="flex items-center gap-2 font-heading font-bold text-white"><Truck className="size-4 text-amber-400" /> {t.carrier_name} · {VEHICLE_KINDS[t.vehicle_kind]}</p>

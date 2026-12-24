@@ -5,6 +5,7 @@ import { Crosshair, Loader2, MapPin, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { apiGet } from "@/lib/api";
+import { km } from "@/lib/nearbyDirect";
 import { lastSpot, refreshSpotQuietly, rememberSpot, roughSpot } from "@/lib/whereAmI";
 import { cn } from "@/lib/utils";
 import { errorMessage, PLACE_TYPE_LABELS } from "@/lib/format";
@@ -199,8 +200,12 @@ export default function PlacePicker({
                     }}
                     className="w-full px-3 py-2.5 text-left transition-colors hover:bg-slate-800"
                   >
-                    <p className="text-sm font-medium text-slate-100">{r.name}</p>
-                    <p className="line-clamp-1 text-xs text-slate-400">
+                    <p className="flex justify-between gap-3 text-sm font-medium text-slate-100">
+                      {r.name}
+                      {/* Tells villages with the same name apart. */}
+                      {spot && <span className="shrink-0 text-xs font-normal text-slate-400">{Math.round(km(spot.lat, spot.lng, r.lat, r.lng))} km</span>}
+                    </p>
+                    <p className="line-clamp-2 text-xs text-slate-400">
                       {r.place_type !== "other" && `${PLACE_TYPE_LABELS[r.place_type]} · `}{r.label}
                     </p>
                   </button>
