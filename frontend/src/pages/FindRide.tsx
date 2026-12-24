@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Show, SignInButton } from "@clerk/react";
-import { motion } from "motion/react";
 import { Truck, ArrowDownUp, CalendarDays, Loader2, Minus, Plus, Route as RouteIcon, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import JoinRideButton from "@/components/JoinRideButton";
@@ -92,7 +91,7 @@ export default function FindRide() {
 
   return (
     <div className="space-y-6" data-testid="find-ride-page">
-      <motion.header initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="space-y-2">
+      <header className="animate-in fade-in slide-in-from-bottom-2 space-y-2 duration-300">
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-emerald-400">No booking · no car needed</p>
           <Link to="/goods" data-testid="find-goods-button" className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-amber-500 px-3 text-sm font-bold text-slate-950 hover:bg-amber-400">
@@ -101,7 +100,7 @@ export default function FindRide() {
         </div>
         <h1 className="font-heading text-3xl font-extrabold leading-tight text-white sm:text-4xl">Find a ride going your way</h1>
         <p className="max-w-xl text-sm text-slate-400">Search rides other travellers have already published — Pune to Mumbai, airport to office, anywhere — and ask to join.</p>
-      </motion.header>
+      </header>
 
       <section className="space-y-4 rounded-3xl border border-slate-800 bg-[#0F172A]/80 p-4 shadow-xl shadow-black/20 backdrop-blur sm:p-5" data-testid="find-ride-form">
         <div className="relative space-y-3">
@@ -185,8 +184,8 @@ export default function FindRide() {
               <p>Try a wider search distance or another date.</p>
             </div>
           )}
-          {results.data?.map((r, i) => (
-            <motion.div key={r.ride.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04, duration: 0.25 }}>
+          {results.data?.map((r) => (
+            <div key={r.ride.id} className="animate-in fade-in slide-in-from-bottom-2 duration-300">
               <RideCard
                 ride={r.ride}
                 testId={`find-result-${r.ride.id}`}
@@ -222,7 +221,7 @@ export default function FindRide() {
                   </div>
                 }
               />
-            </motion.div>
+            </div>
           ))}
         </section>
       )}

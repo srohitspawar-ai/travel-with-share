@@ -64,9 +64,6 @@ export interface ParcelSummary {
 }
 export interface Parcel extends ParcelSummary {
   value: number;
-  photo: string;
-  pickup_photo: string | null;
-  delivery_photo: string | null;
   pickup_point: { lat: number; lng: number };
   drop_point: { lat: number; lng: number };
   other_id: string;
@@ -78,6 +75,12 @@ export interface Parcel extends ParcelSummary {
   delivery_code: string | null;
   position: { lat: number; lng: number } | null;
   rated: boolean;
+}
+
+export interface ParcelPhotos {
+  photo: string;
+  pickup_photo: string | null;
+  delivery_photo: string | null;
 }
 
 /** Phone photos are several MB; shrink to a small JPEG before sending. */

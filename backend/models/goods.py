@@ -116,9 +116,6 @@ class Position(BaseModel):
 
 class Parcel(ParcelSummary):
     value: float
-    photo: str
-    pickup_photo: Optional[str] = None
-    delivery_photo: Optional[str] = None
     pickup_point: Position
     drop_point: Position
     # Phone numbers appear only once the carrier has accepted.
@@ -131,6 +128,12 @@ class Parcel(ParcelSummary):
     delivery_code: Optional[str] = None  # sender only, who passes it to the receiver
     position: Optional[Position] = None
     rated: bool = False
+
+
+class ParcelPhotos(BaseModel):
+    photo: str
+    pickup_photo: Optional[str] = None
+    delivery_photo: Optional[str] = None
 
 
 class CodeAndPhoto(BaseModel):

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { APIProvider, Map, useMap } from "@vis.gl/react-google-maps";
 import type { GeoPoint } from "@/lib/types";
-import type { MapCircle, MapLine, MapPoint } from "./MapView";
+import type { MapCircle, MapLine, MapPoint } from "./LeafletMap";
 
 export const GOOGLE_MAPS_BROWSER_KEY = (import.meta.env.VITE_GOOGLE_MAPS_BROWSER_API_KEY as string | undefined)?.trim() ?? "";
 

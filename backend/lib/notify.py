@@ -1,5 +1,6 @@
 """In-app alerts: write notifications and run 'new match' discovery for newly visible rides."""
 
+import time
 import asyncio
 import logging
 
@@ -78,9 +79,18 @@ async def announce_matches(ride: Ride) -> int:
     return count
 
 
+CHECK_EVERY_S = 30
+_last_check = 0.0
+
+
 async def release_due_rides() -> None:
     """Arrival-mode rides become visible at landing time: announce them once.
     Called lazily from polling endpoints (no background scheduler needed)."""
+    # Every phone polls every few seconds; the check itself only needs to run now and then.
+    global _last_check
+    if _last_check and time.monotonic() - _last_check < CHECK_EVERY_S:
+        return
+    _last_check = time.monotonic()
     await close_old_rides()
     now = utcnow()
     due = await db.rides.find(
