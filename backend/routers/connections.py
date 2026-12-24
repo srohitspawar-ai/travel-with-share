@@ -72,17 +72,60 @@ def _summary(r: Ride) -> RideSummary:
     )
 
 
-async def _deleted_ride_ids(docs: list[dict]) -> set[str]:
+async def _with_outcome(docs: list[dict]) -> list[Connection]:
+    """The requests whose rides were not deleted, each with how it ended (None while it is still on)."""
     ids = [d[side]["id"] for d in docs for side in ("from_ride", "to_ride")]
-    rows = db.rides.find({"id": {"$in": ids}, "deleted_at": {"$ne": None}}, {"_id": 0, "id": 1})
-    return {r["id"] async for r in rows}
+    rides = {r["id"]: r async for r in db.rides.find({"id": {"$in": ids}}, {"_id": 0, "id": 1, "status": 1, "deleted_at": 1})}
+    out = []
+    for d in docs:
+        pair = [rides.get(d[side]["id"], {}) for side in ("from_ride", "to_ride")]
+        if any(r.get("deleted_at") for r in pair):
+            continue
+        states = {r.get("status") for r in pair}
+        if d["status"] in ("cancelled", "declined"):
+            d["outcome"] = "cancelled"
+        else:
+            d["outcome"] = "completed" if "completed" in states else "cancelled" if "cancelled" in states else None
+        out.append(Connection(**d))
+    return out
 
 
 async def _get_for_participant(conn_id: str, user_id: str) -> Connection:
     doc = await db.connections.find_one({"id": conn_id}, {"_id": 0})
-    if not doc or user_id not in (doc["requester_id"], doc["host_id"]) or await _deleted_ride_ids([doc]):
+    found = await _with_outcome([doc]) if doc and user_id in (doc["requester_id"], doc["host_id"]) else []
+    if not found:
         raise HTTPException(status_code=404, detail="Request not found")
-    return Connection(**doc)
+    return found[0]
+
+
+def first_name(name: str) -> str:
+    """'Pratibha Chavan' and 'pratibha96' both become just the name."""
+    word = (name.split() or [""])[0].split("@")[0]
+    return word.rstrip("0123456789._-") or "Traveller"
+
+
+def _shown(conn: Connection, uid: str) -> Connection:
+    """What a traveller may see. Once the ride is over: their own route, how it ended and a first name."""
+    if conn.outcome is None:
+        return conn
+    host = uid == conn.host_id
+    mine = conn.to_ride if host else conn.from_ride
+    theirs = conn.from_ride if host else conn.to_ride
+    hidden = {k: None for k in ("booked_fare", "estimated_fare", "fuel_cost_per_km", "seat_price", "pickup_point", "vehicle_type")}
+    name = first_name(conn.requester_name if host else conn.host_name)
+    theirs = theirs.model_copy(update={
+        **hidden, "owner_name": name, "pickup_label": mine.pickup_label, "destination_label": mine.destination_label,
+        "departure_at": mine.departure_at, "route_km": mine.route_km,
+    })
+    return conn.model_copy(update={
+        "from_ride" if host else "to_ride": theirs, "requester_name" if host else "host_name": name,
+        "message": None, "fare_proposal": None, "seat_price": None, "pickup_point": None,
+    })
+
+
+def _still_on(conn: Connection) -> None:
+    if conn.outcome is not None:
+        raise HTTPException(status_code=409, detail="This ride is over, so chat and phone numbers are closed")
 
 
 async def _save(conn_id: str, update: dict) -> Connection:
@@ -227,8 +270,7 @@ async def list_requests(
     else:
         q = {"$or": [{"host_id": uid}, {"requester_id": uid}]}
     docs = await db.connections.find(q, {"_id": 0}).sort("updated_at", -1).to_list(200)
-    gone = await _deleted_ride_ids(docs)
-    return [Connection(**d) for d in docs if d["from_ride"]["id"] not in gone and d["to_ride"]["id"] not in gone]
+    return [_shown(c, uid) for c in await _with_outcome(docs)]
 
 
 @router.get("/live", response_model=list[LiveConnection])
@@ -251,7 +293,7 @@ async def live_requests(user: dict = Depends(require_user)):
 
 @router.get("/{conn_id}", response_model=Connection)
 async def get_request(conn_id: str, user: dict = Depends(require_user)):
-    return await _get_for_participant(conn_id, user["user_id"])
+    return _shown(await _get_for_participant(conn_id, user["user_id"]), user["user_id"])
 
 
 async def _cancel_other_requests(user_id: str, keep: str) -> None:
@@ -303,7 +345,8 @@ async def decline(conn_id: str, user: dict = Depends(require_user)):
         raise HTTPException(status_code=409, detail=f"Request is already {conn.status}")
     await notify(conn.requester_id, "declined", f"{conn.host_name} declined your request", "Try another traveller heading your way.", "/matches")
     await drop_auto_ride(conn.from_ride.id)
-    return await _save(conn_id, {"status": "declined"})
+    await _save(conn_id, {"status": "declined"})
+    return _shown(await _get_for_participant(conn_id, user["user_id"]), user["user_id"])
 
 
 @router.post("/{conn_id}/cancel", response_model=Connection)
@@ -319,7 +362,7 @@ async def cancel(conn_id: str, user: dict = Depends(require_user)):
     await drop_auto_ride(conn.from_ride.id)
     if conn.status == "confirmed":
         await resplit(conn.vehicle_ride_id or conn.to_ride.id)
-    return saved
+    return _shown(saved.model_copy(update={"outcome": "cancelled"}), user["user_id"])
 
 
 def _resolve_booker(conn: Connection, choice: str | None) -> tuple[str, str]:
@@ -416,6 +459,8 @@ async def agree_pickup(conn_id: str, user: dict = Depends(require_user)):
 async def co_riders(conn_id: str, user: dict = Depends(require_user)):
     """Other travellers already confirmed on the same vehicle ride — included in group fare splits."""
     conn = await _get_for_participant(conn_id, user["user_id"])
+    if conn.outcome is not None:
+        return []
     vehicle = conn.vehicle_ride_id or conn.to_ride.id
     docs = await db.connections.find(
         {"vehicle_ride_id": vehicle, "status": "confirmed", "id": {"$ne": conn_id}},
@@ -429,7 +474,7 @@ async def co_riders(conn_id: str, user: dict = Depends(require_user)):
 
 @router.get("/{conn_id}/messages", response_model=list[ChatMessage])
 async def list_messages(conn_id: str, user: dict = Depends(require_user)):
-    await _get_for_participant(conn_id, user["user_id"])
+    _still_on(await _get_for_participant(conn_id, user["user_id"]))
     # Seeing the chat counts as reading its message alerts.
     await db.notifications.update_many(
         {"user_id": user["user_id"], "kind": "message", "link": f"/requests/{conn_id}", "read": False}, {"$set": {"read": True, "read_at": utcnow()}}
@@ -443,6 +488,7 @@ async def send_message(conn_id: str, body: ChatMessageCreate, user: dict = Depen
     conn = await _get_for_participant(conn_id, user["user_id"])
     if conn.status not in ("accepted", "confirmed"):
         raise HTTPException(status_code=409, detail="Chat opens once both travellers accept")
+    _still_on(conn)
     text = body.text.strip()
     if not text:
         raise HTTPException(status_code=422, detail="Message is empty")
@@ -466,7 +512,8 @@ async def rate_traveller(conn_id: str, body: RatingCreate, user: dict = Depends(
     rating = Rating(connection_id=conn_id, rater_id=uid, rater_name=name, ratee_id=other, stars=body.stars, comment=(body.comment or "").strip() or None)
     await db.ratings.insert_one(rating.model_dump())
     await notify(other, "confirmed", f"{name} rated you {body.stars}★", rating.comment or "Thanks for travelling together!", f"/requests/{conn_id}")
-    return await _save(conn_id, {"rated_by": conn.rated_by + [uid]})
+    saved = await _save(conn_id, {"rated_by": conn.rated_by + [uid]})
+    return _shown(saved.model_copy(update={"outcome": conn.outcome}), uid)
 
 
 # ---------------------------------------------------------------- contact sharing (mutual consent)
@@ -479,7 +526,7 @@ async def _contact_state(conn: Connection, uid: str) -> ContactState:
     offers = {o["user_id"]: o async for o in db.contact_offers.find({"connection_id": conn.id, "phone": {"$ne": None}}, {"_id": 0})}
     mine, theirs = offers.get(uid), offers.get(other_id)
     contacts = []
-    if mine and theirs and conn.status in CONTACT_STATUSES:
+    if mine and theirs and conn.status in CONTACT_STATUSES and conn.outcome is None:
         contacts = [SharedContact(user_id=o["user_id"], name=o["name"], phone=o["phone"], is_me=o["user_id"] == uid) for o in (mine, theirs)]
     return ContactState(my_consent=bool(mine), my_phone=mine["phone"] if mine else None, other_consented=bool(theirs), contacts=contacts)
 
@@ -497,6 +544,7 @@ async def share_contact(conn_id: str, body: ContactShare, user: dict = Depends(r
     conn = await _get_for_participant(conn_id, uid)
     if conn.status not in CONTACT_STATUSES:
         raise HTTPException(status_code=409, detail="Contact details can be shared only after the request is accepted")
+    _still_on(conn)
     phone = body.phone.strip()
     if not PHONE_RE.match(phone):
         raise HTTPException(status_code=422, detail="Enter a valid phone number, e.g. +91 98765 43210")
