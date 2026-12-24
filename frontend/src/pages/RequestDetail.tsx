@@ -9,7 +9,6 @@ import { CONN_STATUS_STYLE, ParticipationBadge, PastRideCard, RouteLines, Status
 import { Input } from "@/components/ui/input";
 import { useConnectionAction } from "@/pages/Requests";
 import ChatPanel from "@/components/ChatPanel";
-import LiveTrack from "@/components/LiveTrack";
 import ContactPanel from "@/components/ContactPanel";
 import PartnerCard from "@/components/PartnerCard";
 import StartCode from "@/components/StartCode";
@@ -195,6 +194,9 @@ export default function RequestDetail() {
       )}
 
       {confirmed && <PartnerCard connectionId={c.id} />}
+      {/* Straight after accepting, the two arrange everything themselves: chat and phone numbers come first. */}
+      {(confirmed || c.status === "accepted") && <ChatPanel connectionId={c.id} me={me} otherName={other} empty="Say hello and decide the pickup place and time." />}
+      {(confirmed || c.status === "accepted") && <ContactPanel connectionId={c.id} otherName={other} />}
       {confirmed && <StartCode connectionId={c.id} otherName={other} />}
       {confirmed && pickedUp && <EndRide connectionId={c.id} />}
       {confirmed && <SafetyButtons connectionId={c.id} />}
@@ -214,10 +216,6 @@ export default function RequestDetail() {
           ))}
         </div>
       )}
-
-      {confirmed && <LiveTrack connectionId={c.id} otherName={other} />}
-      {(confirmed || c.status === "accepted") && <ContactPanel connectionId={c.id} otherName={other} />}
-      {(confirmed || c.status === "accepted") && <ChatPanel connectionId={c.id} me={me} otherName={other} />}
 
       {(c.status === "pending" || c.status === "accepted" || confirmed) && (
         <Button data-testid="request-detail-cancel" variant="ghost" onClick={() => act.mutate({ id: c.id, action: "cancel" })} disabled={act.isPending} className="w-full text-rose-300 hover:text-rose-200">

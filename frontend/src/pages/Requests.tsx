@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUser } from "@clerk/react";
 import { toast } from "sonner";
-import { Check, Clock, MapPin, X } from "lucide-react";
+import { Check, Clock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CONN_STATUS_STYLE, EmptyState, RouteLines, StatusPill } from "@/components/RideCard";
@@ -58,9 +58,6 @@ function ConnectionCard({ c, incoming, me }: { c: LiveConnection; incoming: bool
       </p>
       <div className="flex flex-wrap gap-2 text-xs font-semibold">
         <span data-testid={`connection-now-${c.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-2.5 py-1 text-sky-200"><Clock className="size-3.5" /> {nowText(c, theirRide.departure_at)}</span>
-        {c.partner_live && (
-          <Link to={`/requests/${c.id}`} data-testid={`connection-live-${c.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-1 text-emerald-300"><MapPin className="size-3.5" /> {other} is live on the map</Link>
-        )}
       </div>
       {c.message && <p className="rounded-lg bg-slate-900 p-2.5 text-sm text-slate-300">“{c.message}”</p>}
       {c.fare_proposal && (
