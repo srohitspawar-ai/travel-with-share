@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import TripMenu from "@/components/goods/TripMenu";
 import { apiGet } from "@/lib/api";
 import { formatDeparture, formatMoney } from "@/lib/format";
 import { PARCEL_STATUS, type ParcelSummary, type Trip } from "@/lib/goods";
@@ -45,12 +46,13 @@ export default function MyGoods({ past }: { past: boolean }) {
           <h2 className={HEADING}>Goods trips I published</h2>
           {shown.trips.map((t) => (
             <div key={t.id} className={CARD}>
-              <p className="flex justify-between gap-2 text-sm font-semibold text-white">
-                {t.pickup.label.split(",")[0]} → {t.destination.label.split(",")[0]}
+              <div className="flex items-start justify-between gap-2 text-sm font-semibold text-white">
+                <span className="min-w-0 flex-1">{t.pickup.label.split(",")[0]} → {t.destination.label.split(",")[0]}</span>
                 <span className="shrink-0 text-emerald-300">{t.status === "cancelled" ? "Cancelled" : t.over ? "Finished" : new Date(t.departure_at) < new Date() ? "On the way" : "Open"}</span>
-              </p>
+                <TripMenu trip={t} />
+              </div>
               <p className="text-xs text-slate-400">{formatDeparture(t.departure_at)} · {t.free_kg} of {t.space_kg} kg free · {formatMoney(t.price, "INR")}</p>
-              <Link to="/goods?tab=carry" className="inline-block pt-1 text-sm text-sky-300">See who wants to send →</Link>
+              {!past && <Link to="/goods?tab=carry" className="inline-block pt-1 text-sm text-sky-300">See who wants to send →</Link>}
             </div>
           ))}
         </section>
