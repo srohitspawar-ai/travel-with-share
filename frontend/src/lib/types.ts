@@ -207,6 +207,10 @@ export interface Connection {
   rated_by: string[];
   /** How the shared ride ended; null while it is still on. */
   outcome?: "completed" | "cancelled" | null;
+  /** When the vehicle leaves, should arrive, and when the ride completes by itself. */
+  leaves_at?: string | null;
+  arrives_at?: string | null;
+  closes_at?: string | null;
   currency: string;
   created_at: string;
   updated_at: string;

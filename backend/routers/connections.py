@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pymongo import ReturnDocument
 
 from clerk_auth import require_user
+from lib.autoclose import ride_times
 from lib.blocks import blocked_ids
 from lib.busy import JOINED, PUBLISHED, drop_auto_ride, joined_ride, own_ride
 from lib.db import db
@@ -41,6 +42,7 @@ from models.rides import (
     RideSummary,
     RouteInfo,
     as_utc,
+    not_started,
     utcnow,
 )
 from routers.rides import OPEN_STATUSES, get_ride_or_404
@@ -72,10 +74,21 @@ def _summary(r: Ride) -> RideSummary:
     )
 
 
+RIDE_STATE = {"_id": 0, "id": 1, "status": 1, "deleted_at": 1, "departure_at": 1, "route.duration_min": 1}
+
+
+def _add_times(d: dict, rides: dict[str, dict]) -> None:
+    """The vehicle's times: both travellers follow them."""
+    host_drives = d["to_ride"].get("participation") != "join"
+    vehicle = rides.get(d.get("vehicle_ride_id") or d["to_ride" if host_drives else "from_ride"]["id"])
+    if vehicle and vehicle.get("route"):
+        d["leaves_at"], d["arrives_at"], d["closes_at"] = ride_times(vehicle["departure_at"], vehicle["route"]["duration_min"])
+
+
 async def _with_outcome(docs: list[dict]) -> list[Connection]:
     """The requests whose rides were not deleted, each with how it ended (None while it is still on)."""
     ids = [d[side]["id"] for d in docs for side in ("from_ride", "to_ride")]
-    rides = {r["id"]: r async for r in db.rides.find({"id": {"$in": ids}}, {"_id": 0, "id": 1, "status": 1, "deleted_at": 1})}
+    rides = {r["id"]: r async for r in db.rides.find({"id": {"$in": ids}}, RIDE_STATE)}
     out = []
     for d in docs:
         pair = [rides.get(d[side]["id"], {}) for side in ("from_ride", "to_ride")]
@@ -86,6 +99,7 @@ async def _with_outcome(docs: list[dict]) -> list[Connection]:
             d["outcome"] = "cancelled"
         else:
             d["outcome"] = "completed" if "completed" in states else "cancelled" if "cancelled" in states else None
+        _add_times(d, rides)
         out.append(Connection(**d))
     return out
 
@@ -152,6 +166,8 @@ async def _create(mine: Ride, theirs: Ride, user_id: str, message: str | None) -
         raise HTTPException(status_code=409, detail=JOINED)
     if mine.status != "active" or theirs.status != "active" or theirs.seats_available < 1:
         raise HTTPException(status_code=409, detail="One of these rides is no longer open")
+    if theirs.departure_at < not_started():
+        raise HTTPException(status_code=409, detail="This ride has already started")
     if not pair_allowed(mine.participation, theirs.participation):
         raise HTTPException(
             status_code=400,
@@ -282,8 +298,10 @@ async def live_requests(user: dict = Depends(require_user)):
         {"$or": [{"host_id": uid}, {"requester_id": uid}], "status": {"$in": ["pending", "accepted", "confirmed"]}}, {"_id": 0}
     ).sort("updated_at", -1).to_list(200)
     ride_ids = [d[side]["id"] for d in docs for side in ("from_ride", "to_ride")]
-    going = {r["id"] async for r in db.rides.find({"id": {"$in": ride_ids}, "status": {"$in": ["active", "full"]}, "deleted_at": None}, {"_id": 0, "id": 1})}
+    going = {r["id"]: r async for r in db.rides.find({"id": {"$in": ride_ids}, "status": {"$in": ["active", "full"]}, "deleted_at": None}, RIDE_STATE)}
     docs = [d for d in docs if d["from_ride"]["id"] in going and d["to_ride"]["id"] in going]
+    for d in docs:
+        _add_times(d, going)
     ids = [d["id"] for d in docs if d["status"] == "confirmed"]
     started = {c["connection_id"] async for c in db.ride_codes.find({"connection_id": {"$in": ids}, "started_at": {"$ne": None}}, {"_id": 0, "connection_id": 1})}
     sharing = {p["connection_id"] async for p in db.live_locations.find(

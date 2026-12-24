@@ -16,7 +16,7 @@ from lib.matching import breakdown, radius_query
 from lib.notify import announce_matches, notify, release_due_rides
 from lib.osm import road_route
 from lib.blocks import blocked_ids
-from lib.busy import publish_block
+from lib.busy import PUBLISHED, own_ride, publish_block
 from lib.resplit import resplit
 from lib.seats import release
 from lib.fare import calculate
@@ -34,6 +34,7 @@ from models.rides import (
     RideUpdate,
     RouteInfo,
     as_utc,
+    not_started,
     utcnow,
 )
 
@@ -111,7 +112,9 @@ async def broadcast_ride(body: RideCreate, user: dict = Depends(require_user)):
 @router.get("/blocker")
 async def publish_blocker(user: dict = Depends(require_user)) -> dict:
     """Why this user cannot publish right now, or null."""
-    return {"reason": await publish_block(user["user_id"])}
+    reason = await publish_block(user["user_id"])
+    mine = await own_ride(user["user_id"]) if reason == PUBLISHED else None
+    return {"reason": reason, "ride_id": mine["id"] if mine and as_utc(mine["departure_at"]) <= utcnow() else None}  # already left: can be finished right there
 
 
 @router.get("/mine", response_model=list[Ride])
@@ -135,7 +138,7 @@ async def open_rides(
         "deleted_at": None,
         "seats_available": {"$gt": 0},
         "owner_id": {"$nin": [user["user_id"], *await blocked_ids(user["user_id"])]},
-        "departure_at": {"$gte": utcnow() - timedelta(minutes=30)},
+        "departure_at": {"$gte": not_started()},
         "visible_from": {"$not": {"$gt": utcnow()}},
     }
     if await gender_of(user["user_id"]) != "female":
@@ -241,7 +244,7 @@ async def search_rides(
         "owner_id": {"$nin": [user["user_id"], *blocked]},
         "participation": {"$in": ["will_book", "booked", "own_car"]},
         "visible_from": {"$not": {"$gt": now}},
-        "departure_at": {"$gte": now - timedelta(minutes=30)},
+        "departure_at": {"$gte": not_started()},
     }
     if vehicle == "cab":
         query["participation"] = {"$in": ["will_book", "booked"]}
@@ -252,7 +255,7 @@ async def search_rides(
     if date:
         start = datetime.fromisoformat(date).replace(tzinfo=app_tz)
         start_utc = start.astimezone(timezone.utc)
-        query["departure_at"] = {"$gte": max(start_utc, now - timedelta(minutes=30)), "$lt": start_utc + timedelta(days=1)}
+        query["departure_at"] = {"$gte": max(start_utc, not_started()), "$lt": start_utc + timedelta(days=1)}
     if gender != "female":
         query["women_only"] = {"$ne": True}
     docs = await db.rides.find(query, {"_id": 0}).sort("departure_at", 1).to_list(500)
@@ -306,7 +309,7 @@ async def search_rides(
 async def public_ride(ride_id: str):
     """Shareable link preview (no sign-in). Women-only rides reveal no traveller name."""
     r = await get_ride_or_404(ride_id)
-    if r.status in ("cancelled", "completed") or (r.visible_from and r.visible_from > utcnow()):
+    if r.status in ("cancelled", "completed") or r.departure_at < not_started() or (r.visible_from and r.visible_from > utcnow()):
         raise HTTPException(status_code=404, detail="Ride not found")
     s = (await rating_summaries([r.owner_id])).get(r.owner_id)
     fare = {
@@ -328,7 +331,7 @@ async def public_ride(ride_id: str):
 @router.get("/{ride_id}", response_model=Ride)
 async def get_ride(ride_id: str, user: dict = Depends(require_user)):
     r = await get_ride_or_404(ride_id)
-    if r.status in ("cancelled", "completed") and r.owner_id != user["user_id"]:
+    if r.owner_id != user["user_id"] and (r.status in ("cancelled", "completed") or r.departure_at < not_started()):
         raise HTTPException(status_code=404, detail="Ride not found")
     if r.women_only and r.owner_id != user["user_id"] and await gender_of(user["user_id"]) != "female":
         raise HTTPException(status_code=404, detail="Ride not found")
@@ -466,7 +469,7 @@ async def ride_matches(
         time_window_min=time_window_min if time_window_min is not None else p.time_window_min,
     )
     window = timedelta(minutes=prefs.time_window_min)
-    earliest = max(mine.departure_at - window, utcnow() - timedelta(minutes=30))
+    earliest = max(mine.departure_at - window, not_started())
     await release_due_rides()
     query = radius_query(mine, prefs, user["user_id"], earliest, mine.departure_at + window)
     query["visible_from"] = {"$not": {"$gt": utcnow()}}

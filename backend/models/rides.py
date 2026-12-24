@@ -1,7 +1,7 @@
 """Ride + matching + connection models. Mirrored by hand in frontend/src/lib/types.ts."""
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -184,6 +184,11 @@ class Match(BaseModel):
     connection_status: Optional[ConnectionStatus] = None
 
 
+def not_started() -> datetime:
+    """Rides leaving after this can still be found and joined. The leaving minute itself counts as not started."""
+    return utcnow() - timedelta(minutes=1)
+
+
 class RideSummary(BaseModel):
     id: str
     owner_name: str
@@ -274,6 +279,10 @@ class Connection(BaseModel):
     seat_price: Optional[float] = None  # price per seat when the ride was confirmed
     rated_by: list[str] = Field(default_factory=list)
     outcome: Optional[Literal["completed", "cancelled"]] = None  # set in replies once the shared ride is over
+    # Set in replies: when the vehicle leaves, should arrive, and when the ride completes by itself.
+    leaves_at: Optional[datetime] = None
+    arrives_at: Optional[datetime] = None
+    closes_at: Optional[datetime] = None
     currency: str = "INR"
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)

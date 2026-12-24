@@ -1,21 +1,20 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { useUser } from "@clerk/react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { useQuery } from "@tanstack/react-query";
 import RideCard, { EmptyState, PastRideCard } from "@/components/RideCard";
+import { rideState } from "@/components/RideTime";
+import FinishRide from "@/components/FinishRide";
 import RideMenu from "@/components/RideMenu";
 import ProfileCard from "@/components/ProfileCard";
 import BlockedList from "@/components/BlockedList";
-import EndRide from "@/components/EndRide";
 import MyGoods, { splitGoods, useMyGoods } from "@/components/goods/MyGoods";
 import { cn } from "@/lib/utils";
 import ReviewsButton from "@/components/Reviews";
 import DeleteAccountCard from "@/components/DeleteAccountCard";
 import ShareRideButton from "@/components/ShareRideButton";
-import { apiGet, apiPatch } from "@/lib/api";
-import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
-import type { Connection, ReviewList, Ride, RideUpdate } from "@/lib/types";
+import { apiGet } from "@/lib/api";
+import { formatDeparture, formatMoney } from "@/lib/format";
+import type { Connection, ReviewList, Ride } from "@/lib/types";
 
 const HEADING = "font-heading text-sm font-semibold tracking-wide text-slate-400 uppercase";
 
@@ -36,20 +35,10 @@ function PastPartner({ c, me }: { c: Connection; me?: string }) {
 }
 
 export default function MyRides() {
-  const qc = useQueryClient();
   const me = useUser().user?.id;
   const q = useQuery({ queryKey: ["rides", "mine"], queryFn: () => apiGet<Ride[]>("/rides/mine") });
   const conns = useQuery({ queryKey: ["connections", "all"], queryFn: () => apiGet<Connection[]>("/connections?box=all"), refetchInterval: 30_000 });
   const reviews = useQuery({ queryKey: ["reviews", "/me/reviews"], queryFn: () => apiGet<ReviewList>("/me/reviews") });
-  const update = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: RideUpdate }) => apiPatch<Ride>(`/rides/${id}`, body),
-    onSuccess: () => {
-      toast.success("Ride marked completed");
-      qc.invalidateQueries({ queryKey: ["rides"] });
-      qc.invalidateQueries({ queryKey: ["connections"] });
-    },
-    onError: (e) => toast.error(errorMessage(e)),
-  });
 
   const rides = q.data ?? [];
   const mine = new Map(rides.map((r) => [r.id, r]));
@@ -120,9 +109,9 @@ export default function MyRides() {
                   <span className="shrink-0 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-xs text-emerald-200">{c.status === "confirmed" ? "Confirmed" : "Accepted"}</span>
                 </div>
                 <p className="text-sm text-slate-300">{ride.pickup_label.split(",")[0]} → {ride.destination_label.split(",")[0]} · {formatDeparture(ride.departure_at)}</p>
+                {rideState(c) && <p data-testid={`joined-ride-now-${c.id}`} className="text-sm font-semibold text-emerald-300">{rideState(c)!.text}</p>}
                 {c.seat_price != null && <p className="text-sm text-slate-300">You pay <b className="font-heading text-xl text-emerald-300">{formatMoney(c.seat_price * c.party_size, c.currency)}</b></p>}
                 <Link to={`/requests/${c.id}`} data-testid={`joined-ride-open-${c.id}`} className="flex h-11 items-center justify-center rounded-lg bg-sky-500 text-sm font-semibold text-white hover:bg-sky-400">Open ride and chat</Link>
-                {c.status === "confirmed" && <EndRide connectionId={c.id} />}
               </div>
             );
           })}
@@ -156,10 +145,8 @@ export default function MyRides() {
                     ))}
                     {!riders.length && <p className="text-sm text-slate-400">No one has joined yet.</p>}
                     {r.status === "active" && <ShareRideButton id={r.id} participation={r.participation} from={r.pickup.label} to={r.destination.label} testId={`my-ride-share-${r.id}`} />}
-                    <div className="flex gap-2">
-                      {r.status === "active" && <Link to={`/matches?ride=${r.id}`} data-testid={`my-ride-matches-${r.id}`} className="flex h-10 flex-1 items-center justify-center rounded-lg bg-emerald-500 text-sm font-semibold text-white hover:bg-emerald-400">Matches</Link>}
-                      <Button data-testid={`my-ride-complete-${r.id}`} variant="outline" disabled={update.isPending} onClick={() => update.mutate({ id: r.id, body: { status: "completed" } })} className="h-10 flex-1 border-slate-700">Completed</Button>
-                    </div>
+                    {r.status === "active" && <Link to={`/matches?ride=${r.id}`} data-testid={`my-ride-matches-${r.id}`} className="flex h-11 items-center justify-center rounded-lg border border-slate-700 text-sm font-semibold text-white hover:bg-slate-800">Matches</Link>}
+                    {new Date(r.departure_at) <= new Date() && <FinishRide rideId={r.id} testId={`my-ride-complete-${r.id}`} />}
                   </div>
                 }
               />

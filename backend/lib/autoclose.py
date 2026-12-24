@@ -5,25 +5,35 @@ place keeps a ride open, so a late or slow ride is never closed under someone wh
 """
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from lib.db import db
 from models.rides import Ride, as_utc, utcnow
 
-GRACE = timedelta(hours=1)  # after the arrival time
+GRACE = timedelta(minutes=30)  # after the arrival time, at least
 GRACE_STARTED = timedelta(hours=2)  # the start code was used: the ride is real, so allow for traffic
 STILL_MOVING = timedelta(minutes=20)
 logger = logging.getLogger(__name__)
 
 
+def ride_times(departure_at: datetime, duration_min: float) -> tuple[datetime, datetime, datetime]:
+    """(leaves, should arrive, closes by itself). A long trip gets more room: a quarter of its driving time."""
+    leaves, drive = as_utc(departure_at), timedelta(minutes=duration_min)
+    return leaves, leaves + drive, leaves + drive + max(GRACE, drive / 4)
+
+
 async def _is_over(ride: Ride, now) -> bool:
     drive = timedelta(minutes=ride.route.duration_min)
-    leaves = as_utc(ride.departure_at)
-    if leaves + drive + GRACE > now:
+    leaves, _, closes = ride_times(ride.departure_at, ride.route.duration_min)
+    if closes > now:
         return False
     conns = await db.connections.find(
-        {"$or": [{"from_ride.id": ride.id}, {"to_ride.id": ride.id}], "status": "confirmed"}, {"_id": 0, "id": 1}
+        {"$or": [{"from_ride.id": ride.id}, {"to_ride.id": ride.id}], "status": "confirmed"}, {"_id": 0, "id": 1, "vehicle_ride_id": 1}
     ).to_list(50)
+    # Someone who gets off partway has a shorter road of their own, but travels until the vehicle's ride closes.
+    vehicles = [c["vehicle_ride_id"] for c in conns if c.get("vehicle_ride_id") not in (None, ride.id)]
+    if vehicles and await db.rides.find_one({"id": {"$in": vehicles}, "status": {"$in": ["active", "full"]}, "deleted_at": None}, {"_id": 1}):
+        return False
     ids = [c["id"] for c in conns]
     if not ids:
         return True

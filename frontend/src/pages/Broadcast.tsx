@@ -5,6 +5,7 @@ import { useUser } from "@clerk/react";
 import { toast } from "sonner";
 import { CalendarClock, Car, CarTaxiFront, Check, ChevronDown, Loader2, Plane, UserPlus, Radio, TrainFront } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import FinishRide from "@/components/FinishRide";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -83,7 +84,7 @@ export default function Broadcast() {
   const navigate = useNavigate();
   const qc = useQueryClient();
 
-  const blocker = useQuery({ queryKey: ["rides", "blocker"], queryFn: () => apiGet<{ reason: string | null }>("/rides/blocker") });
+  const blocker = useQuery({ queryKey: ["rides", "blocker"], queryFn: () => apiGet<{ reason: string | null; ride_id?: string | null }>("/rides/blocker") });
   const [name, setName] = useState(user?.firstName || user?.fullName || user?.primaryEmailAddress?.emailAddress.split("@")[0] || "");
   const [params] = useSearchParams();
   const initialP = (params.get("as") as Participation | null) ?? "will_book";
@@ -234,7 +235,8 @@ export default function Broadcast() {
       <div className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5" data-testid="broadcast-blocked">
         <h1 className="font-heading text-xl font-bold text-white">Finish your current ride first</h1>
         <p className="text-sm text-amber-100">{blocker.data.reason}</p>
-        <Link to="/my-rides" className="flex h-12 items-center justify-center rounded-xl bg-sky-500 font-semibold text-white hover:bg-sky-400">Go to My rides</Link>
+        {blocker.data.ride_id && <FinishRide rideId={blocker.data.ride_id} testId="publish-finish-ride" />}
+        <Link to="/my-rides" className={`flex h-12 items-center justify-center rounded-xl font-semibold text-white ${blocker.data.ride_id ? "border border-slate-600 hover:bg-slate-800" : "bg-sky-500 hover:bg-sky-400"}`}>Go to My rides</Link>
       </div>
     );
 
