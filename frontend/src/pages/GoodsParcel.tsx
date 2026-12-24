@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import PhotoInput from "@/components/PhotoInput";
 import { DocumentsCheck } from "@/components/goods/Checks";
+import { ContactsForm, PriceBox } from "@/components/goods/Agree";
+import ChatPanel from "@/components/ChatPanel";
 import WhereIsParcel from "@/components/goods/WhereIsParcel";
 import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -14,13 +16,16 @@ import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
 import { PARCEL_STATUS, type Parcel, type ParcelPhotos } from "@/lib/goods";
 
 const CARD = "space-y-2 rounded-2xl border border-slate-800 bg-[#111827] p-4";
+const NEEDS = { documents: "The sender checks your documents", contacts: "The sender adds the receiver's details", price: "Send your price, and the sender agrees" } as const;
 const STEPS = ["requested", "accepted", "picked", "delivered"] as const;
 
 function CodeStep({ parcel, step, onDone }: { parcel: Parcel; step: "pickup" | "deliver"; onDone: () => void }) {
   const [code, setCode] = useState("");
   const [photo, setPhoto] = useState("");
+  const [checked, setChecked] = useState(false);
+  const okToSend = step === "deliver" || checked;
   const send = useMutation({
-    mutationFn: () => apiPost(`/goods/parcels/${parcel.id}/${step}`, { code, photo }),
+    mutationFn: () => apiPost(`/goods/parcels/${parcel.id}/${step}`, { code, photo, parcel_checked: checked }),
     onSuccess: () => {
       toast.success(step === "pickup" ? "Parcel picked up" : "Delivered");
       onDone();
@@ -30,10 +35,16 @@ function CodeStep({ parcel, step, onDone }: { parcel: Parcel; step: "pickup" | "
   return (
     <form className={CARD} onSubmit={(e) => { e.preventDefault(); send.mutate(); }}>
       <p className="font-heading font-bold text-white">{step === "pickup" ? "Pick up the parcel" : "Deliver the parcel"}</p>
-      <p className="text-xs text-slate-400">{step === "pickup" ? "Check the parcel. Take a photo, then ask the sender for the pickup code. After this, the sender can see your live location until delivery." : `Hand it to ${parcel.receiver_name}. Take a photo, then ask for the delivery code.`}</p>
+      <p className="text-xs text-slate-400">{step === "pickup" ? "Open and check the parcel. Take a photo, then ask the sender for the pickup code. After this, the sender can see your live location until delivery." : `Hand it to ${parcel.receiver_name ?? "the receiver"}. Take a photo, then ask for the delivery code.`}</p>
       <PhotoInput testId={`${step}-photo`} label={step === "pickup" ? "Photo at pickup" : "Photo at delivery"} value={photo} onChange={setPhoto} />
+      {step === "pickup" && (
+        <label className="flex items-start gap-2 text-sm text-white">
+          <input type="checkbox" data-testid="pickup-checked" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-0.5 size-5 shrink-0" />
+          I looked inside. It matches the photo and nothing is banned.
+        </label>
+      )}
       <Input data-testid={`${step}-code`} value={code} inputMode="numeric" maxLength={4} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="4-digit code" className="h-12 border-slate-700 bg-slate-900 text-center font-mono text-2xl tracking-[0.3em]" />
-      <Button type="submit" data-testid={`${step}-submit`} disabled={!photo || code.length !== 4 || send.isPending} className="h-12 w-full bg-emerald-500 text-base text-white hover:bg-emerald-400">{step === "pickup" ? "I have the parcel" : "Complete delivery"}</Button>
+      <Button type="submit" data-testid={`${step}-submit`} disabled={!okToSend || !photo || code.length !== 4 || send.isPending} className="h-12 w-full bg-emerald-500 text-base text-white hover:bg-emerald-400">{step === "pickup" ? "I have the parcel" : "Complete delivery"}</Button>
     </form>
   );
 }
@@ -105,7 +116,7 @@ export default function GoodsParcel() {
   const { id = "" } = useParams();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const q = useQuery({ queryKey: ["goods", "parcel", id], queryFn: () => apiGet<Parcel>(`/goods/parcels/${id}`), refetchInterval: 10_000 });
+  const q = useQuery({ queryKey: ["goods", "parcel", id], queryFn: async (): Promise<Parcel> => ({ ...{ needs: [], chat_open: false }, ...(await apiGet<Parcel>(`/goods/parcels/${id}`)) }), refetchInterval: 10_000 });
   const refresh = () => qc.invalidateQueries({ queryKey: ["goods"] });
   const act = useMutation({ mutationFn: (what: "accept" | "cancel") => apiPost(`/goods/parcels/${id}/${what}`), onSuccess: refresh, onError: (e) => toast.error(errorMessage(e)) });
   const report = useMutation({ mutationFn: (reason: string) => apiPost(`/goods/parcels/${id}/report`, { reason }), onSuccess: () => { toast.success("Report sent"); }, onError: (e) => toast.error(errorMessage(e, "Write a little more")) });
@@ -126,18 +137,32 @@ export default function GoodsParcel() {
   if (!p) return <div className="h-64 animate-pulse rounded-2xl bg-slate-900" />;
   const at = STEPS.indexOf(p.status as (typeof STEPS)[number]);
   const photos = [["Parcel", pics?.photo], ["At pickup", pics?.pickup_photo], ["At delivery", pics?.delivery_photo]].filter((x): x is [string, string] => !!x[1]);
+  const safety = (
+    <div className="flex justify-center gap-6">
+      <button type="button" data-testid="parcel-report" onClick={() => { const reason = window.prompt("What happened?"); if (reason) report.mutate(reason); }} className="min-h-10 text-xs text-slate-300 underline">Report a problem</button>
+      <button type="button" data-testid="parcel-block" disabled={block.isPending} onClick={() => window.confirm(`Block ${p.other_name}? You will not see or contact each other, and open requests are cancelled.`) && block.mutate()} className="min-h-10 text-xs font-semibold text-rose-300 underline">Block {p.other_name}</button>
+    </div>
+  );
   return (
     <div className="space-y-3" data-testid="parcel-page">
       <Link to="/goods?tab=mine" className="inline-flex items-center gap-1 text-sm text-slate-400"><ArrowLeft className="size-4" /> My parcels</Link>
       <h1 className="font-heading text-2xl font-extrabold text-white">{p.what}</h1>
+      <p className="text-sm text-slate-300"><b className="text-white">{p.weight_kg} kg</b> · {p.from_label.split(",")[0]} → {p.to_label.split(",")[0]}</p>
       <p data-testid="parcel-status" className="text-sm font-semibold text-emerald-300">{PARCEL_STATUS[p.status]}</p>
       {at >= 0 && <div className="grid grid-cols-4 gap-1">{STEPS.map((s, i) => <div key={s} className={cn("h-1.5 rounded-full", i <= at ? "bg-emerald-500" : "bg-slate-800")} />)}</div>}
 
       {p.check_docs && <DocumentsCheck parcelId={p.id} onChecked={refresh} onRefuse={() => window.confirm("Cancel this request?") && act.mutate("cancel")} />}
+      {p.mine && !p.check_docs && p.needs.includes("contacts") && <ContactsForm parcel={p} onDone={refresh} />}
       {p.mine && <WhereIsParcel parcel={p} />}
       {p.pickup_code && <CodeCard title="Pickup code" code={p.pickup_code} help="Tell the carrier when you hand over the parcel." />}
-      {p.status === "picked" && p.delivery_code && <CodeCard title="Delivery code" code={p.delivery_code} help={`Send this only to ${p.receiver_name}. They tell it to the carrier on receiving the parcel.`} />}
-      {!p.mine && p.status === "accepted" && <CodeStep key="pickup" parcel={p} step="pickup" onDone={refresh} />}
+      {p.status === "picked" && p.delivery_code && <CodeCard title="Delivery code" code={p.delivery_code} help={`Send this only to ${p.receiver_name ?? "the receiver"}. They tell it to the carrier on receiving the parcel.`} />}
+      {!p.mine && p.status === "accepted" && !!p.needs.length && (
+        <div data-testid="waiting-for" className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-100">
+          <p className="font-semibold">Before pickup:</p>
+          <ul className="list-disc pl-5">{p.needs.map((n) => <li key={n}>{NEEDS[n]}</li>)}</ul>
+        </div>
+      )}
+      {!p.mine && p.status === "accepted" && !p.needs.length && <CodeStep key="pickup" parcel={p} step="pickup" onDone={refresh} />}
       {!p.mine && p.status === "picked" && <CodeStep key="deliver" parcel={p} step="deliver" onDone={refresh} />}
       {!p.mine && p.status === "requested" && (
         <div className="grid grid-cols-2 gap-2">
@@ -147,13 +172,18 @@ export default function GoodsParcel() {
       )}
       {p.status === "delivered" && !p.rated && <RateBox id={p.id} other={p.other_name} onDone={refresh} />}
 
+      {(p.price > 0 || p.status === "requested" || p.status === "accepted") && <PriceBox parcel={p} onDone={refresh} />}
+      {p.chat_open && (
+        <ChatPanel connectionId={p.id} me="" otherId={p.other_id} otherName={p.other_name} path={`/goods/parcels/${p.id}`} empty="Agree the price and the pickup place here." warning={p.mine ? "Don't pay before pickup. Never share your codes in chat." : "Don't ask for money before pickup. Take the pickup code only when you have the parcel."}>
+          {safety}
+        </ChatPanel>
+      )}
+
       <div className={CARD}>
-        <p className="text-sm text-slate-300">{p.from_label.split(",")[0]} → {p.to_label.split(",")[0]} · {formatDeparture(p.departure_at)}</p>
-        <p className="text-sm text-slate-300">{p.weight_kg} kg · value {formatMoney(p.value, "INR")}</p>
-        {p.price > 0 ? <p className="text-sm text-slate-300">{p.mine ? "You pay" : "You get"} <b className="font-heading text-2xl text-emerald-300">{formatMoney(p.price, "INR")}</b> <span className="text-xs text-slate-400">cash or UPI, directly</span></p> : p.status !== "delivered" && <p data-testid="agree-price" className="text-sm text-amber-200">{p.status === "accepted" ? `Call ${p.mine ? "the carrier" : "the sender"} and agree the price before pickup.` : "Price: agreed directly between sender and carrier."}</p>}
+        <p className="text-sm text-slate-300">Leaves {formatDeparture(p.departure_at)}{p.value > 0 && ` · value ${formatMoney(p.value, "INR")}`}</p>
         <p className="text-sm text-slate-300">{p.mine ? "Carrier" : "Sender"}: <b>{p.other_name}</b>{p.mine && p.vehicle_number ? ` · ${p.vehicle_number}` : ""}</p>
         {p.other_phone && <a href={`tel:${p.other_phone}`} className="flex items-center gap-2 text-sm text-sky-300"><Phone className="size-4" /> {p.other_phone}</a>}
-        <p className="text-sm text-slate-300">Receiver: <b>{p.receiver_name}</b></p>
+        {p.receiver_name && <p className="text-sm text-slate-300">Receiver: <b>{p.receiver_name}</b></p>}
         {p.receiver_phone && <a href={`tel:${p.receiver_phone}`} className="flex items-center gap-2 text-sm text-sky-300"><Phone className="size-4" /> {p.receiver_phone}</a>}
         <div className="flex gap-2">
           {photos.map(([label, src]) => (
@@ -170,8 +200,7 @@ export default function GoodsParcel() {
       {((p.mine && (p.status === "requested" || p.status === "accepted")) || (!p.mine && p.status === "accepted")) && (
         <Button data-testid="parcel-cancel" variant="ghost" disabled={act.isPending} onClick={() => window.confirm("Are you sure?") && act.mutate("cancel")} className="w-full text-rose-300">{p.mine ? "Cancel request" : "Refuse this parcel"}</Button>
       )}
-      <button type="button" data-testid="parcel-block" disabled={block.isPending} onClick={() => window.confirm(`Block ${p.other_name}? You will not see or contact each other, and open requests are cancelled.`) && block.mutate()} className="mx-auto block min-h-10 text-sm font-semibold text-rose-300 underline">Block {p.other_name}</button>
-      <button type="button" data-testid="parcel-report" onClick={() => { const reason = window.prompt("What happened?"); if (reason) report.mutate(reason); }} className="mx-auto block text-xs text-slate-400 underline">Report a problem</button>
+      {!p.chat_open && safety}
     </div>
   );
 }

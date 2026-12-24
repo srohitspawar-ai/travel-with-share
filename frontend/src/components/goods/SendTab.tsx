@@ -13,8 +13,7 @@ import { VehicleCheck, VerifiedBadge } from "@/components/goods/Checks";
 import ReviewsButton from "@/components/Reviews";
 import { apiGet, apiPost } from "@/lib/api";
 import { km } from "@/lib/nearbyDirect";
-import { errorMessage, formatDeparture, formatMoney, isMobile } from "@/lib/format";
-import PhoneInput from "@/components/PhoneInput";
+import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
 import { BANNED, MAX_VALUE, VEHICLE_KINDS, type ParcelSummary, type Trip } from "@/lib/goods";
 import type { Place } from "@/lib/types";
 
@@ -23,16 +22,16 @@ const FIELD = "h-11 border-slate-700 bg-slate-900";
 function SendForm({ trip, from, to }: { trip: Trip; from: Place; to: Place }) {
   const navigate = useNavigate();
   const { user } = useUser();
-  const [f, setF] = useState({ what: "", weight: "", value: "", phone: "", receiver: "", receiverPhone: "" });
+  const [f, setF] = useState({ what: "", weight: "" });
   const [photo, setPhoto] = useState("");
   const [ok, setOk] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((v) => ({ ...v, [k]: e.target.value }));
   const send = useMutation({
     mutationFn: () =>
       apiPost<ParcelSummary>(`/goods/trips/${trip.id}/parcels`, {
-        what: f.what.trim(), weight_kg: Number(f.weight), value: Number(f.value || 0), photo,
-        sender_name: user?.firstName || user?.fullName || user?.primaryEmailAddress?.emailAddress.split("@")[0] || "Sender", sender_phone: f.phone.trim(),
-        receiver_name: f.receiver.trim(), receiver_phone: f.receiverPhone.trim(), nothing_banned: ok, vehicle_checked: true, pickup: from, drop: to,
+        what: f.what.trim(), weight_kg: Number(f.weight), photo,
+        sender_name: user?.firstName || user?.fullName || user?.primaryEmailAddress?.emailAddress.split("@")[0] || "Sender",
+        nothing_banned: ok, vehicle_checked: true, pickup: from, drop: to,
       }),
     onSuccess: (p) => {
       toast.success("Request sent to the carrier");
@@ -40,24 +39,19 @@ function SendForm({ trip, from, to }: { trip: Trip; from: Place; to: Place }) {
     },
     onError: (e) => toast.error(errorMessage(e, "Check the details and try again")),
   });
-  const ready = f.what.trim().length >= 3 && Number(f.weight) >= 1 && Number(f.value) <= MAX_VALUE && isMobile(f.phone) && f.receiver.trim().length >= 2 && isMobile(f.receiverPhone) && photo && ok;
+  const ready = f.what.trim().length >= 3 && Number(f.weight) >= 1 && Number(f.weight) <= trip.free_kg && photo && ok;
   return (
     <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); send.mutate(); }}>
       <Input data-testid="parcel-what" value={f.what} onChange={set("what")} placeholder="What are you sending?" className={FIELD} />
-      <div className="grid grid-cols-2 gap-2">
-        <Input data-testid="parcel-weight" type="number" inputMode="numeric" value={f.weight} onChange={set("weight")} placeholder="Weight (kg)" className={FIELD} />
-        <Input data-testid="parcel-value" type="number" inputMode="numeric" value={f.value} onChange={set("value")} placeholder={`Value ₹ (max ${MAX_VALUE})`} className={FIELD} />
-      </div>
+      <Input data-testid="parcel-weight" type="number" inputMode="numeric" value={f.weight} onChange={set("weight")} placeholder="Weight (kg)" className={FIELD} />
+      {Number(f.weight) > trip.free_kg && <p data-testid="parcel-too-heavy" className="text-xs text-rose-300">Only {trip.free_kg} kg is free</p>}
       <PhotoInput testId="parcel-photo" label="Photo of the parcel" value={photo} onChange={setPhoto} />
-      <PhoneInput testId="parcel-phone" value={f.phone} onChange={(phone) => setF((v) => ({ ...v, phone }))} placeholder="Your mobile number" />
-      <Input data-testid="parcel-receiver" value={f.receiver} onChange={set("receiver")} placeholder="Receiver's name" className={FIELD} />
-      <PhoneInput testId="parcel-receiver-phone" value={f.receiverPhone} onChange={(receiverPhone) => setF((v) => ({ ...v, receiverPhone }))} placeholder="Receiver's mobile number" />
       <label className="flex items-start gap-2 text-xs text-slate-300">
         <input type="checkbox" data-testid="parcel-declare" checked={ok} onChange={(e) => setOk(e.target.checked)} className="mt-0.5 size-4" />
-        My parcel has nothing banned: {BANNED}.
+        <span>My parcel has nothing banned ({BANNED}) and is worth less than {formatMoney(MAX_VALUE, "INR")}.</span>
       </label>
       <Button type="submit" data-testid="parcel-send" disabled={!ready || send.isPending} className="h-12 w-full bg-emerald-500 text-base text-white hover:bg-emerald-400">Ask to send{trip.price > 0 && ` · ${formatMoney(trip.price, "INR")}`}</Button>
-      <p className="text-center text-xs text-slate-400">{trip.price > 0 ? "Pay the carrier directly by cash or UPI." : "After the carrier accepts, call them and agree the price before pickup."}</p>
+      <p className="text-center text-xs text-slate-400">{trip.price > 0 ? "Pay the carrier directly by cash or UPI." : "Next: chat with the truck owner and agree the price."}</p>
     </form>
   );
 }

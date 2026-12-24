@@ -48,7 +48,7 @@ export function VehicleCheck({ tripId, onChecked }: { tripId: string; onChecked:
   );
 }
 
-/** After the carrier accepts: look at licence and RC, then the pickup code appears. */
+/** After the carrier accepts: look at licence and RC, then the sender adds contact details. */
 export function DocumentsCheck({ parcelId, onChecked, onRefuse }: { parcelId: string; onChecked: () => void; onRefuse: () => void }) {
   const [ok, setOk] = useState(false);
   const q = useQuery({ queryKey: ["goods-documents", parcelId], queryFn: () => apiGet<DocumentCheck>(`/goods/parcels/${parcelId}/documents`), gcTime: 0 });
@@ -73,7 +73,7 @@ export function DocumentsCheck({ parcelId, onChecked, onRefuse }: { parcelId: st
         <li>Licence and RC are not expired</li>
       </ul>
       <Tick checked={ok} onChange={setOk} testId="documents-check-tick">I checked these documents and they look right.</Tick>
-      <Button data-testid="documents-check-ok" disabled={!ok || done.isPending} onClick={() => done.mutate()} className="h-12 w-full bg-emerald-500 text-base text-white hover:bg-emerald-400">Show my pickup code</Button>
+      <Button data-testid="documents-check-ok" disabled={!ok || done.isPending} onClick={() => done.mutate()} className="h-12 w-full bg-emerald-500 text-base text-white hover:bg-emerald-400">Documents are fine</Button>
       <Button data-testid="documents-check-refuse" variant="outline" onClick={onRefuse} className="h-11 w-full border-rose-500/60 text-rose-200">Something is wrong: cancel</Button>
     </div>
   );

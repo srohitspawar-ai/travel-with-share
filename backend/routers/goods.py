@@ -6,6 +6,7 @@ An admin (users.is_admin = true in the database) can add a Verified badge or ref
 """
 
 import logging
+import re
 import secrets
 import uuid
 from datetime import timedelta
@@ -22,10 +23,10 @@ from lib.osm import road_route
 from lib.profiles import rating_summaries
 from models.goods import (
     PHOTO_PREFIX, CarrierApply, Carrier, CarrierDocs, CodeAndPhoto, Decision, DocumentCheck, GoodsMe, Parcel,
-    ParcelCreate, ParcelPhotos, ParcelSummary, Position, Reason, RoutePlaces, Trip, TripCreate, VehicleCheck,
+    ParcelContacts, ParcelCreate, ParcelPhotos, ParcelSummary, Position, PriceOffer, Reason, RoutePlaces, Trip, TripCreate, VehicleCheck,
 )
 from models.profile import Rating, RatingCreate
-from models.rides import as_utc, utcnow
+from models.rides import ChatMessage, ChatMessageCreate, as_utc, utcnow
 from routers.safety import block_user
 
 router = APIRouter(prefix="/goods", tags=["goods"])
@@ -400,24 +401,26 @@ async def parcel(parcel_id: str, user: dict = Depends(require_user)):
     uid = user["user_id"]
     d = await _parcel(parcel_id, uid)
     mine = d["sender_id"] == uid
-    shared = d["status"] in ("accepted", "picked")
+    needs = await _needs(d)
+    shared = d["status"] in ("accepted", "picked") and "contacts" not in needs
     trip = await db.goods_trips.find_one({"id": d["trip_id"]}, {"_id": 0, "pickup": 1, "destination": 1})
     carrier = await db.goods_carriers.find_one({"user_id": d["carrier_id"]}, {"_id": 0, "phone": 1, "vehicle_number": 1, "share_docs": 1}) or {}
-    check_docs = mine and d["status"] == "accepted" and carrier.get("share_docs", False) and not d.get("docs_checked_at")
+    check_docs = mine and "documents" in needs
     pos = d.get("position")
     # Once the parcel is on board its last known place stays visible, with its time.
     visible = pos and (d["status"] == "picked" or (d["status"] == "accepted" and as_utc(d["position_at"]) >= utcnow() - timedelta(minutes=2)))
     return Parcel(
         **_summary(d, uid).model_dump(),
-        value=d["value"],
+        value=d.get("value") or 0, offer=d.get("offer") if not d["price"] else None, needs=needs, chat_open=d["status"] in CHAT_OPEN,
         pickup_point=d.get("pickup_point") or trip["pickup"]["point"], drop_point=d.get("drop_point") or trip["destination"]["point"],
         other_id=d["carrier_id"] if mine else d["sender_id"],
-        other_phone=(carrier.get("phone") if mine else d["sender_phone"]) if shared else None,
-        receiver_name=d["receiver_name"], receiver_phone=d["receiver_phone"] if shared or mine else None,
+        other_phone=(carrier.get("phone") if mine else d.get("sender_phone")) if shared else None,
+        receiver_name=d.get("receiver_name") if mine or d["status"] == "picked" else None,
+        receiver_phone=d.get("receiver_phone") if (mine and d["status"] == "accepted") or d["status"] == "picked" else None,
         vehicle_number=carrier.get("vehicle_number") if d["status"] != "requested" else None,
         check_docs=check_docs,
-        pickup_code=d.get("pickup_code") if mine and d["status"] == "accepted" and not check_docs else None,
-        delivery_code=d.get("delivery_code") if mine and shared else None,
+        pickup_code=d.get("pickup_code") if mine and d["status"] == "accepted" and not needs else None,
+        delivery_code=d.get("delivery_code") if mine and shared and not needs else None,
         position=Position(**pos) if visible else None,
         position_at=as_utc(d["position_at"]) if visible else None,
         rated=uid in d.get("rated_by", []),
@@ -452,6 +455,96 @@ async def documents_checked(parcel_id: str, user: dict = Depends(require_user)):
     await db.parcels.update_one({"id": parcel_id, "status": "accepted"}, {"$set": {"docs_checked_at": utcnow()}})
 
 
+# --- Chat, price and contact details ---
+CHAT_OPEN = ("requested", "accepted", "picked")
+
+
+async def _needs(d: dict) -> list[str]:
+    """What the sender still has to do before an accepted parcel can be picked up."""
+    if d["status"] != "accepted":
+        return []
+    needs = []
+    if not d.get("docs_checked_at") and await db.goods_carriers.find_one({"user_id": d["carrier_id"], "share_docs": True}, {"_id": 1}):
+        needs.append("documents")
+    if not (d.get("sender_phone") and d.get("receiver_name") and d.get("receiver_phone")):
+        needs.append("contacts")
+    if not d["price"]:
+        needs.append("price")
+    return needs
+
+
+async def _tell_if_ready(parcel_id: str, d: dict) -> None:
+    now = await db.parcels.find_one({"id": parcel_id}, NO_PHOTOS)
+    if now["status"] == "accepted" and not await _needs(now):
+        await notify(d["carrier_id"], "confirmed", "The parcel is ready for pickup", "Open it to call the sender.", f"/goods/parcels/{parcel_id}")
+
+
+@router.get("/parcels/{parcel_id}/messages", response_model=list[ChatMessage])
+async def messages(parcel_id: str, user: dict = Depends(require_user)):
+    d = await _parcel(parcel_id, user["user_id"])
+    if d["status"] not in CHAT_OPEN:
+        raise HTTPException(status_code=409, detail="This chat is closed")
+    await db.notifications.update_many(
+        {"user_id": user["user_id"], "kind": "message", "link": f"/goods/parcels/{parcel_id}", "read": False}, {"$set": {"read": True, "read_at": utcnow()}})
+    return [ChatMessage(**m) for m in await db.messages.find({"connection_id": parcel_id}, {"_id": 0}).sort("created_at", 1).to_list(500)]
+
+
+@router.post("/parcels/{parcel_id}/messages", response_model=ChatMessage, status_code=201)
+async def send_message(parcel_id: str, body: ChatMessageCreate, user: dict = Depends(require_user)):
+    uid = user["user_id"]
+    d = await _parcel(parcel_id, uid)
+    mine = d["sender_id"] == uid
+    if d["status"] not in CHAT_OPEN:
+        raise HTTPException(status_code=409, detail="This chat is closed")
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(status_code=422, detail="Message is empty")
+    # Only the sender is stopped: telling the carrier "that is the code" would help them guess it.
+    joined = re.sub(r"(?<=\d)[ \-.]+(?=\d)", "", text)  # "4 8 2 1" is a code too
+    if mine and {d.get("pickup_code"), d.get("delivery_code")} & set(re.findall(r"(?<!\d)\d{4}(?!\d)", f"{text} | {joined}")):
+        raise HTTPException(status_code=422, detail="Don't share your codes in chat. Tell the pickup code in person, and send the delivery code only to the receiver.")
+    msg = ChatMessage(connection_id=parcel_id, sender_id=uid, sender_name=d["sender_name"] if mine else d["carrier_name"], text=text)
+    await db.messages.insert_one(msg.model_dump())
+    # The alert has no message text: it can show on a locked phone.
+    await notify(d["carrier_id"] if mine else d["sender_id"], "message", f"Message from {msg.sender_name}", f"About: {d['what'][:80]}", f"/goods/parcels/{parcel_id}")
+    return msg
+
+
+@router.post("/parcels/{parcel_id}/price", status_code=204)
+async def offer_price(parcel_id: str, body: PriceOffer, user: dict = Depends(require_user)):
+    """The carrier sends the price they settled on in chat. It counts only once the sender agrees."""
+    d = await _parcel(parcel_id, user["user_id"], "carrier")
+    saved = await db.parcels.update_one({"id": parcel_id, "status": {"$in": ["requested", "accepted"]}, "price": 0}, {"$set": {"offer": body.price}})
+    if not saved.matched_count:
+        raise HTTPException(status_code=409, detail="The price is already agreed" if d["price"] else "The price can't be changed now")
+    await notify(d["sender_id"], "fare", f"Price for your parcel: ₹{body.price:,}", "Open it to agree.", f"/goods/parcels/{parcel_id}")
+
+
+@router.post("/parcels/{parcel_id}/price/agree", status_code=204)
+async def agree_price(parcel_id: str, body: PriceOffer, user: dict = Depends(require_user)):
+    """The sender names the price they saw, so a price changed at the same moment is never agreed by mistake."""
+    d = await _parcel(parcel_id, user["user_id"], "sender")
+    saved = await db.parcels.update_one({"id": parcel_id, "status": {"$in": ["requested", "accepted"]}, "price": 0, "offer": body.price},
+                                        {"$set": {"price": body.price, "price_agreed_at": utcnow()}})
+    if not saved.modified_count:
+        raise HTTPException(status_code=409, detail="The price has changed. Look at it again.")
+    await notify(d["carrier_id"], "fare", f"Price agreed: ₹{body.price:,}", d["what"], f"/goods/parcels/{parcel_id}")
+    await _tell_if_ready(parcel_id, d)
+
+
+@router.post("/parcels/{parcel_id}/contacts", status_code=204)
+async def contacts(parcel_id: str, body: ParcelContacts, user: dict = Depends(require_user)):
+    d = await _parcel(parcel_id, user["user_id"], "sender")
+    needs = await _needs(d)
+    if "documents" in needs:
+        raise HTTPException(status_code=409, detail="Check the truck's documents first")
+    saved = await db.parcels.update_one({"id": parcel_id, "status": "accepted"}, {"$set": {k: v.strip() for k, v in body.model_dump().items()}})
+    if not saved.matched_count:
+        raise HTTPException(status_code=409, detail="You can add these after the truck owner accepts, until pickup")
+    if "contacts" in needs:
+        await _tell_if_ready(parcel_id, d)
+
+
 @router.post("/parcels/{parcel_id}/accept", status_code=204)
 async def accept(parcel_id: str, user: dict = Depends(require_user)):
     d = await _parcel(parcel_id, user["user_id"], "carrier")
@@ -464,7 +557,7 @@ async def accept(parcel_id: str, user: dict = Depends(require_user)):
     if not room.modified_count:
         await db.parcels.update_one({"id": parcel_id}, {"$set": {"status": "requested"}})
         raise HTTPException(status_code=409, detail="Not enough free space on this trip")
-    await notify(d["sender_id"], "accepted", "Your parcel request was accepted", "Check the carrier's documents to get the pickup code.", f"/goods/parcels/{parcel_id}")
+    await notify(d["sender_id"], "accepted", "Your parcel request was accepted", "Check the truck's documents and add the receiver's details to get the pickup code.", f"/goods/parcels/{parcel_id}")
 
 
 @router.post("/parcels/{parcel_id}/cancel", status_code=204)
@@ -498,9 +591,11 @@ async def pickup(parcel_id: str, body: CodeAndPhoto, user: dict = Depends(requir
     d = await _parcel(parcel_id, user["user_id"], "carrier")
     if d["status"] != "accepted":
         raise HTTPException(status_code=409, detail="This parcel is not waiting for pickup")
+    if {"contacts", "price"} & set(await _needs(d)):
+        raise HTTPException(status_code=409, detail="First agree the price, and ask the sender to add the receiver's details")
     _photo(body.photo)
     await _check_code(d, "pickup_code", body.code)
-    await db.parcels.update_one({"id": parcel_id, "status": "accepted"}, {"$set": {"status": "picked", "pickup_photo": body.photo, "tries": 0}})
+    await db.parcels.update_one({"id": parcel_id, "status": "accepted"}, {"$set": {"status": "picked", "pickup_photo": body.photo, "parcel_checked": body.parcel_checked, "tries": 0}})
     await notify(d["sender_id"], "confirmed", "Your parcel was picked up", "Open it to track it live, and send the delivery code to the receiver.", f"/goods/parcels/{parcel_id}")
 
 
