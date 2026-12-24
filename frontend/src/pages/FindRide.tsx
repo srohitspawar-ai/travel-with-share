@@ -113,14 +113,14 @@ export default function FindRide() {
           <PlacePicker id="destination" title="To" accent="#10B981" value={to} onChange={setTo} near={from?.point} pickingOnMap={picking === "destination"} onPickOnMap={() => pickOnMap("destination")} />
           {picking === "destination" && map}
         </div>
-          <div className="space-y-1">
-            <span className="text-xs text-slate-400">Vehicle</span>
-            <div className="flex h-11 items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 p-1">
-              {VEHICLES.map(([v, label]) => (
-                <button key={label} type="button" data-testid={`find-vehicle-${v || "any"}`} aria-pressed={vehicle === v} onClick={() => setVehicle(v)} className={cn("h-full flex-1 rounded-lg text-xs transition-colors", vehicle === v ? "bg-sky-500/20 text-sky-200" : "text-slate-400 hover:text-white")}>{label}</button>
-              ))}
-            </div>
+        <div className="space-y-1">
+          <span className="text-xs text-slate-400">Vehicle</span>
+          <div className="flex h-11 items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 p-1">
+            {VEHICLES.map(([v, label]) => (
+              <button key={label} type="button" data-testid={`find-vehicle-${v || "any"}`} aria-pressed={vehicle === v} onClick={() => setVehicle(v)} className={cn("h-full flex-1 rounded-lg text-xs transition-colors", vehicle === v ? "bg-sky-500/20 text-sky-200" : "text-slate-400 hover:text-white")}>{label}</button>
+            ))}
           </div>
+        </div>
         <Show when="signed-in">
           <Button data-testid="find-search-button" disabled={!canSearch || results.isFetching} onClick={search} className="h-12 w-full rounded-xl bg-sky-500 text-base font-semibold text-white hover:bg-sky-400">
             {results.isFetching ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />} Search rides
@@ -182,15 +182,15 @@ export default function FindRide() {
                       </Link>
                     ) : (
                       <>
-                      <div className="flex items-center justify-between text-sm text-slate-300">
-                        <span>Seats you need</span>
-                        <span className="flex h-10 items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-1">
-                          <button type="button" data-testid="find-seats-decrement" aria-label="Fewer seats" onClick={() => setSeats(Math.max(1, mySeats(r) - 1))} className="flex size-8 items-center justify-center rounded-lg hover:bg-slate-800"><Minus className="size-4" /></button>
-                          <b data-testid="find-seats-value" className="w-4 text-center text-white">{mySeats(r)}</b>
-                          <button type="button" data-testid="find-seats-increment" aria-label="More seats" onClick={() => setSeats(Math.min(r.ride.seats_available, mySeats(r) + 1))} className="flex size-8 items-center justify-center rounded-lg hover:bg-slate-800"><Plus className="size-4" /></button>
-                        </span>
-                      </div>
-                      <JoinRideButton result={r} from={query.from} to={query.to} seats={mySeats(r)} testId={`find-join-${r.ride.id}`} />
+                        <div className="flex items-center justify-between text-sm text-slate-300">
+                          <span>Seats you need</span>
+                          <span className="flex h-10 items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-1">
+                            <button type="button" data-testid="find-seats-decrement" aria-label="Fewer seats" onClick={() => setSeats(Math.max(1, mySeats(r) - 1))} className="flex size-8 items-center justify-center rounded-lg hover:bg-slate-800"><Minus className="size-4" /></button>
+                            <b data-testid="find-seats-value" className="w-4 text-center text-white">{mySeats(r)}</b>
+                            <button type="button" data-testid="find-seats-increment" aria-label="More seats" onClick={() => setSeats(Math.min(r.ride.seats_available, mySeats(r) + 1))} className="flex size-8 items-center justify-center rounded-lg hover:bg-slate-800"><Plus className="size-4" /></button>
+                          </span>
+                        </div>
+                        <JoinRideButton result={r} from={query.from} to={query.to} seats={mySeats(r)} testId={`find-join-${r.ride.id}`} />
                       </>
                     )}
                   </div>
