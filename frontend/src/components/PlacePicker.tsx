@@ -87,13 +87,13 @@ export default function PlacePicker({
 
   const pickType = (type: NearbyType) => {
     search.reset();
+    // A second tap on the same type closes its list.
+    if (nearby.list?.type === type) return nearby.reset();
     setWanted(type);
     const here = nearby.around;
     const text = q.trim();
-    if (here) {
-      onChange({ ...here, ...value, place_type: type });
-      nearby.find(type, async () => here);
-    } else if (text.length >= 2) nearby.find(type, () => typedPlace(text));
+    if (here) nearby.find(type, async () => here);
+    else if (text.length >= 2) nearby.find(type, () => typedPlace(text));
     // Where you start is where you are. For "To", airports are listed around the start or you; the rest has to be typed.
     else if (id !== "destination" || type === "airport")
       nearby.find(type, async () => ({ label: "Near you", place_type: type, point: id === "destination" && near ? near : await roughSpot() }));
@@ -113,8 +113,8 @@ export default function PlacePicker({
   };
   const results = search.data ?? (q.trim().length >= 3 ? suggest.data : undefined);
   const shown = results && (results.length > 0 || search.data) ? results : null;
-  const active = nearby.asked ?? value?.place_type ?? wanted;
-  const needsCity = !value && wanted && id === "destination" && !nearby.loading && !nearby.message;
+  const active = nearby.asked ?? nearby.list?.type ?? value?.place_type ?? wanted;
+  const needsCity = !value && wanted && id === "destination" && !nearby.loading && !nearby.message && !nearby.list;
 
   return (
     <div className="space-y-2" data-testid={`place-picker-${id}`}>
@@ -164,6 +164,7 @@ export default function PlacePicker({
               onChange={(e) => {
                 setQ(e.target.value);
                 search.reset();
+                nearby.reset();
               }}
               onFocus={() => void refreshSpotQuietly()}
               autoComplete="off"
@@ -239,6 +240,7 @@ export default function PlacePicker({
       )}
       {needsCity && <p data-testid={`${id}-nearby-hint`} className="text-xs text-sky-300">Search a city or area above and pick it to see its {NEARBY[wanted].plural}.</p>}
       {nearby.message && <p data-testid={`${id}-nearby-message`} className="text-xs text-amber-300">{nearby.message}</p>}
+      {nearby.list && <p className="text-xs text-sky-300">Tap one to choose</p>}
       {nearby.list && (
         <ul data-testid={`${id}-nearby-list`} aria-label={`Nearby ${NEARBY[nearby.list.type].plural}`} className="max-h-64 divide-y divide-slate-800 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900">
           {nearby.list.items.map((p: NearbyPlace, i) => (
