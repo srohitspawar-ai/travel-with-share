@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Clock } from "lucide-react";
 import FinishRide from "@/components/FinishRide";
+import { formatKm } from "@/lib/format";
 import type { Connection } from "@/lib/types";
 
 const MIN = 60_000;
@@ -34,17 +35,18 @@ export default function RideTime({ c, finishId }: { c: Connection; finishId?: st
   }, []);
   const s = rideState(c);
   if (!s) return null;
+  const km = (c.vehicle_ride_id === c.from_ride.id ? c.from_ride : c.to_ride).route_km;
   return (
     <section data-testid="ride-time" className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
       <p data-testid="ride-time-now" className="flex items-center gap-2 font-heading text-lg font-bold text-white"><Clock className="size-5 text-sky-400" /> {s.text}</p>
       <div className="h-2.5 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${Math.round(s.done * 100)}%` }} /></div>
       <div className="flex justify-between gap-3">
         <p><span className="block text-xs text-slate-400">Starts</span><b data-testid="ride-time-start" className="font-heading text-xl text-white">{clock(s.leaves)}</b></p>
-        <p className="self-center text-center text-sm text-slate-300">about {howLong(s.arrives - s.leaves)}</p>
+        <p className="self-center text-center text-sm text-slate-300">{km > 0 && <b data-testid="ride-time-km" className="block text-white">{formatKm(km)}</b>}about {howLong(s.arrives - s.leaves)}</p>
         <p className="text-right"><span className="block text-xs text-slate-400">Reaches about</span><b data-testid="ride-time-end" className="font-heading text-xl text-white">{clock(s.arrives)}</b></p>
       </div>
       {finishId && s.phase !== "before" && <FinishRide rideId={finishId} testId="ride-finish" />}
-      <p className="text-xs text-slate-400">The ride completes by itself at {clock(s.closes)}.</p>
+      <p className="text-xs text-slate-400">Time includes usual traffic. The ride completes by itself at {clock(s.closes)}.</p>
     </section>
   );
 }

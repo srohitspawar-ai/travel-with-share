@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { CalendarClock, Car, CarTaxiFront, Check, ChevronDown, Loader2, Plane, UserPlus, Radio, TrainFront } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import FinishRide from "@/components/FinishRide";
+import { howLong } from "@/components/RideTime";
+import { driveMinutes } from "@/lib/traffic";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -320,7 +322,7 @@ export default function Broadcast() {
         )}
         {route.data && (
           <p data-testid="broadcast-route-summary" className="text-xs text-slate-400">
-            {formatKm(route.data.distance_km)} · ~{Math.round(route.data.duration_min)} min by road{route.data.source === "estimate" ? " (estimated — routing unavailable)" : ""}
+            {formatKm(route.data.distance_km)} · about {howLong(driveMinutes(route.data.distance_km, new Date(arrivalOn || !departure ? Date.now() : departure), route.data.duration_min) * 60_000)} with traffic{route.data.source === "estimate" ? " (estimated distance)" : ""}
           </p>
         )}
       </Section>

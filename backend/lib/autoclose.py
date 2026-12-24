@@ -8,6 +8,7 @@ import logging
 from datetime import datetime, timedelta
 
 from lib.db import db
+from lib.traffic import drive_minutes
 from models.rides import Ride, as_utc, utcnow
 
 GRACE = timedelta(minutes=30)  # after the arrival time, at least
@@ -16,15 +17,15 @@ STILL_MOVING = timedelta(minutes=20)
 logger = logging.getLogger(__name__)
 
 
-def ride_times(departure_at: datetime, duration_min: float) -> tuple[datetime, datetime, datetime]:
+def ride_times(departure_at: datetime, route: dict) -> tuple[datetime, datetime, datetime]:
     """(leaves, should arrive, closes by itself). A long trip gets more room: a quarter of its driving time."""
-    leaves, drive = as_utc(departure_at), timedelta(minutes=duration_min)
+    leaves, drive = as_utc(departure_at), timedelta(minutes=drive_minutes(route.get("distance_km") or 0, departure_at, route.get("duration_min") or 0))
     return leaves, leaves + drive, leaves + drive + max(GRACE, drive / 4)
 
 
 async def _is_over(ride: Ride, now) -> bool:
-    drive = timedelta(minutes=ride.route.duration_min)
-    leaves, _, closes = ride_times(ride.departure_at, ride.route.duration_min)
+    leaves, arrives, closes = ride_times(ride.departure_at, ride.route.model_dump(include={"distance_km", "duration_min"}))
+    drive = arrives - leaves
     if closes > now:
         return False
     conns = await db.connections.find(
