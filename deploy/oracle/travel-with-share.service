@@ -1,0 +1,20 @@
+[Unit]
+Description=Travel With Share backend
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=tws
+WorkingDirectory=/opt/travel-with-share/current/backend
+EnvironmentFile=/etc/travel-with-share.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/travel-with-share/current/venv/bin/python -m uvicorn server:app --host 127.0.0.1 --port 8001 --workers 2
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
