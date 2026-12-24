@@ -199,7 +199,7 @@ export default function CarrierTab({ carrier }: { carrier: Carrier | null }) {
         <div key={t.id} data-testid={`my-trip-${t.id}`} className={CARD}>
           <p className="text-sm text-white">{t.pickup.label.split(",")[0]} → {t.destination.label.split(",")[0]} · {formatDeparture(t.departure_at)}</p>
           <p className="text-sm text-slate-300">{t.free_kg} of {t.space_kg} kg free · {formatMoney(t.price, "INR")}</p>
-          {parcels.data?.filter((p) => !p.mine && p.trip_id === t.id && p.status !== "declined" && p.status !== "cancelled").map((p) => (
+          {parcels.data?.filter((p) => !p.mine && p.trip_id === t.id && ["requested", "accepted", "picked"].includes(p.status)).map((p) => (
             <Link key={p.id} to={`/goods/parcels/${p.id}`} data-testid={`trip-parcel-${p.id}`} className="block rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
               <p className="flex justify-between gap-2 text-sm font-semibold text-white">{p.other_name} · {p.what} <span className="shrink-0 text-amber-200">{p.status === "requested" ? "Tap to accept" : PARCEL_STATUS[p.status]}</span></p>
               <p className="text-xs text-slate-300">{p.from_label.split(",")[0]} → {p.to_label.split(",")[0]} · {p.weight_kg} kg</p>
