@@ -225,20 +225,23 @@ async def open_trips(
 
 @router.get("/trips/mine", response_model=list[Trip])
 async def my_trips(all: bool = False, user: dict = Depends(require_user)):
-    query = {"carrier_id": user["user_id"]} if all else {"carrier_id": user["user_id"], "status": "open"}
+    query = {"carrier_id": user["user_id"], "deleted_at": None}
+    if not all:
+        query["status"] = "open"
     docs = await db.goods_trips.find(query, {"_id": 0, "route": 0}).sort("departure_at", -1).to_list(20)
     busy = set(await db.parcels.distinct("trip_id", {"carrier_id": user["user_id"], "status": {"$in": ["accepted", "picked"]}}))
     return await _with_ratings([{**d, "over": d["id"] not in busy and _arrived(d)} for d in docs])
 
 
 @router.delete("/trips/{trip_id}", status_code=204)
-async def cancel_trip(trip_id: str, user: dict = Depends(require_user)):
-    trip = await db.goods_trips.find_one({"id": trip_id, "carrier_id": user["user_id"]}, {"_id": 0})
+async def cancel_trip(trip_id: str, remove: bool = False, user: dict = Depends(require_user)):
+    """Cancels the trip for everyone. `remove` also takes it off the carrier's own list."""
+    trip = await db.goods_trips.find_one({"id": trip_id, "carrier_id": user["user_id"], "deleted_at": None}, {"_id": 0})
     if not trip:
         raise HTTPException(status_code=404, detail="Trip not found")
     if await db.parcels.find_one({"trip_id": trip_id, "status": "picked"}, {"_id": 1}):
         raise HTTPException(status_code=409, detail="Deliver the parcels you are carrying first")
-    await db.goods_trips.update_one({"id": trip_id}, {"$set": {"status": "cancelled"}})
+    await db.goods_trips.update_one({"id": trip_id}, {"$set": {"status": "cancelled", **({"deleted_at": utcnow()} if remove else {})}})
     for p in await db.parcels.find({"trip_id": trip_id, "status": {"$in": ["requested", "accepted"]}}, {"_id": 0}).to_list(100):
         await db.parcels.update_one({"id": p["id"]}, {"$set": {"status": "cancelled"}})
         await notify(p["sender_id"], "cancelled", "The carrier cancelled the trip", p["what"], f"/goods/parcels/{p['id']}")
