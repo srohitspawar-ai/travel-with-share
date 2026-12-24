@@ -13,7 +13,8 @@ import { VehicleCheck, VerifiedBadge } from "@/components/goods/Checks";
 import ReviewsButton from "@/components/Reviews";
 import { apiGet, apiPost } from "@/lib/api";
 import { km } from "@/lib/nearbyDirect";
-import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
+import { errorMessage, formatDeparture, formatMoney, isMobile } from "@/lib/format";
+import PhoneInput from "@/components/PhoneInput";
 import { BANNED, MAX_VALUE, VEHICLE_KINDS, type ParcelSummary, type Trip } from "@/lib/goods";
 import type { Place } from "@/lib/types";
 
@@ -39,7 +40,7 @@ function SendForm({ trip, from, to }: { trip: Trip; from: Place; to: Place }) {
     },
     onError: (e) => toast.error(errorMessage(e, "Check the details and try again")),
   });
-  const ready = f.what.trim().length >= 3 && Number(f.weight) >= 1 && Number(f.value) <= MAX_VALUE && f.phone && f.receiver && f.receiverPhone && photo && ok;
+  const ready = f.what.trim().length >= 3 && Number(f.weight) >= 1 && Number(f.value) <= MAX_VALUE && isMobile(f.phone) && f.receiver.trim().length >= 2 && isMobile(f.receiverPhone) && photo && ok;
   return (
     <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); send.mutate(); }}>
       <Input data-testid="parcel-what" value={f.what} onChange={set("what")} placeholder="What are you sending?" className={FIELD} />
@@ -48,9 +49,9 @@ function SendForm({ trip, from, to }: { trip: Trip; from: Place; to: Place }) {
         <Input data-testid="parcel-value" type="number" inputMode="numeric" value={f.value} onChange={set("value")} placeholder={`Value ₹ (max ${MAX_VALUE})`} className={FIELD} />
       </div>
       <PhotoInput testId="parcel-photo" label="Photo of the parcel" value={photo} onChange={setPhoto} />
-      <Input data-testid="parcel-phone" type="tel" value={f.phone} onChange={set("phone")} placeholder="Your mobile number" className={FIELD} />
+      <PhoneInput testId="parcel-phone" value={f.phone} onChange={(phone) => setF((v) => ({ ...v, phone }))} placeholder="Your mobile number" />
       <Input data-testid="parcel-receiver" value={f.receiver} onChange={set("receiver")} placeholder="Receiver's name" className={FIELD} />
-      <Input data-testid="parcel-receiver-phone" type="tel" value={f.receiverPhone} onChange={set("receiverPhone")} placeholder="Receiver's mobile number" className={FIELD} />
+      <PhoneInput testId="parcel-receiver-phone" value={f.receiverPhone} onChange={(receiverPhone) => setF((v) => ({ ...v, receiverPhone }))} placeholder="Receiver's mobile number" />
       <label className="flex items-start gap-2 text-xs text-slate-300">
         <input type="checkbox" data-testid="parcel-declare" checked={ok} onChange={(e) => setOk(e.target.checked)} className="mt-0.5 size-4" />
         My parcel has nothing banned: {BANNED}.

@@ -10,7 +10,8 @@ import PhotoInput from "@/components/PhotoInput";
 import { VerifiedBadge } from "@/components/goods/Checks";
 import { apiDelete, apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { errorMessage, formatDeparture, formatMoney, toLocalInputValue } from "@/lib/format";
+import { errorMessage, formatDeparture, formatMoney, isMobile, toLocalInputValue } from "@/lib/format";
+import PhoneInput from "@/components/PhoneInput";
 import { PARCEL_STATUS, VEHICLE_KINDS, type Carrier, type CarrierDocs, type ParcelSummary, type Trip, type VehicleKind } from "@/lib/goods";
 import type { Place } from "@/lib/types";
 
@@ -36,13 +37,13 @@ function ApplyForm({ carrier, docs, onSaved }: { carrier: Carrier | null; docs?:
     },
     onError: (e) => toast.error(errorMessage(e, "Check the details and try again")),
   });
-  const ready = f.name && f.phone && f.number && vehicle && licence && rc && ok && share;
+  const ready = f.name.trim().length >= 2 && isMobile(f.phone) && f.number.trim().length >= 6 && vehicle && licence && rc && ok && share;
   return (
     <form className={CARD} onSubmit={(e) => { e.preventDefault(); apply.mutate(); }}>
       <p className="font-heading font-bold text-white">{docs ? "Change vehicle or documents" : "Register your goods vehicle"}</p>
       <p className="text-xs text-slate-400">Then you can publish right away. Do not upload Aadhaar. You can cover your address and date of birth.</p>
       <Input data-testid="carrier-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Your name" className={FIELD} />
-      <Input data-testid="carrier-phone" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="Mobile number" className={FIELD} />
+      <PhoneInput testId="carrier-phone" value={f.phone} onChange={(phone) => setF({ ...f, phone })} placeholder="Mobile number" />
       <div className="flex flex-wrap gap-1.5">
         {(Object.keys(VEHICLE_KINDS) as VehicleKind[]).map((k) => (
           <button key={k} type="button" data-testid={`carrier-kind-${k}`} onClick={() => setKind(k)} className={cn("min-h-10 rounded-full border px-3 text-xs", kind === k ? "border-sky-500 bg-sky-500/15 text-sky-200" : "border-slate-700 text-slate-300")}>{VEHICLE_KINDS[k]}</button>
