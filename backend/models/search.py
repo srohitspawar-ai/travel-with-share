@@ -14,6 +14,8 @@ class RidePassenger(BaseModel):
     seats: int = 1
     from_place: str
     to_place: str
+    rating: Optional[float] = None
+    rating_count: int = 0
 
 
 class RideReport(BaseModel):

@@ -24,7 +24,7 @@ from lib.notify import notify, release_due_rides
 from lib.osm import road_route
 from lib.seats import release, reserve
 from lib.profiles import gender_of
-from lib.passengers import passengers
+from lib.passengers import passengers, tell_others
 from lib.resplit import resplit
 from models.profile import Rating, RatingCreate
 from models.search import ContactShare, ContactState, LivePerson, LocationUpdate, RidePassenger, SharedContact, TrackState
@@ -345,6 +345,7 @@ async def accept(conn_id: str, user: dict = Depends(require_user)):
         "pickup_point": passenger.pickup_point.model_dump() if passenger.pickup_point else None,
     })
     await notify(conn.requester_id, "confirmed", f"{conn.host_name} accepted — ride confirmed", "Open the ride to see the details and chat.", f"/requests/{conn_id}")
+    await tell_others(vehicle.id, passenger_user, f"{first_name(passenger.owner_name)} joined your ride")
     await _cancel_other_requests(passenger_user, conn_id)
     return saved
 
@@ -374,7 +375,10 @@ async def cancel(conn_id: str, user: dict = Depends(require_user)):
     saved = await _save(conn_id, {"status": "cancelled"})
     await drop_auto_ride(conn.from_ride.id)
     if conn.status == "confirmed":
-        await resplit(conn.vehicle_ride_id or conn.to_ride.id)
+        vehicle = conn.vehicle_ride_id or conn.to_ride.id
+        await resplit(vehicle)
+        gone, name = (conn.requester_id, conn.requester_name) if vehicle == conn.to_ride.id else (conn.host_id, conn.host_name)
+        await tell_others(vehicle, gone, f"{first_name(name)} is no longer on your ride")
     return _shown(saved.model_copy(update={"outcome": "cancelled"}), user["user_id"])
 
 
@@ -470,13 +474,13 @@ async def agree_pickup(conn_id: str, user: dict = Depends(require_user)):
 
 @router.get("/{conn_id}/co-riders", response_model=list[RidePassenger])
 async def co_riders(conn_id: str, user: dict = Depends(require_user)):
-    """The others confirmed on the same vehicle, for people who are on it themselves."""
+    """Everyone confirmed on the vehicle, for people who are on it or have asked to join it."""
     uid = user["user_id"]
     conn = await _get_for_participant(conn_id, uid)
-    if conn.outcome is not None or conn.status != "confirmed":
+    if conn.outcome is not None:
         return []
-    vehicle = conn.vehicle_ride_id or conn.to_ride.id
-    return (await passengers([vehicle], uid, set(await blocked_ids(uid)), skip=conn_id))[vehicle]
+    vehicle = conn.vehicle_ride_id or (conn.from_ride.id if conn.to_ride.participation == "join" else conn.to_ride.id)
+    return (await passengers([vehicle], uid, set(await blocked_ids(uid))))[vehicle]
 
 
 @router.get("/{conn_id}/messages", response_model=list[ChatMessage])
