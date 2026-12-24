@@ -14,8 +14,9 @@ import { errorMessage, formatKm, formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { GeoPoint, Place, RideSearchResult } from "@/lib/types";
 
-/** How far from the chosen places a ride may start and end. */
-const RADIUS_KM = "10";
+/** Beyond this a ride is from a nearby town, not from the place chosen. */
+const NEAR_KM = 10;
+const chip = (km: number) => cn("rounded-full px-2 py-1", km > NEAR_KM ? "bg-amber-500/15 text-amber-200" : "bg-slate-800 text-slate-300");
 const VEHICLES = [["", "Any"], ["car", "Car"], ["bike", "Bike"], ["cab", "Cab"]] as const;
 const BASIS: Record<string, string> = { seat: "price set by the ride owner", booked: "from the booked fare", estimate: "from the cab estimate", fuel: "fuel share" };
 
@@ -69,7 +70,7 @@ export default function FindRide() {
       const p = new URLSearchParams({
         from_lat: String(q.from.point.lat), from_lng: String(q.from.point.lng),
         to_lat: String(q.to.point.lat), to_lng: String(q.to.point.lng),
-        from_radius_km: RADIUS_KM, to_radius_km: RADIUS_KM, seats: "1",
+        seats: "1",
       });
       if (q.vehicle) p.set("vehicle", q.vehicle);
       return apiGet<RideSearchResult[]>(`/rides/search?${p}`);
@@ -163,8 +164,8 @@ export default function FindRide() {
                         <span className="rounded-full bg-slate-800 px-2 py-1 text-slate-300">Shares about {formatKm(r.shared_km ?? 0)} of your route</span>
                       ) : (
                         <>
-                          <span className="rounded-full bg-slate-800 px-2 py-1 text-slate-300">Start {formatKm(r.from_km)} from you</span>
-                          <span className="rounded-full bg-slate-800 px-2 py-1 text-slate-300">Drop {formatKm(r.to_km)} from your destination</span>
+                          <span className={chip(r.from_km)}>Start {formatKm(r.from_km)} from you</span>
+                          <span className={chip(r.to_km)}>Drop {formatKm(r.to_km)} from your destination</span>
                         </>
                       )}
                     </div>
