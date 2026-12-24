@@ -109,9 +109,9 @@ function PublishForm({ carrier, onChange }: { carrier: Carrier; onChange: (docs:
   const navigate = useNavigate();
   const [from, setFrom] = useState<Place | null>(null);
   const [to, setTo] = useState<Place | null>(null);
-  const [f, setF] = useState({ when: soon(), kg: "", price: "", note: "" });
+  const [f, setF] = useState({ when: soon(), kg: "", note: "" });
   const publish = useMutation({
-    mutationFn: () => apiPost<Trip>("/goods/trips", { pickup: from, destination: to, departure_at: new Date(f.when).toISOString(), space_kg: Number(f.kg), price: Number(f.price), note: f.note.trim() }),
+    mutationFn: () => apiPost<Trip>("/goods/trips", { pickup: from, destination: to, departure_at: new Date(f.when).toISOString(), space_kg: Number(f.kg), note: f.note.trim() }),
     onSuccess: () => {
       toast.success("Your free space is published");
       qc.invalidateQueries({ queryKey: ["goods"] });
@@ -119,7 +119,7 @@ function PublishForm({ carrier, onChange }: { carrier: Carrier; onChange: (docs:
     },
     onError: (e) => toast.error(errorMessage(e, "Check the details and try again")),
   });
-  const ready = docsOk && from && to && f.when && Number(f.kg) >= 1 && Number(f.price) >= 1;
+  const ready = docsOk && from && to && f.when && Number(f.kg) >= 1;
   return (
     <form className={CARD} onSubmit={(e) => { e.preventDefault(); publish.mutate(); }}>
       <p className="font-heading font-bold text-white">I have space</p>
@@ -130,10 +130,7 @@ function PublishForm({ carrier, onChange }: { carrier: Carrier; onChange: (docs:
         When do you leave?
         <input data-testid="trip-when" type="datetime-local" value={f.when} onChange={(e) => setF({ ...f, when: e.target.value })} className="mt-1 h-11 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm text-white [color-scheme:dark]" />
       </label>
-      <div className="grid grid-cols-2 gap-2">
-        <Input data-testid="trip-kg" type="number" inputMode="numeric" value={f.kg} onChange={(e) => setF({ ...f, kg: e.target.value })} placeholder="Free space (kg)" className={FIELD} />
-        <Input data-testid="trip-price" type="number" inputMode="numeric" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} placeholder="Price per parcel ₹" className={FIELD} />
-      </div>
+      <Input data-testid="trip-kg" type="number" inputMode="numeric" value={f.kg} onChange={(e) => setF({ ...f, kg: e.target.value })} placeholder="Free space (kg)" className={FIELD} />
       <Input data-testid="trip-note" value={f.note} maxLength={200} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Note (optional)" className={FIELD} />
       {!docsOk && <p className="text-center text-xs text-rose-300">Open and check your documents first.</p>}
       <Button type="submit" data-testid="trip-publish" disabled={!ready || publish.isPending} className="h-12 w-full bg-emerald-500 text-base text-white hover:bg-emerald-400">Publish</Button>
@@ -200,7 +197,7 @@ export default function CarrierTab({ carrier }: { carrier: Carrier | null }) {
         <div key={t.id} data-testid={`my-trip-${t.id}`} className={CARD}>
           <p className="text-sm text-white">{t.pickup.label.split(",")[0]} → {t.destination.label.split(",")[0]} · {formatDeparture(t.departure_at)}</p>
           <p className="text-xs text-slate-400">{t.pickup.label} → {t.destination.label}</p>
-          <p className="text-sm text-slate-300">{t.free_kg} of {t.space_kg} kg free · {formatMoney(t.price, "INR")}</p>
+          <p className="text-sm text-slate-300">{t.free_kg} of {t.space_kg} kg free{t.price > 0 && ` · ${formatMoney(t.price, "INR")}`}</p>
           {parcels.data?.filter((p) => !p.mine && p.trip_id === t.id && ["requested", "accepted", "picked"].includes(p.status)).map((p) => (
             <Link key={p.id} to={`/goods/parcels/${p.id}`} data-testid={`trip-parcel-${p.id}`} className="block rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
               <p className="flex justify-between gap-2 text-sm font-semibold text-white">{p.other_name} · {p.what} <span className="shrink-0 text-amber-200">{p.status === "requested" ? "Tap to accept" : PARCEL_STATUS[p.status]}</span></p>
