@@ -103,6 +103,15 @@ async def apply(body: CarrierApply, user: dict = Depends(require_user)):
     return Carrier(**doc)
 
 
+@router.get("/carrier/documents", response_model=CarrierDocs)
+async def my_documents(user: dict = Depends(require_user)):
+    """A carrier's own saved documents, so they never have to upload them twice."""
+    doc = await db.goods_carriers.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Register your vehicle first")
+    return CarrierDocs(**doc)
+
+
 @router.post("/carrier/share", status_code=204)
 async def share_documents(user: dict = Depends(require_user)):
     """For carriers who registered when only the admin saw documents: nothing is shown until they agree."""

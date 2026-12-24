@@ -2,26 +2,28 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { CheckCircle2, ChevronRight, FileCheck2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import PlacePicker from "@/components/PlacePicker";
 import PhotoInput from "@/components/PhotoInput";
+import { VerifiedBadge } from "@/components/goods/Checks";
 import { apiDelete, apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
-import { PARCEL_STATUS, VEHICLE_KINDS, type Carrier, type ParcelSummary, type Trip, type VehicleKind } from "@/lib/goods";
+import { PARCEL_STATUS, VEHICLE_KINDS, type Carrier, type CarrierDocs, type ParcelSummary, type Trip, type VehicleKind } from "@/lib/goods";
 import type { Place } from "@/lib/types";
 
 const FIELD = "h-11 border-slate-700 bg-slate-900";
 const CARD = "space-y-2 rounded-2xl border border-slate-800 bg-[#111827] p-4";
 
-function ApplyForm({ carrier }: { carrier: Carrier | null }) {
+function ApplyForm({ carrier, docs, onSaved }: { carrier: Carrier | null; docs?: CarrierDocs; onSaved?: () => void }) {
   const qc = useQueryClient();
   const [f, setF] = useState({ name: carrier?.name ?? "", phone: carrier?.phone ?? "", number: carrier?.vehicle_number ?? "" });
   const [kind, setKind] = useState<VehicleKind>(carrier?.vehicle_kind ?? "tempo");
-  const [vehicle, setVehicle] = useState("");
-  const [licence, setLicence] = useState("");
-  const [rc, setRc] = useState("");
+  const [vehicle, setVehicle] = useState(docs?.vehicle_photo ?? "");
+  const [licence, setLicence] = useState(docs?.licence_photo ?? "");
+  const [rc, setRc] = useState(docs?.rc_photo ?? "");
   const [ok, setOk] = useState(false);
   const [share, setShare] = useState(false);
   const apply = useMutation({
@@ -29,13 +31,15 @@ function ApplyForm({ carrier }: { carrier: Carrier | null }) {
     onSuccess: () => {
       toast.success(carrier?.status === "rejected" ? "Sent for approval" : "Saved. You can publish now");
       qc.invalidateQueries({ queryKey: ["goods", "me"] });
+      qc.removeQueries({ queryKey: ["goods-my-documents"] });
+      onSaved?.();
     },
     onError: (e) => toast.error(errorMessage(e, "Check the details and try again")),
   });
   const ready = f.name && f.phone && f.number && vehicle && licence && rc && ok && share;
   return (
     <form className={CARD} onSubmit={(e) => { e.preventDefault(); apply.mutate(); }}>
-      <p className="font-heading font-bold text-white">Register your goods vehicle</p>
+      <p className="font-heading font-bold text-white">{docs ? "Change vehicle or documents" : "Register your goods vehicle"}</p>
       <p className="text-xs text-slate-400">Then you can publish right away. Do not upload Aadhaar. You can cover your address and date of birth.</p>
       <Input data-testid="carrier-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Your name" className={FIELD} />
       <Input data-testid="carrier-phone" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="Mobile number" className={FIELD} />
@@ -61,7 +65,42 @@ function ApplyForm({ carrier }: { carrier: Carrier | null }) {
   );
 }
 
-function PublishForm() {
+/** Required before every publish: the saved truck number and documents, opened with a tap. */
+function DocumentsStep({ carrier, confirmed, onConfirm, onChange }: { carrier: Carrier; confirmed: boolean; onConfirm: () => void; onChange: (docs: CarrierDocs) => void }) {
+  const [open, setOpen] = useState(false);
+  const q = useQuery({ queryKey: ["goods-my-documents"], queryFn: () => apiGet<CarrierDocs>("/goods/carrier/documents"), enabled: open, staleTime: 300_000 });
+  return (
+    <div className={cn("space-y-3 rounded-xl border-2 p-3", confirmed ? "border-emerald-500/60 bg-emerald-500/10" : "border-rose-500 bg-rose-500/10")}>
+      <button type="button" data-testid="docs-step" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 w-full items-center gap-3 text-left">
+        {confirmed ? <CheckCircle2 className="size-6 shrink-0 text-emerald-400" /> : <FileCheck2 className="size-6 shrink-0 text-rose-300" />}
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-white">Vehicle and documents {!confirmed && <span className="text-rose-300">(required)</span>}</span>
+          <span className="block text-xs text-slate-300"><b className="font-mono">{carrier.vehicle_number}</b> · {confirmed ? "Checked" : "Tap to open and check"}</span>
+        </span>
+        <ChevronRight className={cn("size-5 shrink-0 text-slate-400 transition-transform", open && "rotate-90")} />
+      </button>
+      {open && q.isError && <p className="text-sm text-rose-300">{errorMessage(q.error, "Could not load your documents")}</p>}
+      {open && q.isPending && <div className="h-32 animate-pulse rounded-lg bg-slate-900" />}
+      {open && q.data && (
+        <div className="space-y-3" data-testid="docs-step-body">
+          <p className="flex flex-wrap items-center gap-2 text-sm text-white">{q.data.name} · {VEHICLE_KINDS[q.data.vehicle_kind]} <VerifiedBadge verified={q.data.status === "approved"} /></p>
+          {[["Vehicle", q.data.vehicle_photo], ["Driving licence", q.data.licence_photo], ["Vehicle RC", q.data.rc_photo]].map(([label, src]) => (
+            <figure key={label}>
+              <figcaption className="pb-1 text-xs text-slate-300">{label}</figcaption>
+              <img src={src} alt={label} className="max-h-56 w-full rounded-lg object-contain" />
+            </figure>
+          ))}
+          <p className="text-xs text-slate-300">The sender checks these before giving you a parcel.</p>
+          <Button type="button" data-testid="docs-step-ok" onClick={() => { onConfirm(); setOpen(false); }} className="h-11 w-full bg-emerald-500 text-white hover:bg-emerald-400">These are correct</Button>
+          <Button type="button" variant="outline" data-testid="docs-step-change" onClick={() => onChange(q.data)} className="h-10 w-full border-slate-700">Change vehicle or documents</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PublishForm({ carrier, onChange }: { carrier: Carrier; onChange: (docs: CarrierDocs) => void }) {
+  const [docsOk, setDocsOk] = useState(false);
   const qc = useQueryClient();
   const [from, setFrom] = useState<Place | null>(null);
   const [to, setTo] = useState<Place | null>(null);
@@ -71,14 +110,16 @@ function PublishForm() {
     onSuccess: () => {
       toast.success("Your free space is published");
       setF({ when: "", kg: "", price: "", note: "" });
+      setDocsOk(false);
       qc.invalidateQueries({ queryKey: ["goods"] });
     },
     onError: (e) => toast.error(errorMessage(e, "Check the details and try again")),
   });
-  const ready = from && to && f.when && Number(f.kg) >= 1 && Number(f.price) >= 1;
+  const ready = docsOk && from && to && f.when && Number(f.kg) >= 1 && Number(f.price) >= 1;
   return (
     <form className={CARD} onSubmit={(e) => { e.preventDefault(); publish.mutate(); }}>
       <p className="font-heading font-bold text-white">I have space</p>
+      <DocumentsStep carrier={carrier} confirmed={docsOk} onConfirm={() => setDocsOk(true)} onChange={onChange} />
       <PlacePicker id="pickup" title="From" accent="#0EA5E9" value={from} onChange={setFrom} near={to?.point} showNearby={false} />
       <PlacePicker id="destination" title="To" accent="#10B981" value={to} onChange={setTo} near={from?.point} showNearby={false} />
       <label className="block text-xs text-slate-400">
@@ -90,6 +131,7 @@ function PublishForm() {
         <Input data-testid="trip-price" type="number" inputMode="numeric" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} placeholder="Price per parcel ₹" className={FIELD} />
       </div>
       <Input data-testid="trip-note" value={f.note} maxLength={200} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Note (optional)" className={FIELD} />
+      {!docsOk && <p className="text-center text-xs text-rose-300">Open and check your documents first.</p>}
       <Button type="submit" data-testid="trip-publish" disabled={!ready || publish.isPending} className="h-12 w-full bg-emerald-500 text-base text-white hover:bg-emerald-400">Publish</Button>
     </form>
   );
@@ -104,6 +146,7 @@ export default function CarrierTab({ carrier }: { carrier: Carrier | null }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["goods"] }),
     onError: (e) => toast.error(errorMessage(e)),
   });
+  const [editing, setEditing] = useState<CarrierDocs | null>(null);
   const agree = useMutation({
     mutationFn: () => apiPost("/goods/carrier/share"),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["goods", "me"] }),
@@ -128,7 +171,14 @@ export default function CarrierTab({ carrier }: { carrier: Carrier | null }) {
     );
   return (
     <div className="space-y-3">
-      <PublishForm />
+      {editing ? (
+        <>
+          <ApplyForm carrier={carrier} docs={editing} onSaved={() => setEditing(null)} />
+          <Button variant="ghost" onClick={() => setEditing(null)} className="w-full text-slate-300">Back</Button>
+        </>
+      ) : (
+        <PublishForm carrier={carrier} onChange={setEditing} />
+      )}
       {trips.data?.map((t) => (
         <div key={t.id} data-testid={`my-trip-${t.id}`} className={CARD}>
           <p className="text-sm text-white">{t.pickup.label.split(",")[0]} → {t.destination.label.split(",")[0]} · {formatDeparture(t.departure_at)}</p>
