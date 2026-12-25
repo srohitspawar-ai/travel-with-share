@@ -4,6 +4,7 @@ import SendTab from "@/components/goods/SendTab";
 import CarrierTab from "@/components/goods/CarrierTab";
 import { activeParcel } from "@/components/goods/MyGoods";
 import { apiGet } from "@/lib/api";
+import { parcelAsksMe } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
 import { formatDeparture } from "@/lib/format";
 import { PARCEL_STATUS, type GoodsMe, type ParcelSummary } from "@/lib/goods";
@@ -19,7 +20,7 @@ export default function Goods() {
   const parcels = useQuery({ queryKey: ["goods", "parcels"], queryFn: () => apiGet<ParcelSummary[]>("/goods/parcels"), refetchInterval: 15_000 });
   // Delivered, refused and cancelled parcels are only in My rides > Past.
   const active = parcels.data?.filter(activeParcel) ?? [];
-  const waiting = parcels.data?.filter((p) => !p.mine && p.status === "requested").length ?? 0;
+  const waiting = parcels.data?.filter(parcelAsksMe).length ?? 0;
   return (
     <div className="space-y-4" data-testid="goods-page">
       <div>
