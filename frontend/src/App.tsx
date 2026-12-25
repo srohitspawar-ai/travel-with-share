@@ -8,6 +8,7 @@ import { SignInPage, SignUpPage } from "@/pages/AuthPages";
 
 // Each page is its own file, downloaded when first opened.
 const FindRide = lazy(() => import("@/pages/FindRide"));
+const Now = lazy(() => import("@/pages/Now"));
 const Profile = lazy(() => import("@/pages/Profile"));
 const Explore = lazy(() => import("@/pages/Explore"));
 const Broadcast = lazy(() => import("@/pages/Broadcast"));
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="/requests" element={<RequireAuth><Requests /></RequireAuth>} />
           <Route path="/requests/:id" element={<RequireAuth><RequestDetail /></RequireAuth>} />
           <Route path="/my-rides" element={<RequireAuth><MyRides /></RequireAuth>} />
+          <Route path="/now" element={<RequireAuth><Now /></RequireAuth>} />
           <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
           <Route path="/goods" element={<RequireAuth><Goods /></RequireAuth>} />
           <Route path="/goods/parcels/:id" element={<RequireAuth><GoodsParcel /></RequireAuth>} />
