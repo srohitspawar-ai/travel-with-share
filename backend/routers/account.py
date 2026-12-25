@@ -60,7 +60,7 @@ async def delete_account(user: dict = Depends(require_user)):
     await db.trip_shares.delete_many({"user_id": uid})
     await db.web_push.delete_many({"user_id": uid})
     await db.blocks.delete_many({"$or": [{"user_id": uid}, {"blocked_id": uid}]})
-    await db.profiles.update_one({"user_id": uid}, {"$set": {"photo_url": None}})
+    await db.profiles.update_one({"user_id": uid}, {"$set": {"photo_url": None, "upi_id": None}})
     await db.push_tokens.update_many({"user_id": uid}, {"$set": {"disabled": True, "updated_at": now}})
     await db.contact_offers.update_many({"user_id": uid}, {"$set": {"phone": None, "name": DELETED, "withdrawn_at": now}})
 

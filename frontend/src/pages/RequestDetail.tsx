@@ -11,6 +11,7 @@ import { useConnectionAction } from "@/pages/Requests";
 import ChatPanel from "@/components/ChatPanel";
 import RideTime from "@/components/RideTime";
 import Passengers, { type RidePerson } from "@/components/Passengers";
+import { MyUpi, PayButton } from "@/components/Pay";
 import PartnerCard from "@/components/PartnerCard";
 import ReportBlock from "@/components/ReportBlock";
 import { apiGet, apiPost } from "@/lib/api";
@@ -178,6 +179,7 @@ export default function RequestDetail() {
           {money}
           {price == null && c.fare_proposal && <p className="text-sm text-slate-200">Agreed fare {formatMoney(c.fare_proposal.result.total, c.currency)}</p>}
           {price == null && !c.fare_proposal && <p className="text-sm text-slate-300">No price was set on this ride. Agree it in chat.</p>}
+          {iAmOwner ? <MyUpi compact /> : <PayButton path={`/connections/${c.id}/pay`} note={`Ride ${start} to ${end}`} />}
           {c.pickup_point && <p data-testid="confirmed-pickup" className="text-sm text-slate-200">Pickup: <b>{c.pickup_point.label}</b></p>}
           {vehicleRide.participation === "will_book" && (
             <div data-testid="mark-booked-panel" className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">

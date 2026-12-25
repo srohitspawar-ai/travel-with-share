@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-const UPDATED = "24 December 2026";
+const UPDATED = "25 December 2026";
 
 function H({ children }: { children: React.ReactNode }) {
   return <h2 className="font-heading mt-6 text-lg font-bold text-white">{children}</h2>;
@@ -25,6 +25,7 @@ export default function Privacy() {
         <li><b>Gender (optional, self-declared):</b> used only to offer women-only rides.</li>
         <li><b>Requests, chat messages and ratings</b> you exchange with other travellers, senders and carriers. Once you have a seat on a ride, signed-in people who find that ride see your first name and the area you travel between, not your address.</li>
         <li><b>Goods:</b> carriers give a name, mobile number, truck number and photos of the vehicle, driving licence and RC. Signed-in users can see the vehicle photo and truck number. The licence and RC are seen only by the app's admin and by senders whose parcel the carrier has accepted, until it is delivered. Senders give a parcel photo. After the carrier accepts, they add their own number, seen by the carrier until delivery, and the receiver's name and number, seen by the carrier only while the parcel is on board. Pickup and delivery photos are seen by the sender and carrier.</li>
+        <li><b>UPI ID (optional):</b> if you want to be paid by UPI. Only a passenger on your confirmed ride, or a sender whose parcel you have picked up, can see it. You pay each other in your own UPI app: we never hold the money or see your bank details.</li>
         <li><b>Alert token:</b> from the installed app, or from your browser if you turn on phone alerts.</li>
         <li><b>Safety:</b> your vehicle number (seen only by a confirmed rider), anyone you block, and reports you send.</li>
       </ul>

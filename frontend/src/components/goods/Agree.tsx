@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MyUpi, PayButton } from "@/components/Pay";
 import PhoneInput from "@/components/PhoneInput";
 import { apiPost } from "@/lib/api";
 import { errorMessage, formatMoney, isMobile } from "@/lib/format";
@@ -42,6 +43,8 @@ export function PriceBox({ parcel: p, onDone }: { parcel: Parcel; onDone: () => 
       <div className={CARD} data-testid="price-agreed">
         <p className="text-sm text-slate-300">{p.mine ? "You pay" : "You get"} {amount(p.price)}</p>
         <p className="text-xs text-slate-400">{p.mine ? "Pay the truck owner directly by cash or UPI, not before pickup." : "The sender pays you directly by cash or UPI."}</p>
+        {!p.mine && (p.status === "accepted" || p.status === "picked") && <MyUpi compact />}
+        {p.mine && (p.status === "picked" || p.status === "delivered") && <PayButton path={`/goods/parcels/${p.id}/pay`} note={`Parcel ${p.what}`.slice(0, 50)} />}
       </div>
     );
   if (p.mine)

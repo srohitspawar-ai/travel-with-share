@@ -24,7 +24,7 @@ try:  # launched as `backend.server` (the default)
 except ModuleNotFoundError:  # launched from inside backend/ as `server`
     from clerk_auth import clerk_router, require_user  # noqa: F401
 
-from routers import account, auth_mobile, connections, fare, geo, notifications, profile, push, rides, safety, travel, goods
+from routers import account, auth_mobile, connections, fare, geo, notifications, pay, profile, push, rides, safety, travel, goods
 
 
 # Startup runs before the yield, shutdown after it. Add your own setup/teardown here.
@@ -72,7 +72,7 @@ async def get_status_checks():
     return [StatusCheck(**status_check) for status_check in status_checks]
 
 # Feature routers — mounted on api_router so every route stays under /api
-for _r in (rides.router, connections.router, fare.router, geo.router, notifications.router, travel.router, profile.router, auth_mobile.router, push.router, account.router, safety.router, goods.router):
+for _r in (rides.router, connections.router, fare.router, geo.router, notifications.router, travel.router, profile.router, auth_mobile.router, push.router, account.router, safety.router, goods.router, pay.router):
     api_router.include_router(_r)
 
 app.include_router(clerk_router)  # /api/clerk/config and /api/__clerk/*

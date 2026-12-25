@@ -14,7 +14,7 @@ const TASKS: { to: string; id: string; title: string; text: string; icon: Lucide
 const MINE: { to: string; id: string; title: string; text: string; icon: LucideIcon }[] = [
   { to: "/now", id: "now", title: "Going on now", text: "Requests, active rides and parcels", icon: Clock },
   { to: "/my-rides", id: "my-rides", title: "My rides and parcels", text: "Active and past", icon: RouteIcon },
-  { to: "/profile", id: "profile", title: "My profile", text: "Women-only rides, blocked people", icon: UserRound },
+  { to: "/profile", id: "profile", title: "My profile", text: "Your UPI ID, women-only rides", icon: UserRound },
 ];
 
 /** One short line: Home never grows, however much is going on. */

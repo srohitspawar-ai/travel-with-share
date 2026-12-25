@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { MyUpi } from "@/components/Pay";
 import BlockedList from "@/components/BlockedList";
 import DeleteAccountCard from "@/components/DeleteAccountCard";
 import ProfileCard from "@/components/ProfileCard";
@@ -16,6 +17,7 @@ export default function Profile() {
           Your rating: <ReviewsButton path="/me/reviews" average={reviews.data.average} count={reviews.data.count} name="you" testId="profile-reviews" />
         </p>
       )}
+      <MyUpi />
       <ProfileCard />
       <BlockedList />
       <DeleteAccountCard />
