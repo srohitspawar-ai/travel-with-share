@@ -172,3 +172,45 @@ def test_download_is_safe_for_spreadsheets(api, db):
 def test_search_shows_only_what_the_person_may_open(api):
     kinds = lambda who, q: {h["kind"] for h in api.get(who, f"/company/search?q={q}")}  # noqa: E731
     assert kinds("ceo", "x.com") == {"employee", "customer"} and kinds("hr", "x.com") == {"employee"} and kinds("support", "x.com") == {"customer"} and kinds("employee", "x.com") == set()
+
+
+SUPPORT = ["customers:manage", "customers:view", "support:manage", "support:view"]
+
+
+def _link(api, who="ceo", **more):
+    return api(who, "POST", "/admin/invites", {"name": "New One", "email": "customer@x.com", "role": "support", **more})
+
+
+def test_access_chosen_while_adding_a_person(api, db):
+    made = _link(api, permissions=["customers:view", "support:view", "support:manage", "truck_documents:approve"]).json()
+    assert made["added"] == ["Truck documents: Approve or refuse", "Truck documents: See licence and RC"] and made["blocked"] == ["Customers: Message, stop, see phone numbers"]
+    me = api("customer", "POST", f"/admin/join/{made['token']}").json()
+    assert me["role"] == "support" and me["permissions"] == ["customers:view", "support:manage", "support:view", "truck_documents:approve", "truck_documents:view"]
+    assert api("customer", "GET", "/goods/admin/carriers").status_code == 200
+    detail = api.get("ceo", "/company/access/users/customer")
+    assert detail["special"] == 3 and {o["given_by"] for o in detail["overrides"]} == {"Ceo ceo@x.com"}
+    assert "blocked Customers: Message" in api.get("ceo", "/company/access/history?user_id=customer")[0]["action"]
+    assert api.get("support", "/admin/me")["permissions"] == SUPPORT, "nobody else with this role changes"
+
+
+def test_same_as_the_role_leaves_no_special_access(api):
+    for more in ({}, {"permissions": SUPPORT}):
+        made = _link(api, **more).json()
+        assert made["added"] == made["blocked"] == []
+    assert api("customer", "POST", f"/admin/join/{made['token']}").json()["permissions"] == SUPPORT
+    assert api.get("ceo", "/company/access/users/customer")["special"] == 0
+
+
+def test_everything_can_be_turned_off(api):
+    token = _link(api, permissions=[]).json()["token"]
+    me = api("customer", "POST", f"/admin/join/{token}").json()
+    assert me["role"] == "support" and me["permissions"] == []
+
+
+def test_only_the_ceo_chooses_access_and_nobody_replaces_that_link(api):
+    assert _link(api, "admin", permissions=SUPPORT).status_code == 403
+    assert _link(api, permissions=["money:print"]).status_code == 422
+    token = _link(api, permissions=["support:view"]).json()["token"]
+    assert _link(api, "admin").status_code == 403, "a fresh link would give back what was blocked"
+    assert api("admin", "DELETE", f"/admin/invites/{token}").status_code == 403
+    assert _link(api).status_code == 201 and _link(api, "admin").status_code == 201
