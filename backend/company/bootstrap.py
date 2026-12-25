@@ -3,7 +3,6 @@
 Either run `python manage.py make-ceo --email you@example.com`, or set CEO_EMAIL on the server: the first time that
 person opens the portal they become CEO, but only while the company has no CEO at all."""
 
-import hashlib
 import os
 
 from starlette.concurrency import run_in_threadpool
@@ -12,9 +11,6 @@ from clerk_auth import clerk_email_is_verified
 from company.people import ensure_employee
 from lib.admin import log
 from lib.db import db
-
-# TEMPORARY, remove once the first CEO is in: the founder's email as a SHA-256 hash, because this repository is public.
-FOUNDER = "63d60ef44564e5f63f471688b1c1a5ab6942386481a02b4630f005a4971af459"
 
 
 async def make_ceo(email: str) -> str:
@@ -43,9 +39,7 @@ async def claim_ceo(user_id: str) -> bool:
         await _promote(user_id)
         return True
     wanted = os.environ.get("CEO_EMAIL", "").strip().lower()
-    if email != wanted and hashlib.sha256(email.encode()).hexdigest() != FOUNDER:
-        return False
-    if await db.users.find_one({"is_admin": True, "deleted_at": None}, {"_id": 1}):
+    if email != wanted or await db.users.find_one({"is_admin": True, "deleted_at": None}, {"_id": 1}):
         return False
     # An address typed at sign-up but never confirmed proves nothing.
     if not account.get("clerk_id") or not await run_in_threadpool(clerk_email_is_verified, account["clerk_id"], email):
