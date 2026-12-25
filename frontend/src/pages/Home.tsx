@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Show } from "@clerk/react";
-import { Car, ChevronRight, Clock, Package, Route as RouteIcon, Search, Truck, UserRound, type LucideIcon } from "lucide-react";
+import { Car, ChevronRight, Clock, LifeBuoy, Package, Route as RouteIcon, Search, Truck, UserRound, type LucideIcon } from "lucide-react";
 import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +42,14 @@ export default function Home() {
           ))}
         </div>
       </section>
+      <Link to="/help" data-testid="home-help" className="flex min-h-20 items-center gap-4 rounded-2xl border-2 border-rose-500 bg-rose-500/10 px-4 py-3 transition-colors hover:bg-rose-500/20">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white"><LifeBuoy className="size-7" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-heading text-lg font-bold text-white">Help on the road</span>
+          <span className="block text-sm text-slate-200">Breakdown, accident, petrol, hotel</span>
+        </span>
+        <ChevronRight className="size-6 shrink-0 text-slate-300" />
+      </Link>
       <Show when="signed-in">
         <nav aria-label="My things" className="divide-y divide-slate-800 rounded-2xl border border-slate-800 bg-[#111827]">
           {MINE.map(({ to, id, title, text, icon: Icon }) => (

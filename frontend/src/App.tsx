@@ -4,6 +4,8 @@ import { Toaster } from "@/components/ui/sonner";
 import ClerkAuthProvider from "@/components/auth/ClerkAuthProvider";
 import AppShell, { RequireAuth } from "@/components/AppShell";
 import Home from "@/pages/Home";
+// In the first download, so the emergency numbers open even when the internet is gone.
+import { RoadHelp, RoadHelpList } from "@/pages/RoadHelp";
 import { SignInPage, SignUpPage } from "@/pages/AuthPages";
 
 // Each page is its own file, downloaded when first opened.
@@ -32,6 +34,8 @@ export default function App() {
         <Route path="/sign-up/*" element={<SignUpPage />} />
         <Route element={<AppShell />}>
           <Route path="/" element={<Home />} />
+          <Route path="/help" element={<RoadHelp />} />
+          <Route path="/help/:kind" element={<RoadHelpList />} />
           <Route path="/find" element={<FindRide />} />
           <Route path="/explore" element={<Explore />} />
           <Route path="/ride/:id" element={<SharedRide />} />

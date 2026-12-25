@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-const UPDATED = "24 December 2026";
+const UPDATED = "25 December 2026";
 
 function H({ children }: { children: React.ReactNode }) {
   return <h2 className="font-heading mt-6 text-lg font-bold text-white">{children}</h2>;
@@ -20,7 +20,7 @@ export default function Privacy() {
       <ul className="list-disc space-y-1 pl-5">
         <li><b>Account:</b> your name, email address and profile photo from your sign-in (email or Google).</li>
         <li><b>Rides you broadcast:</b> pickup and destination places, departure time, seats, fare details, vehicle note and optional flight/train number.</li>
-        <li><b>Location:</b> when you tap "Use my location" or a nearby type (airport, railway station, bus stop). If you have already allowed location, your rough area (about 1 km) is also used to show close places first while you type; it is remembered only on your phone. We do not track your location in the background.</li>
+        <li><b>Location:</b> when you tap "Use my location" or a nearby type (airport, railway station, bus stop), or open a list in Help on the road. To find places near you, that position is sent to our server and the map services below. If you have already allowed location, your rough area (about 1 km) is also used to show close places first while you type; it is remembered only on your phone. We do not track your location in the background.</li>
         <li><b>Goods tracking:</b> while a carrier has a parcel on board and this website is open, the vehicle's latest place is sent to that parcel's sender. The carrier sees a notice and can stop it. Only the latest place is kept, and it is removed on delivery.</li>
         <li><b>Gender (optional, self-declared):</b> used only to offer women-only rides.</li>
         <li><b>Requests, chat messages and ratings</b> you exchange with other travellers, senders and carriers. Once you have a seat on a ride, signed-in people who find that ride see your first name and the area you travel between, not your address.</li>
