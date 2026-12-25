@@ -1,0 +1,103 @@
+"""Mechanics, petrol pumps, hospitals, hotels, food and police near a point, nearest first.
+
+Same sources as lib/nearby.py: OpenStreetMap first, Geoapify as the backup. Mirrored in frontend/src/lib/roadHelp.ts.
+"""
+
+import logging
+import re
+
+import httpx
+
+from lib import geoapify
+from lib.geo import haversine_km
+from lib.nearby import OVERPASS_URL, NearbyError
+
+logger = logging.getLogger(__name__)
+
+# kind: (OpenStreetMap filter, name when the map has none, Geoapify categories)
+KINDS = {
+    "mechanic": ('["shop"~"^(car_repair|motorcycle_repair|tyres)$"]', "Mechanic", "service.vehicle.repair"),
+    "petrol": ('["amenity"="fuel"]', "Petrol pump", "service.vehicle.fuel"),
+    "hospital": ('["amenity"~"^(hospital|clinic)$"]', "Hospital", "healthcare.hospital,healthcare.clinic_or_praxis"),
+    "hotel": ('["tourism"~"^(hotel|guest_house|motel|hostel)$"]', "Hotel", "accommodation.hotel,accommodation.guest_house,accommodation.motel,accommodation.hostel"),
+    "food": ('["amenity"~"^(restaurant|fast_food)$"]', "Restaurant", "catering.restaurant,catering.fast_food"),
+    "police": ('["amenity"="police"]', "Police station", "service.police"),
+}
+# Look close by first: in a city the wide circle holds thousands of places. On a highway the wide one is needed.
+NEAR_KM, FAR_KM = 5, 30
+ENOUGH = 5
+MAX_RESULTS = 20
+SAME_PLACE_KM = 0.2
+
+_client = httpx.AsyncClient(timeout=8, headers={"User-Agent": "TravelWithShare/1.0 (ride-sharing app)"})
+_cache: dict[str, list[dict]] = {}
+
+
+def query(kind: str, lat: float, lng: float, km: int) -> str:
+    return f"[out:json][timeout:15];nwr{KINDS[kind][0]}(around:{km * 1000},{lat},{lng});out center;"
+
+
+def phone(tags: dict) -> str | None:
+    """The first number that can be dialled."""
+    for key in ("phone", "contact:phone", "mobile", "contact:mobile"):
+        for part in re.split(r"[;,/]", str(tags.get(key) or "")):
+            number = re.sub(r"[^\d+]", "", part)
+            if re.fullmatch(r"\+?\d{8,14}", number):
+                return number
+    return None
+
+
+def parse(kind: str, lat: float, lng: float, elements: list[dict]) -> list[dict]:
+    found = []
+    for e in elements:
+        tags = e.get("tags") or {}
+        at = e.get("center") or e
+        if at.get("lat") is None or at.get("lon") is None:
+            continue
+        # A petrol pump without a name is still a petrol pump.
+        name = str(tags.get("name:en") or tags.get("name") or tags.get("brand") or KINDS[kind][1]).strip()
+        la, lo = float(at["lat"]), float(at["lon"])
+        found.append((haversine_km((lng, lat), (lo, la)), name, la, lo, phone(tags)))
+    found.sort(key=lambda f: f[:4])
+    out: list[dict] = []
+    for km, name, la, lo, number in found:
+        # The map often has one place twice, as a point and as a building. Two pumps of one brand are both kept.
+        if any(o["name"].casefold() == name.casefold() and haversine_km((o["lng"], o["lat"]), (lo, la)) < SAME_PLACE_KM for o in out):
+            continue
+        out.append({"name": name, "lat": la, "lng": lo, "distance_km": round(km, 1), "phone": number})
+        if len(out) == MAX_RESULTS:
+            break
+    return out
+
+
+async def _osm(kind: str, lat: float, lng: float, km: int) -> list[dict] | None:
+    try:
+        res = await _client.post(OVERPASS_URL, data={"data": query(kind, lat, lng, km)})
+        data = res.json() if res.status_code == 200 else {}
+        if "elements" in data and not data.get("remark"):
+            return parse(kind, lat, lng, data["elements"])
+        logger.warning("Overpass failed (%s)", res.status_code)
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.warning("Overpass failed: %s", type(exc).__name__)
+    return None
+
+
+async def help_places(kind: str, lat: float, lng: float) -> list[dict]:
+    key = f"{kind}:{lat:.3f}:{lng:.3f}"
+    if key in _cache:
+        return _cache[key]
+    out = await _osm(kind, lat, lng, NEAR_KM)
+    if out is not None and len(out) < ENOUGH:
+        out = await _osm(kind, lat, lng, FAR_KM) or out
+    if not out and geoapify.enabled():
+        try:
+            out = parse(kind, lat, lng, await geoapify.places(KINDS[kind][2], lat, lng, FAR_KM, MAX_RESULTS))
+        except (geoapify.GeoapifyError, httpx.HTTPError, ValueError, KeyError) as exc:
+            logger.warning("Geoapify places failed: %s", type(exc).__name__)
+    if out is None:
+        raise NearbyError("Search is busy, please try again")
+    if out:
+        if len(_cache) >= 500:
+            _cache.clear()
+        _cache[key] = out
+    return out

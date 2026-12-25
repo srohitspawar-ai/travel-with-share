@@ -47,6 +47,10 @@ def _place_type(category: str) -> str:
 async def nearby(kind: str, lat: float, lng: float, radius_km: int, limit: int) -> list[dict]:
     """Places API results, shaped like OpenStreetMap elements."""
     category = {"airport": "airport", "railway": "public_transport.train", "bus_stop": "public_transport.bus"}[kind]
+    return await places(category, lat, lng, radius_km, limit)
+
+
+async def places(category: str, lat: float, lng: float, radius_km: int, limit: int) -> list[dict]:
     params = {"categories": category, "filter": f"circle:{lng},{lat},{radius_km * 1000}", "bias": f"proximity:{lng},{lat}", "limit": limit, "lang": "en", "apiKey": _key()}
     res = await _client.get("https://api.geoapify.com/v2/places", params=params)
     if res.status_code != 200:

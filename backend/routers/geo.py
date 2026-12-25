@@ -10,6 +10,7 @@ from lib import gmaps
 from lib.nearby import NearbyError, nearby_places
 from lib.airports import add_airports
 from lib.geo import haversine_km
+from lib.roadhelp import help_places
 from lib.osm import UpstreamError, reverse_place, road_route, search_places, suggest_places
 from models.rides import PlaceType, RouteInfo
 
@@ -85,6 +86,27 @@ async def nearby(
 ):
     try:
         return await nearby_places(type, lat, lng)
+    except NearbyError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+class HelpPlace(BaseModel):
+    name: str
+    lat: float
+    lng: float
+    distance_km: float
+    phone: Optional[str] = None
+
+
+@router.get("/help", response_model=list[HelpPlace])
+async def road_help(
+    kind: Literal["mechanic", "petrol", "hospital", "hotel", "food", "police"],
+    lat: float = Query(ge=-90, le=90),
+    lng: float = Query(ge=-180, le=180),
+    _user: dict = Depends(require_user),
+):
+    try:
+        return await help_places(kind, lat, lng)
     except NearbyError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 
