@@ -4,7 +4,6 @@ import { useUser } from "@clerk/react";
 import { toast } from "sonner";
 import { Check, Clock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CONN_STATUS_STYLE, EmptyState, RouteLines, StatusPill } from "@/components/RideCard";
 import { rideState } from "@/components/RideTime";
 import { apiGet, apiPost } from "@/lib/api";
@@ -80,7 +79,7 @@ function ConnectionCard({ c, incoming, me }: { c: LiveConnection; incoming: bool
         )}
         {(c.status === "accepted" || c.status === "confirmed") && (
           <Link to={`/requests/${c.id}`} data-testid={`connection-open-fare-${c.id}`} className="flex h-10 flex-1 items-center justify-center rounded-lg bg-sky-500 text-sm font-semibold text-white transition-colors hover:bg-sky-400">
-            {c.status === "confirmed" ? "View confirmed ride" : needsMyAgreement ? "Review proposed fare" : "Agree on fare"}
+            {c.status === "confirmed" ? "Open ride and chat" : needsMyAgreement ? "Review proposed fare" : "Agree on fare"}
           </Link>
         )}
         {!incoming && c.status === "pending" && (
@@ -98,38 +97,21 @@ export default function Requests() {
   const me = user?.id ?? "";
   const q = useQuery({ queryKey: ["connections", "live"], queryFn: () => apiGet<LiveConnection[]>("/connections/live"), refetchInterval: 15_000 });
   // The server leaves out everything that is over, cancelled or declined.
-  const shown = q.data ?? [];
-  const incoming = shown.filter((c) => c.host_id === me);
-  const outgoing = shown.filter((c) => c.requester_id === me);
-
-  const list = (items: LiveConnection[], inc: boolean) =>
-    q.isError ? (
-      <p className="text-sm text-rose-300">Could not load requests right now.</p>
-    ) : q.data && items.length === 0 ? (
-      <EmptyState
-        testId={inc ? "requests-incoming-empty" : "requests-outgoing-empty"}
-        title={inc ? "No incoming requests" : "No requests sent"}
-        body={inc ? "When a matching traveller asks to share your ride, it appears here." : "Find a matching traveller and send a ride request."}
-        cta={inc ? undefined : { to: "/matches", label: "See matches" }}
-      />
-    ) : (
-      <div className="space-y-3">{items.map((c) => <ConnectionCard key={c.id} c={c} incoming={inc} me={me} />)}</div>
-    );
+  // One list: people waiting for my answer first, then my confirmed rides, then what I wait for.
+  const turn = (c: LiveConnection) => (c.status === "confirmed" ? 1 : c.host_id === me ? 0 : 2);
+  const shown = [...(q.data ?? [])].sort((a, b) => turn(a) - turn(b));
 
   return (
     <div className="space-y-4" data-testid="requests-page">
       <div>
-        <h1 className="font-heading text-2xl font-extrabold text-white">Ride requests</h1>
-        <p className="text-sm text-slate-400">Only rides still going on. Finished ones are in My rides → Past.</p>
+        <h1 className="font-heading text-2xl font-extrabold text-white">Requests and chat</h1>
+        <p className="text-sm text-slate-400">Rides going on now. Finished ones are in My rides → Past.</p>
       </div>
-      <Tabs defaultValue="incoming">
-        <TabsList className="w-full">
-          <TabsTrigger value="incoming" data-testid="requests-tab-incoming" className="flex-1">Incoming ({incoming.length})</TabsTrigger>
-          <TabsTrigger value="outgoing" data-testid="requests-tab-outgoing" className="flex-1">Sent ({outgoing.length})</TabsTrigger>
-        </TabsList>
-        <TabsContent value="incoming" className="pt-3">{list(incoming, true)}</TabsContent>
-        <TabsContent value="outgoing" className="pt-3">{list(outgoing, false)}</TabsContent>
-      </Tabs>
+      {q.isError && <p className="text-sm text-rose-300">Could not load requests right now.</p>}
+      {q.data && !shown.length && (
+        <EmptyState testId="requests-empty" title="No requests now" body="When someone asks to join your ride, or you ask to join theirs, it shows here." cta={{ to: "/find", label: "Find a ride" }} />
+      )}
+      <div className="space-y-3">{shown.map((c) => <ConnectionCard key={c.id} c={c} incoming={c.host_id === me} me={me} />)}</div>
     </div>
   );
 }

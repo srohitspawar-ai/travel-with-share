@@ -454,7 +454,7 @@ export default function Broadcast() {
               <span className={cn("h-6 w-10 rounded-full p-0.5 transition-colors", womenOnly ? "bg-fuchsia-500" : "bg-slate-700")}><span className={cn("block size-5 rounded-full bg-white transition-transform", womenOnly && "translate-x-4")} /></span>
             </button>
           ) : (
-            <p className="text-xs text-fuchsia-200/80">Women-only rides: set "Woman" in <Link to="/my-rides" data-testid="women-only-profile-link" className="underline">My rides → profile</Link> to offer or join them.</p>
+            <p className="text-xs text-fuchsia-200/80">Women-only rides: set "Woman" in <Link to="/profile" data-testid="women-only-profile-link" className="underline">My profile</Link> to offer or join them.</p>
           )}
         </div>
       </Section>

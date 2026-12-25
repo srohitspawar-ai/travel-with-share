@@ -2,7 +2,7 @@ import { Suspense, useEffect } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Show, SignInButton, UserButton, useUser } from "@clerk/react";
 import { useQuery } from "@tanstack/react-query";
-import { Truck, Inbox, Radio, Route as RouteIcon, Search } from "lucide-react";
+import { House, Truck, Inbox, Radio, Route as RouteIcon, Search, UserRound } from "lucide-react";
 import { apiGet, apiPut } from "@/lib/api";
 import NotificationBell from "@/components/NotificationBell";
 import TruckTracker from "@/components/goods/TruckTracker";
@@ -11,7 +11,8 @@ import { APP_NAME } from "@/lib/format";
 import type { Connection } from "@/lib/types";
 
 const TABS = [
-  { to: "/", label: "Find a ride", icon: Search, id: "find" },
+  { to: "/", label: "Home", icon: House, id: "home" },
+  { to: "/find", label: "Find a ride", icon: Search, id: "find" },
   { to: "/broadcast", label: "Publish", icon: Radio, id: "broadcast" },
   { to: "/requests", label: "Requests", icon: Inbox, id: "requests" },
   { to: "/goods", label: "Goods", icon: Truck, id: "goods" },
@@ -74,6 +75,7 @@ export default function AppShell() {
               <UserButton>
                 <UserButton.MenuItems>
                   <UserButton.Action label="My rides" labelIcon={<RouteIcon className="size-4" />} onClick={() => navigate("/my-rides")} />
+                  <UserButton.Action label="My profile" labelIcon={<UserRound className="size-4" />} onClick={() => navigate("/profile")} />
                 </UserButton.MenuItems>
               </UserButton>
             </Show>
@@ -99,7 +101,7 @@ export default function AppShell() {
 
       <Show when="signed-in">
         <nav className="fixed inset-x-0 bottom-0 z-[1000] border-t border-slate-800/90 bg-slate-950/90 pb-[env(safe-area-inset-bottom)] shadow-2xl backdrop-blur-2xl">
-          <div className="mx-auto grid max-w-3xl grid-cols-4">
+          <div className="mx-auto grid max-w-3xl grid-cols-5">
             {TABS.map(({ to, label, icon: Icon, id }) => (
               <NavLink
                 key={to}
@@ -108,13 +110,13 @@ export default function AppShell() {
                 data-testid={`nav-tab-${id}`}
                 className={({ isActive }) =>
                   cn(
-                    "relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors",
-                    isActive ? "text-sky-400" : "text-slate-500 hover:text-slate-300",
+                    "relative flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors",
+                    isActive ? "text-sky-400" : "text-slate-300 hover:text-white",
                   )
                 }
               >
                 <span className="relative">
-                  <Icon className="size-5" />
+                  <Icon className="size-6" />
                   {id === "requests" && <RequestsDot />}
                 </span>
                 {label}
