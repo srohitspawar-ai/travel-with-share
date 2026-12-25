@@ -5,12 +5,9 @@ import RideCard, { EmptyState, PastRideCard } from "@/components/RideCard";
 import { rideState } from "@/components/RideTime";
 import FinishRide from "@/components/FinishRide";
 import RideMenu from "@/components/RideMenu";
-import ProfileCard from "@/components/ProfileCard";
-import BlockedList from "@/components/BlockedList";
 import MyGoods, { splitGoods, useMyGoods } from "@/components/goods/MyGoods";
 import { cn } from "@/lib/utils";
 import ReviewsButton from "@/components/Reviews";
-import DeleteAccountCard from "@/components/DeleteAccountCard";
 import ShareRideButton from "@/components/ShareRideButton";
 import { apiGet } from "@/lib/api";
 import { formatDeparture, formatMoney } from "@/lib/format";
@@ -84,7 +81,7 @@ export default function MyRides() {
         </p>
       )}
       {(q.isError || conns.isError) && <p className="text-sm text-rose-300">Could not load your rides.</p>}
-      {loaded && noRides && (type === "rides" || (type === "all" && noGoods)) && <EmptyState testId="my-rides-empty" title={past ? "Nothing in the past yet" : "No active rides"} body="Publish a ride, or find one and join it." cta={{ to: "/", label: "Find a ride" }} />}
+      {loaded && noRides && (type === "rides" || (type === "all" && noGoods)) && <EmptyState testId="my-rides-empty" title={past ? "Nothing in the past yet" : "No active rides"} body="Publish a ride, or find one and join it." cta={{ to: "/find", label: "Find a ride" }} />}
 
       {showRides && loaded && joinedShown.length > 0 && (
         <section className="space-y-3" data-testid="joined-rides">
@@ -158,9 +155,6 @@ export default function MyRides() {
       {type !== "rides" && <MyGoods past={past} />}
       {type === "goods" && noGoods && <EmptyState testId="my-goods-empty" title={past ? "No past goods" : "No active goods"} body="Send a parcel, or publish your free space." cta={{ to: "/goods", label: "Open Goods" }} />}
 
-      <ProfileCard />
-      <BlockedList />
-      <DeleteAccountCard />
     </div>
   );
 }

@@ -22,7 +22,7 @@ export default function SharedRide() {
     return (
       <div data-testid="shared-ride-page" className="space-y-3 pt-6 text-center">
         <p className="font-heading text-xl font-bold text-white">This ride is no longer available</p>
-        <Link to="/" className="text-sm text-sky-400">Find other travellers →</Link>
+        <Link to="/find" className="text-sm text-sky-400">Find other travellers →</Link>
       </div>
     );
   const r = q.data;

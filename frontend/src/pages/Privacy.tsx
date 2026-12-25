@@ -41,7 +41,7 @@ export default function Privacy() {
       </p>
       <H>Delete your account</H>
       <p data-testid="privacy-delete-instructions">
-        In the app: <b>My rides → Delete account</b>. On the website: sign in, open <Link to="/my-rides" className="text-sky-400 underline">My rides</Link>{" "}
+        In the app: <b>My rides → Delete account</b>. On the website: sign in, open <Link to="/profile" className="text-sky-400 underline">My profile</Link>{" "}
         and tap <b>Delete my account</b>. This immediately cancels your open rides and requests, removes your name from past rides and messages,
         deletes your login, profile and alerts, and signs you out everywhere. Anonymous ride records may be kept for the other travellers' history.
       </p>
