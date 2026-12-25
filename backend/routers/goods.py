@@ -2,7 +2,7 @@
 
 The app never handles money: the sender pays the carrier directly. A carrier can publish
 right after registering; the sender checks the vehicle before asking and the documents before pickup.
-An admin (users.is_admin = true in the database) can add a Verified badge or refuse a carrier.
+The owner or a checker (lib/admin.py) can add a Verified badge or refuse a carrier.
 """
 
 import logging
@@ -18,6 +18,7 @@ from clerk_auth import require_user
 from lib.blocks import blocked_ids
 from lib.db import db
 from lib.geo import haversine_km, nearest, resample
+from lib.admin import ADMIN, CHECKER, OWNER, SUPPORT, log, name_of, only, role_of, tell_team
 from lib.oldphotos import remove_old_photos
 from lib.notify import notify
 from lib.osm import road_route
@@ -136,14 +137,7 @@ def _new_code() -> str:
     return f"{secrets.randbelow(10000):04d}"
 
 
-async def _is_admin(user_id: str) -> bool:
-    return bool(await db.users.find_one({"user_id": user_id, "is_admin": True}, {"_id": 1}))
-
-
-async def _admin(user: dict = Depends(require_user)) -> dict:
-    if not await _is_admin(user["user_id"]):
-        raise HTTPException(status_code=403, detail="Only the admin can do this")
-    return user
+_admin = only(ADMIN, CHECKER)
 
 
 # --- Carrier documents ---
@@ -151,7 +145,7 @@ async def _admin(user: dict = Depends(require_user)) -> dict:
 async def me(user: dict = Depends(require_user)):
     uid = user["user_id"]
     doc = await db.goods_carriers.find_one({"user_id": uid}, NO_DOCS)
-    return GoodsMe(is_admin=await _is_admin(uid), carrier=Carrier(**doc) if doc else None)
+    return GoodsMe(is_admin=await role_of(uid) in (OWNER, ADMIN, CHECKER), carrier=Carrier(**doc) if doc else None)
 
 
 @router.post("/carrier", response_model=Carrier)
@@ -170,8 +164,7 @@ async def apply(body: CarrierApply, user: dict = Depends(require_user)):
            "user_id": uid, "status": "pending", "note": None, "updated_at": utcnow(),
            "needs_approval": before.get("status") == "rejected" or before.get("needs_approval", False)}
     await db.goods_carriers.update_one({"user_id": uid}, {"$set": doc}, upsert=True)
-    for admin in await db.users.find({"is_admin": True}, {"_id": 0, "user_id": 1}).to_list(5):
-        await notify(admin["user_id"], "request", "A new goods carrier: check the documents", body.vehicle_number, "/goods/admin")
+    await tell_team(CHECKER, "A new goods carrier: check the documents", body.vehicle_number, "/admin/documents")
     return Carrier(**doc)
 
 
@@ -199,11 +192,12 @@ async def waiting(_user: dict = Depends(_admin)):
 
 
 @router.post("/admin/carriers/{user_id}", status_code=204)
-async def decide(user_id: str, body: Decision, _user: dict = Depends(_admin)):
+async def decide(user_id: str, body: Decision, user: dict = Depends(_admin)):
     status = "approved" if body.approve else "rejected"
     res = await db.goods_carriers.update_one({"user_id": user_id}, {"$set": {"status": status, "note": body.note.strip() or None, "needs_approval": not body.approve}})
     if not res.matched_count:
         raise HTTPException(status_code=404, detail="Carrier not found")
+    await log(user["user_id"], f"{'Approved' if body.approve else 'Refused'} the truck documents of {await name_of(user_id)}{f': {body.note.strip()}' if body.note.strip() else ''}")
     if not body.approve:
         await db.goods_trips.update_many({"carrier_id": user_id}, {"$set": {"status": "cancelled"}})
     await notify(user_id, "confirmed" if body.approve else "declined",
@@ -654,8 +648,7 @@ async def report(parcel_id: str, body: Reason, user: dict = Depends(require_user
     other = d["carrier_id"] if d["sender_id"] == uid else d["sender_id"]
     await db.reports.insert_one({"reporter_id": uid, "reported_id": other, "parcel_id": parcel_id,
                                  "reason": body.reason.strip(), "created_at": utcnow()})
-    for admin in await db.users.find({"is_admin": True}, {"_id": 0, "user_id": 1}).to_list(5):
-        await notify(admin["user_id"], "request", "A parcel was reported", body.reason.strip()[:80], "/goods/admin")
+    await tell_team(SUPPORT, "A parcel was reported", body.reason.strip(), "/admin/reports")
 
 
 @router.post("/parcels/{parcel_id}/block", status_code=204)

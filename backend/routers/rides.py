@@ -19,6 +19,7 @@ from lib.passengers import passengers
 from lib.blocks import blocked_ids
 from lib.busy import PUBLISHED, own_ride, publish_block
 from lib.resplit import resplit
+from lib.admin import SUPPORT, tell_team
 from lib.seats import change_status, release
 from lib.fare import calculate
 from lib.profiles import gender_of, rating_summaries, with_ratings
@@ -351,12 +352,11 @@ async def report_ride(ride_id: str, body: RideReport, user: dict = Depends(requi
     if not reason:
         raise HTTPException(status_code=422, detail="Tell us what is wrong")
     saved = await db.reports.update_one(
-        {"reporter_id": uid, "ride_id": ride_id},
+        {"reporter_id": uid, "ride_id": ride_id, "status": {"$ne": "closed"}},
         {"$set": {"reported_id": ride.owner_id, "reported_name": ride.owner_name, "reason": reason, "created_at": utcnow()}}, upsert=True)
     if saved.matched_count:
         return
-    for admin in await db.users.find({"is_admin": True}, {"_id": 0, "user_id": 1}).to_list(5):
-        await notify(admin["user_id"], "request", f"A ride by {ride.owner_name} was reported", reason[:120], f"/ride/{ride_id}")
+    await tell_team(SUPPORT, f"A ride by {ride.owner_name} was reported", reason, "/admin/reports")
 
 
 def _ride_connections(ride_id: str, statuses: list[str]) -> dict:

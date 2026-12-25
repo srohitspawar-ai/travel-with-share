@@ -4,19 +4,22 @@ import { Button } from "@/components/ui/button";
 import { apiGet, apiPost } from "@/lib/api";
 import { errorMessage } from "@/lib/format";
 import { VEHICLE_KINDS, type CarrierDocs } from "@/lib/goods";
+import { AdminPage } from "@/components/AdminShell";
 
-/** Only for users marked is_admin in the database (the server enforces it). */
-export default function GoodsAdmin() {
+/** Licence, RC and vehicle photo of truck owners who are waiting. */
+function Waiting() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["goods", "admin"], queryFn: () => apiGet<CarrierDocs[]>("/goods/admin/carriers"), retry: false });
   const decide = useMutation({
     mutationFn: ({ id, approve, note }: { id: string; approve: boolean; note: string }) => apiPost(`/goods/admin/carriers/${id}`, { approve, note }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["goods", "admin"] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["goods", "admin"] });
+      void qc.invalidateQueries({ queryKey: ["admin"] });
+    },
     onError: (e) => toast.error(errorMessage(e)),
   });
   return (
-    <div className="space-y-3" data-testid="goods-admin">
-      <h1 className="font-heading text-2xl font-extrabold text-white">Check carriers</h1>
+    <div className="space-y-3">
       {q.isError && <p className="text-sm text-rose-300">{errorMessage(q.error, "Only the admin can see this")}</p>}
       {q.data?.length === 0 && <p className="text-sm text-slate-400">Nobody is waiting.</p>}
       {q.data?.map((c) => (
@@ -37,4 +40,8 @@ export default function GoodsAdmin() {
       ))}
     </div>
   );
+}
+
+export default function Documents() {
+  return <AdminPage title="Check documents" roles={["admin", "checker"]} testId="goods-admin"><Waiting /></AdminPage>;
 }

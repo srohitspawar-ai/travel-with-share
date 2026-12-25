@@ -170,7 +170,8 @@ async def require_user(request: Request) -> dict:
     - website: Clerk session JWT (`Authorization: Bearer` or Clerk's `__session` cookie);
     - phone app: Emergent Google `session_token` (opaque Bearer, looked up in user_sessions).
     user["user_id"] is the canonical id (lib/identity), the same for both when emails match."""
-    from lib.identity import user_for_clerk, user_for_session_token  # local: avoids import cycle
+    from lib.admin import refuse_if_stopped  # local: avoids import cycle
+    from lib.identity import user_for_clerk, user_for_session_token
 
     auth = request.headers.get("authorization", "")
     token = auth[7:].strip() if auth.lower().startswith("bearer ") else request.cookies.get("__session", "")
@@ -178,9 +179,11 @@ async def require_user(request: Request) -> dict:
         raise HTTPException(status_code=401, detail="Not signed in")
     if token.count(".") != 2:  # not a JWT -> phone app session token
         uid = await user_for_session_token(token)
+        await refuse_if_stopped(request, uid)
         return {"user_id": uid, "session_id": None, "claims": {}}
     if not _secret_key():
         raise HTTPException(status_code=503, detail="Clerk is not configured")
     claims = await run_in_threadpool(verify_session_token, token)
     uid = await user_for_clerk(claims["sub"])
+    await refuse_if_stopped(request, uid)
     return {"user_id": uid, "session_id": claims.get("sid"), "claims": claims}

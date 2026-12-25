@@ -1,4 +1,4 @@
-import { lazy } from "react";
+import { Suspense, lazy } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import ClerkAuthProvider from "@/components/auth/ClerkAuthProvider";
@@ -23,7 +23,16 @@ const Privacy = lazy(() => import("@/pages/Privacy"));
 const TrackTrip = lazy(() => import("@/pages/TrackTrip"));
 const Goods = lazy(() => import("@/pages/Goods"));
 const GoodsParcel = lazy(() => import("@/pages/GoodsParcel"));
-const GoodsAdmin = lazy(() => import("@/pages/GoodsAdmin"));
+const AdminHome = lazy(() => import("@/pages/admin/AdminHome"));
+const AdminShell = lazy(() => import("@/components/AdminShell"));
+const Customers = lazy(() => import("@/pages/admin/Customers"));
+const Help = lazy(() => import("@/pages/admin/Help"));
+const Join = lazy(() => import("@/pages/admin/Join"));
+const ContactSupport = lazy(() => import("@/pages/ContactSupport"));
+const Reports = lazy(() => import("@/pages/admin/Reports"));
+const Documents = lazy(() => import("@/pages/admin/Documents"));
+const Team = lazy(() => import("@/pages/admin/Team").then((m) => ({ default: m.Team })));
+const AdminLog = lazy(() => import("@/pages/admin/Team").then((m) => ({ default: m.AdminLog })));
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
 export default function App() {
@@ -32,6 +41,21 @@ export default function App() {
       <Routes>
         <Route path="/sign-in/*" element={<SignInPage />} />
         <Route path="/sign-up/*" element={<SignUpPage />} />
+        {/* The team's own website: own address, login and menu. */}
+        <Route element={<Suspense fallback={<div className="min-h-svh bg-[#090D14]" />}><AdminShell /></Suspense>}>
+          <Route path="/admin" element={<AdminHome />} />
+          <Route path="/admin/customers" element={<Customers />} />
+          <Route path="/admin/customers/:id" element={<Customers />} />
+          <Route path="/admin/help" element={<Help />} />
+          <Route path="/admin/reports" element={<Reports />} />
+          <Route path="/admin/reports/:id" element={<Reports />} />
+          <Route path="/admin/documents" element={<Documents />} />
+          <Route path="/admin/team" element={<Team />} />
+          <Route path="/admin/log" element={<AdminLog />} />
+          <Route path="/admin/*" element={<Navigate to="/admin" replace />} />
+          <Route path="/support" element={<Navigate to="/admin" replace />} />
+          <Route path="/support/join/:token" element={<Join />} />
+        </Route>
         <Route element={<AppShell />}>
           <Route path="/" element={<Home />} />
           <Route path="/help" element={<RoadHelp />} />
@@ -47,10 +71,12 @@ export default function App() {
           <Route path="/requests/:id" element={<RequireAuth><RequestDetail /></RequireAuth>} />
           <Route path="/my-rides" element={<RequireAuth><MyRides /></RequireAuth>} />
           <Route path="/now" element={<RequireAuth><Now /></RequireAuth>} />
+          <Route path="/contact-support" element={<RequireAuth><ContactSupport /></RequireAuth>} />
           <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
           <Route path="/goods" element={<RequireAuth><Goods /></RequireAuth>} />
           <Route path="/goods/parcels/:id" element={<RequireAuth><GoodsParcel /></RequireAuth>} />
-          <Route path="/goods/admin" element={<RequireAuth><GoodsAdmin /></RequireAuth>} />
+          {/* Older alerts still point here. */}
+          <Route path="/goods/admin" element={<Navigate to="/admin/documents" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

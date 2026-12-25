@@ -28,6 +28,10 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("status", ASCENDING), ("visible_from", ASCENDING)], name="status_visible"),
         IndexModel([("owner_id", ASCENDING), ("departure_at", DESCENDING)], name="owner_departure"),
     ],
+    "reports": [IndexModel([("created_at", DESCENDING)], name="newest"), IndexModel([("reported_id", ASCENDING)], name="reported")],
+    "help_messages": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("status", ASCENDING), ("created_at", ASCENDING)], name="status_created"), IndexModel([("user_id", ASCENDING)], name="user")],
+    "admin_invites": [IndexModel([("token", ASCENDING)], name="token", unique=True), IndexModel([("expires_at", ASCENDING)], name="expires", expireAfterSeconds=0)],
+    "admin_log": [IndexModel([("created_at", DESCENDING)], name="newest")],
     "users": [
         IndexModel([("user_id", ASCENDING)], name="user_id", unique=True),
         IndexModel([("clerk_id", ASCENDING)], name="clerk_id", unique=True, partialFilterExpression={"clerk_id": {"$type": "string"}}),
