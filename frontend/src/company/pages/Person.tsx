@@ -17,15 +17,16 @@ function EditForm({ p, onDone }: { p: EmployeeDetail; onDone: () => void }) {
   const [f, setF] = useState({ name: p.name, role: p.role, title: p.title ?? "", department_id: p.department_id ?? "", team_id: p.team_id ?? "", manager_id: p.manager?.user_id ?? "", joined_on: p.joined_on ?? "" });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value, ...(k === "department_id" ? { team_id: "" } : {}) });
   const save = useSave(() => apiPut(`/company/employees/${encodeURIComponent(p.user_id)}`, { ...f, name: f.name.trim(), department_id: f.department_id || null, team_id: f.team_id || null, manager_id: f.manager_id || null, joined_on: f.joined_on || null }), "Saved", onDone);
+  const boss = p.role === "owner";
   const teams = departments.find((d) => d.id === f.department_id)?.teams ?? [];
   // Their present role stays on the list even when this person may not give it to others.
-  const roles = choices.some((r) => r.id === p.role) ? choices : [{ id: p.role, name: p.role_name }, ...choices];
+  const roles = boss ? [{ id: p.role, name: p.role_name }] : choices.some((r) => r.id === p.role) ? choices : [{ id: p.role, name: p.role_name }, ...choices];
   return (
     <form data-testid="person-form" className="grid gap-4 border-t border-border p-5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       <Field label="Name"><input data-testid="person-name" required minLength={2} maxLength={60} value={f.name} onChange={set("name")} className={FIELD} /></Field>
       <Field label="Job title"><input data-testid="person-title" maxLength={60} value={f.title} onChange={set("title")} className={FIELD} /></Field>
-      <Field label="Role" help="The role decides what they can open"><select data-testid="person-role" value={f.role} onChange={set("role")} className={FIELD}>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
-      <Field label="Reports to"><select data-testid="person-manager" value={f.manager_id} onChange={set("manager_id")} className={FIELD}><option value="">Nobody</option>{people.filter((x) => x.user_id !== p.user_id).map((x) => <option key={x.user_id} value={x.user_id}>{x.name}, {x.role_name}</option>)}</select></Field>
+      <Field label="Role" help="The role decides what they can open"><select data-testid="person-role" disabled={boss} value={f.role} onChange={set("role")} className={FIELD}>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+      <Field label="Reports to"><select data-testid="person-manager" disabled={boss} value={f.manager_id} onChange={set("manager_id")} className={FIELD}><option value="">Nobody</option>{people.filter((x) => x.user_id !== p.user_id).map((x) => <option key={x.user_id} value={x.user_id}>{x.name}, {x.role_name}</option>)}</select></Field>
       <Field label="Department"><select data-testid="person-department" value={f.department_id} onChange={set("department_id")} className={FIELD}><option value="">None</option>{departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
       <Field label="Team"><select data-testid="person-team" value={f.team_id} onChange={set("team_id")} disabled={!teams.length} className={FIELD}><option value="">{teams.length ? "None" : "No teams here"}</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>
       <Field label="Joining date"><input type="date" value={f.joined_on} onChange={set("joined_on")} className={FIELD} /></Field>
@@ -71,7 +72,7 @@ function Detail({ id }: { id: string }) {
             <div className="flex flex-wrap gap-2 border-t border-border p-5">
               {p.can_change && <Button data-testid="person-edit" onClick={() => setEditing(true)} className="h-10 px-4"><Pencil className="size-4" /> Change record</Button>}
               {access?.role === "owner" && p.role !== "owner" && <Button variant="outline" nativeButton={false} render={<Link to={`/admin/access/users/${encodeURIComponent(p.user_id)}`} data-testid="person-access" />} className="h-10 px-4"><KeyRound className="size-4" /> Access</Button>}
-              {p.can_change && may.includes("employees:delete") && <Button data-testid="person-remove" variant="outline" onClick={() => setLeaving(true)} className="h-10 px-4 text-(--bad)"><UserMinus className="size-4" /> Remove</Button>}
+              {p.can_change && p.role !== "owner" && may.includes("employees:delete") && <Button data-testid="person-remove" variant="outline" onClick={() => setLeaving(true)} className="h-10 px-4 text-(--bad)"><UserMinus className="size-4" /> Remove</Button>}
               {!p.can_change && access?.role !== "owner" && <p className="text-sm text-muted-foreground">You can look at this record but not change it.</p>}
             </div>
           </>

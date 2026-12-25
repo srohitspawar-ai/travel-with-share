@@ -16,6 +16,7 @@ from models.rides import utcnow
 
 OWNER = "owner"
 CEO = {"name": "CEO", "level": 0, "scope": "company", "permissions": sorted(PERMISSIONS), "description": "Everything", "department_id": None, "active": True}
+NOT_ON_TEAM = {"is_admin": {"$ne": True}, "admin_role": None, "deleted_at": None}  # customers
 ON_TEAM = {"$or": [{"is_admin": True}, {"admin_role": {"$type": "string"}}], "deleted_at": None}
 
 

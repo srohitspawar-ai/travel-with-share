@@ -103,7 +103,7 @@ export default function Dashboard() {
   const today = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
   return (
     <div className="space-y-5" data-testid="admin-page">
-      <PageHead title={`Welcome, ${me.name.split(" ")[0]}`} text={today} />
+      <PageHead title={me.name === "No name yet" ? "Welcome" : `Welcome, ${me.name.split(" ")[0]}`} text={today}>{me.name === "No name yet" && access.role === "owner" && <Link to={`/admin/people/${encodeURIComponent(me.user_id)}`} data-testid="add-name" className="inline-flex min-h-10 items-center rounded-lg bg-primary px-4 font-semibold text-primary-foreground">Add your name</Link>}</PageHead>
       {has(access, "dashboard:view") && <CompanyNumbers />}
       {has(access, "employees:view") && <PeopleNumbers me={me} />}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
