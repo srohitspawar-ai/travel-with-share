@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Show } from "@clerk/react";
-import { Car, ChevronRight, Inbox, Package, Route as RouteIcon, Search, Truck, UserRound, type LucideIcon } from "lucide-react";
-import NowList from "@/components/NowList";
+import { Car, ChevronRight, Clock, Package, Route as RouteIcon, Search, Truck, UserRound, type LucideIcon } from "lucide-react";
+import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
 
 const TASKS: { to: string; id: string; title: string; text: string; icon: LucideIcon; color: string }[] = [
@@ -12,18 +12,22 @@ const TASKS: { to: string; id: string; title: string; text: string; icon: Lucide
 ];
 
 const MINE: { to: string; id: string; title: string; text: string; icon: LucideIcon }[] = [
-  { to: "/requests", id: "requests", title: "Requests and chat", text: "Answer people, open your ride", icon: Inbox },
+  { to: "/now", id: "now", title: "Going on now", text: "Requests, active rides and parcels", icon: Clock },
   { to: "/my-rides", id: "my-rides", title: "My rides and parcels", text: "Active and past", icon: RouteIcon },
   { to: "/profile", id: "profile", title: "My profile", text: "Women-only rides, blocked people", icon: UserRound },
 ];
+
+/** One short line: Home never grows, however much is going on. */
+function NowText({ fallback }: { fallback: string }) {
+  const { items, waiting } = useNow();
+  if (waiting) return <span data-testid="home-now-waiting" className="block text-sm font-semibold text-amber-300">{waiting} waiting for your answer</span>;
+  return <span className="block text-sm text-slate-400">{items.length ? `${items.length} active` : fallback}</span>;
+}
 
 /** The first page: everything the app does, one tap away. */
 export default function Home() {
   return (
     <div className="space-y-6" data-testid="home-page">
-      <Show when="signed-in">
-        <NowList />
-      </Show>
       <section className="space-y-3">
         <h1 className="font-heading text-2xl font-extrabold text-white">What do you want to do?</h1>
         <div className="grid grid-cols-2 gap-3">
@@ -45,7 +49,7 @@ export default function Home() {
               <Icon className="size-7 shrink-0 text-sky-400" />
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold text-white">{title}</span>
-                <span className="block text-sm text-slate-400">{text}</span>
+                {id === "now" ? <NowText fallback={text} /> : <span className="block text-sm text-slate-400">{text}</span>}
               </span>
               <ChevronRight className="size-6 shrink-0 text-slate-400" />
             </Link>
