@@ -5,7 +5,20 @@ The *vehicle ride* (booked cab, own car, or the planner who agreed to book) give
 Cancelling a confirmed journey reverses both.
 """
 
+from typing import Optional
+
 from lib.db import db
+from models.rides import utcnow
+
+
+async def change_status(conn_id: str, allowed: list[str], update: dict) -> Optional[dict]:
+    """Moves a request on only if it is still in one of the `allowed` statuses, and returns it as it was before.
+
+    Two taps at the same moment both read "pending", but only one of them gets the request here; the other gets None.
+    Seats are taken or given back only by the one that got it."""
+    return await db.connections.find_one_and_update(
+        {"id": conn_id, "status": {"$in": allowed}}, {"$set": {**update, "updated_at": utcnow()}}, projection={"_id": 0}
+    )
 
 
 async def reserve(vehicle_ride_id: str, passenger_ride_id: str, party: int) -> bool:

@@ -22,7 +22,7 @@ from lib.matching import VEHICLES, breakdown, pair_allowed
 from lib.names import first_name
 from lib.notify import notify, release_due_rides
 from lib.osm import road_route
-from lib.seats import release, reserve
+from lib.seats import change_status, release, reserve
 from lib.profiles import gender_of
 from lib.passengers import passengers, tell_others
 from lib.resplit import resplit
@@ -316,11 +316,23 @@ async def _cancel_other_requests(user_id: str, keep: str) -> None:
     ).to_list(100)
     for d in others:
         other = Connection(**d)
-        await _save(other.id, {"status": "cancelled"})
+        if not await change_status(other.id, ["pending", "accepted"], {"status": "cancelled"}):
+            continue
         if other.requester_id == user_id:
             await drop_auto_ride(other.from_ride.id)
         to, name = _other(other, user_id)
         await notify(to, "cancelled", f"{name} has joined another ride", "Their request with you was withdrawn.", f"/requests/{other.id}")
+
+
+async def _confirm(conn_id: str, allowed: list[str], update: dict, passenger_ride_id: str) -> Connection:
+    """Take the request first, then the seats, so one request can never take seats twice."""
+    before = await change_status(conn_id, allowed, update)
+    if not before:
+        raise HTTPException(status_code=409, detail="This request was already answered")
+    if not await reserve(update["vehicle_ride_id"], passenger_ride_id, update["party_size"]):
+        await change_status(conn_id, ["confirmed"], {k: before[k] for k in update if k in before})
+        raise HTTPException(status_code=409, detail="Not enough seats left on this ride")
+    return Connection(**await db.connections.find_one({"id": conn_id}, {"_id": 0}))
 
 
 @router.post("/{conn_id}/accept", response_model=Connection)
@@ -337,13 +349,12 @@ async def accept(conn_id: str, user: dict = Depends(require_user)):
     if await joined_ride(passenger_user):
         raise HTTPException(status_code=409, detail="This rider has already joined another ride")
     party = passenger.seats_total if passenger.participation == "join" else 1
-    if not await reserve(vehicle.id, passenger.id, party):
-        raise HTTPException(status_code=409, detail="Not enough seats left on this ride")
-    saved = await _save(conn_id, {
+    update = {
         "status": "confirmed", "party_size": party, "vehicle_ride_id": vehicle.id, "booker_id": booker_id,
         "seat_price": vehicle.seat_price,
         "pickup_point": passenger.pickup_point.model_dump() if passenger.pickup_point else None,
-    })
+    }
+    saved = await _confirm(conn_id, ["pending", "accepted"], update, passenger.id)
     await notify(conn.requester_id, "confirmed", f"{conn.host_name} accepted — ride confirmed", "Open the ride to see the details and chat.", f"/requests/{conn_id}")
     await tell_others(vehicle.id, passenger_user, f"{first_name(passenger.owner_name)} joined your ride")
     await _cancel_other_requests(passenger_user, conn_id)
@@ -357,22 +368,25 @@ async def decline(conn_id: str, user: dict = Depends(require_user)):
         raise HTTPException(status_code=403, detail="Only the ride owner can decline this request")
     if conn.status != "pending":
         raise HTTPException(status_code=409, detail=f"Request is already {conn.status}")
+    if not await change_status(conn_id, ["pending"], {"status": "declined"}):
+        raise HTTPException(status_code=409, detail="This request was already answered")
     await notify(conn.requester_id, "declined", f"{conn.host_name} declined your request", "Try another traveller heading your way.", "/matches")
     await drop_auto_ride(conn.from_ride.id)
-    await _save(conn_id, {"status": "declined"})
     return _shown(await _get_for_participant(conn_id, user["user_id"]), user["user_id"])
 
 
 @router.post("/{conn_id}/cancel", response_model=Connection)
 async def cancel(conn_id: str, user: dict = Depends(require_user)):
     conn = await _get_for_participant(conn_id, user["user_id"])
-    if conn.status not in OPEN_STATUSES:
-        raise HTTPException(status_code=409, detail=f"Request is already {conn.status}")
+    before = await change_status(conn_id, OPEN_STATUSES, {"status": "cancelled"})
+    if not before:
+        raise HTTPException(status_code=409, detail="This request is already closed")
+    conn = Connection(**before)
     if conn.status == "confirmed":
-        await release(conn.model_dump())
+        await release(before)
     other, me_name = _other(conn, user["user_id"])
     await notify(other, "cancelled", f"{me_name} cancelled the shared journey", "The request is no longer active.", f"/requests/{conn_id}")
-    saved = await _save(conn_id, {"status": "cancelled"})
+    saved = Connection(**await db.connections.find_one({"id": conn_id}, {"_id": 0}))
     await drop_auto_ride(conn.from_ride.id)
     if conn.status == "confirmed":
         vehicle = conn.vehicle_ride_id or conn.to_ride.id
@@ -402,11 +416,9 @@ async def _maybe_confirm(conn: Connection) -> Connection:
     vehicle = conn.vehicle_ride_id or conn.to_ride.id
     passenger = conn.from_ride if vehicle == conn.to_ride.id else conn.to_ride
     party = passenger.seats_total if passenger.participation == "join" else 1
-    if not await reserve(vehicle, passenger.id, party):
-        raise HTTPException(status_code=409, detail="Not enough seats left on this ride")
+    await _confirm(conn.id, ["accepted"], {"status": "confirmed", "party_size": party, "vehicle_ride_id": vehicle}, passenger.id)
     for uid_, other_name in ((conn.host_id, conn.requester_name), (conn.requester_id, conn.host_name)):
         await notify(uid_, "confirmed", "Shared journey confirmed", f"You're travelling with {other_name}.", f"/requests/{conn.id}")
-    await _save(conn.id, {"status": "confirmed", "party_size": party, "vehicle_ride_id": vehicle})
     await resplit(vehicle)  # everyone already on board now pays less
     return Connection(**await db.connections.find_one({"id": conn.id}, {"_id": 0}))
 

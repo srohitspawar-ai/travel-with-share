@@ -16,7 +16,7 @@ from clerk_auth import clerk_delete_user, require_user
 from lib.db import db
 from lib.notify import notify
 from lib.resplit import resplit
-from lib.seats import release
+from lib.seats import change_status, release
 from models.auth import AccountDeleted
 
 logger = logging.getLogger(__name__)
@@ -34,9 +34,11 @@ async def delete_account(user: dict = Depends(require_user)):
     # 1. Cancel open requests / journeys (give seats back) and tell the other traveller.
     cancelled = 0
     async for c in db.connections.find({"$or": [{"host_id": uid}, {"requester_id": uid}], "status": {"$in": OPEN}}, {"_id": 0}):
+        c = await change_status(c["id"], OPEN, {"status": "cancelled"})
+        if not c:
+            continue
         if c["status"] == "confirmed":
             await release(c)
-        await db.connections.update_one({"id": c["id"]}, {"$set": {"status": "cancelled", "updated_at": now}})
         if c["status"] == "confirmed":
             await resplit(c.get("vehicle_ride_id") or c["to_ride"]["id"])
         other = c["requester_id"] if c["host_id"] == uid else c["host_id"]

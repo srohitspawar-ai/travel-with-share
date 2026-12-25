@@ -58,6 +58,7 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("sender_id", ASCENDING), ("created_at", DESCENDING)], name="sender"),
         IndexModel([("carrier_id", ASCENDING), ("created_at", DESCENDING)], name="carrier"),
         IndexModel([("trip_id", ASCENDING), ("status", ASCENDING)], name="trip_status"),
+        IndexModel([("departure_at", ASCENDING)], name="departure"),  # finds old photos
     ],
     "ride_codes": [IndexModel([("connection_id", ASCENDING)], name="conn", unique=True)],
     "trip_shares": [

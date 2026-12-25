@@ -19,7 +19,7 @@ from lib.passengers import passengers
 from lib.blocks import blocked_ids
 from lib.busy import PUBLISHED, own_ride, publish_block
 from lib.resplit import resplit
-from lib.seats import release
+from lib.seats import change_status, release
 from lib.fare import calculate
 from lib.profiles import gender_of, rating_summaries, with_ratings
 from models.profile import PublicRide
@@ -366,16 +366,19 @@ def _ride_connections(ride_id: str, statuses: list[str]) -> dict:
 async def _cancel_connections(ride: Ride, user_id: str, deleted: bool = False) -> None:
     """Cancel every open request on this ride, give seats back and tell the other traveller."""
     query = _ride_connections(ride.id, OPEN_STATUSES)
+    vehicles = set()
     for oc in await db.connections.find(query, {"_id": 0}).to_list(200):
+        oc = await change_status(oc["id"], OPEN_STATUSES, {"status": "cancelled"})
+        if not oc:
+            continue
         if oc["status"] == "confirmed":
             await release(oc)  # give back seats on the other ride
+            vehicles.add(oc.get("vehicle_ride_id"))
         other_id = oc["host_id"] if oc["requester_id"] == user_id else oc["requester_id"]
         # A deleted ride's request page is gone, so link to the list instead.
         link = "/requests" if deleted else f"/requests/{oc['id']}"
         await notify(other_id, "cancelled", f"{ride.owner_name} cancelled their ride", "Your shared journey was cancelled.", link)
-    confirmed = await db.connections.find({**query, "status": "confirmed"}, {"_id": 0, "vehicle_ride_id": 1}).to_list(200)
-    await db.connections.update_many(query, {"$set": {"status": "cancelled", "updated_at": utcnow()}})
-    for vehicle in {c.get("vehicle_ride_id") for c in confirmed} - {None, ride.id}:
+    for vehicle in vehicles - {None, ride.id}:
         await resplit(vehicle)
 
 

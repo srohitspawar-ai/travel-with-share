@@ -193,6 +193,7 @@ export default function GoodsParcel() {
             </figure>
           ))}
         </div>
+        {pics && photos.length === 0 && <p data-testid="photos-removed" className="text-sm text-slate-400">Photos are removed 30 days after a parcel is finished.</p>}
       </div>
 
       {!p.mine && p.status === "accepted" && <ShareLocation id={p.id} />}

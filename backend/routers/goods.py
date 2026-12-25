@@ -18,6 +18,7 @@ from clerk_auth import require_user
 from lib.blocks import blocked_ids
 from lib.db import db
 from lib.geo import haversine_km, nearest, resample
+from lib.oldphotos import remove_old_photos
 from lib.notify import notify
 from lib.osm import road_route
 from lib.profiles import rating_summaries
@@ -387,6 +388,7 @@ def _summary(d: dict, uid: str) -> ParcelSummary:
 async def my_parcels(user: dict = Depends(require_user)):
     uid = user["user_id"]
     await _drop_missed(uid)
+    await remove_old_photos()
     docs = await db.parcels.find({"$or": [{"sender_id": uid}, {"carrier_id": uid}]}, NO_PHOTOS).sort("created_at", -1).to_list(50)
     return [_summary(d, uid) for d in docs]
 
@@ -433,7 +435,7 @@ async def parcel(parcel_id: str, user: dict = Depends(require_user)):
 async def parcel_photos(parcel_id: str, user: dict = Depends(require_user)):
     """Separate from the parcel itself, which the page reloads every few seconds."""
     uid = user["user_id"]
-    d = await db.parcels.find_one({"id": parcel_id, "$or": [{"sender_id": uid}, {"carrier_id": uid}]}, {"_id": 0, "photo": 1, "pickup_photo": 1, "delivery_photo": 1})
+    d = await db.parcels.find_one({"id": parcel_id, "$or": [{"sender_id": uid}, {"carrier_id": uid}]}, {"_id": 0, "id": 1, "photo": 1, "pickup_photo": 1, "delivery_photo": 1})
     if not d:
         raise HTTPException(status_code=404, detail="Parcel not found")
     return ParcelPhotos(**d)
