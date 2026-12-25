@@ -177,7 +177,7 @@ class Parcel(ParcelSummary):
 
 
 class ParcelPhotos(BaseModel):
-    photo: str
+    photo: Optional[str] = None  # all three are removed 30 days after the parcel is finished
     pickup_photo: Optional[str] = None
     delivery_photo: Optional[str] = None
 

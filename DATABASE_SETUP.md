@@ -25,7 +25,6 @@ backend start (`ensure_indexes`, idempotent). Documents are validated by the Pyd
 | `users` | `lib/identity.py` | `user_id` (used everywhere), `email`, `name`, `picture`, `clerk_id`, `deleted_at` | `user_id` unique; `clerk_id`, `email` unique (partial) |
 | `user_sessions` | `routers/auth_mobile.py` | phone sessions: `session_token`, `user_id`, `expires_at` | `session_token` unique; `user_id`; `expires_at` TTL |
 | `push_tokens` | `routers/push.py` | `token` (ExponentPushToken), `user_id`, `platform`, `disabled` | `token` unique; `user_id` |
-| `status_checks` | `server.py` | health-check rows | `timestamp` |
 
 Radius search uses the 2dsphere indexes (`$geoWithin` + `$centerSphere`); route overlap, direction and
 detour are computed in `backend/lib/matching.py` / `lib/geo.py`; ride search along a route in

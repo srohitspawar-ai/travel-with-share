@@ -98,7 +98,7 @@ export interface Parcel extends ParcelSummary {
 }
 
 export interface ParcelPhotos {
-  photo: string;
+  photo: string | null;
   pickup_photo: string | null;
   delivery_photo: string | null;
 }

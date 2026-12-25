@@ -13,7 +13,7 @@ from lib.db import db
 from lib.geo import haversine_km
 from lib.notify import notify
 from lib.profiles import rating_summaries
-from lib.seats import release
+from lib.seats import change_status, release
 from lib.webpush import allowed_endpoint, keys
 from models.rides import Connection, GeoPoint, as_utc, utcnow
 from routers.connections import _get_for_participant, _other, _still_on
@@ -222,9 +222,11 @@ async def block_user(uid: str, other_id: str, other_name: str) -> None:
     await cancel_parcels_between(uid, other_id)
     pair = {"$or": [{"host_id": uid, "requester_id": other_id}, {"host_id": other_id, "requester_id": uid}], "status": {"$in": OPEN_STATUSES}}
     for d in await db.connections.find(pair, {"_id": 0}).to_list(50):
+        d = await change_status(d["id"], OPEN_STATUSES, {"status": "cancelled"})
+        if not d:
+            continue
         if d["status"] == "confirmed":
             await release(d)
-        await db.connections.update_one({"id": d["id"]}, {"$set": {"status": "cancelled", "updated_at": utcnow()}})
         await drop_auto_ride(d["from_ride"]["id"])
         await db.live_locations.delete_many({"connection_id": d["id"]})
         # No name or reason: the other person is only told the ride is off.
