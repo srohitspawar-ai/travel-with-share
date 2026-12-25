@@ -76,3 +76,15 @@ def test_sample_data_only_in_development(db, monkeypatch):
     run(db.users.insert_one({"user_id": "real", "is_admin": True}))
     with pytest.raises(PermissionError):
         run(seed_demo())
+
+
+def test_true_saved_as_text_makes_the_ceo(newcomer, db, monkeypatch):
+    monkeypatch.delenv("CEO_EMAIL")
+    run(db.users.update_one({"user_id": "me"}, {"$set": {"is_admin": "true"}}))
+    run(db.users.update_one({"user_id": "other"}, {"$set": {"is_admin": "false"}}))
+    assert newcomer.get("me", "/admin/me")["role"] is None
+    run(db.migrations.delete_one({"_id": "m0002_ceo_value"}))
+    assert run(migrations.run_migrations()) == ["m0002_ceo_value"]
+    assert newcomer.get("me", "/admin/me")["role"] == "owner"
+    assert newcomer.get("other", "/admin/me")["role"] is None
+    assert run(db.employees.count_documents({"user_id": "me"})) == 1
