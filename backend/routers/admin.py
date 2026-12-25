@@ -2,6 +2,7 @@
 
 import re
 import secrets
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
@@ -14,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from clerk_auth import clerk_primary_email, require_user
 from company.access import OWNER, access_of, can, check_grant, check_level, role_doc, role_of
 from company.bootstrap import claim_ceo
+from company.catalog import PERMISSIONS, said, with_view
 from company.models import LogRow
 from company.people import ensure_employee, person_leaves
 from company.scope import visible_ids
@@ -86,6 +88,7 @@ class InviteCreate(BaseModel):
     name: str = Field(min_length=2, max_length=60)
     email: EmailStr
     role: str = Field(min_length=2, max_length=40)
+    permissions: Optional[list[str]] = Field(default=None, max_length=100)  # CEO only: everything this person may do, when it is not the same as the role
 
 
 class Invite(BaseModel):
@@ -94,6 +97,8 @@ class Invite(BaseModel):
     email: str
     role: str
     role_name: str = ""
+    added: list[str] = []  # in words, compared with the role
+    blocked: list[str] = []
     expires_at: datetime
 
 
@@ -522,8 +527,18 @@ async def invites(user: dict = Depends(can("employees:create"))):
     for d in docs:  # only links this person could have made
         r = await role_doc(d["role"])
         if user["role"] == OWNER or (r and r["level"] > user["level"]):
-            rows.append(Invite(**{**d, "role_name": r["name"] if r else d["role"], "expires_at": as_utc(d["expires_at"])}))
+            rows.append(_invite_out(d, r["name"] if r else d["role"]))
     return rows
+
+
+def _invite_out(d: dict, role_name: str = "") -> Invite:
+    return Invite(**{**d, "role_name": role_name, "added": [said(x) for x in d.get("allow", [])], "blocked": [said(x) for x in d.get("deny", [])], "expires_at": as_utc(d["expires_at"])})
+
+
+async def _keep_ceo_choice(user: dict, link: Optional[dict]) -> None:
+    """Otherwise a new link for the same email would give back what the CEO blocked."""
+    if link and user["role"] != OWNER and (link.get("allow") or link.get("deny")):
+        raise HTTPException(status_code=403, detail="The CEO chose the access for this person. Only the CEO can change this link.")
 
 
 @router.post("/invites", response_model=Invite, status_code=201)
@@ -531,14 +546,28 @@ async def invite(body: InviteCreate, user: dict = Depends(can("employees:create"
     """A private link for one employee. It works once, for 7 days, and only for the email it was made for."""
     await check_grant(user, body.role)
     email = body.email.strip().lower()
+    allow, deny = [], []
+    if body.permissions is not None:
+        if user["role"] != OWNER:
+            raise HTTPException(status_code=403, detail="Only the CEO can choose access for one person")
+        if set(body.permissions) - PERMISSIONS:
+            raise HTTPException(status_code=422, detail="Unknown permission")
+        usual, wanted = set((await role_doc(body.role))["permissions"]), with_view(body.permissions)
+        allow, deny = sorted(wanted - usual), sorted(usual - wanted)
+    await _keep_ceo_choice(user, await db.admin_invites.find_one({"email": email, "expires_at": {"$gt": utcnow()}}, {"_id": 0}))
     known = await db.users.find_one({"email": email, "deleted_at": None}, {"_id": 0})
     if known and await role_of(known["user_id"]):
         raise HTTPException(status_code=409, detail="This person is on the team already. Remove them first to change their work.")
-    doc = {"token": secrets.token_urlsafe(24), "name": body.name.strip(), "email": email, "role": body.role, "invited_by": user["user_id"], "expires_at": utcnow() + INVITE_DAYS}
+    doc = {"token": secrets.token_urlsafe(24), "name": body.name.strip(), "email": email, "role": body.role, "allow": allow, "deny": deny, "invited_by": user["user_id"], "expires_at": utcnow() + INVITE_DAYS}
     await db.admin_invites.delete_many({"email": email})  # an older link for the same person stops working
     await db.admin_invites.insert_one(dict(doc))
-    await log(user["user_id"], f"Made a {body.role} link for {body.name.strip()} {email}")
-    return Invite(**doc)
+    await log(user["user_id"], f"Made a {body.role} link for {body.name.strip()} {email}{_choice(doc)}")
+    return _invite_out(doc)
+
+
+def _choice(d: dict) -> str:
+    parts = [f"{word} {', '.join(map(said, d[key]))}" for word, key in (("added", "allow"), ("blocked", "deny")) if d.get(key)]
+    return f": {'; '.join(parts)}" if parts else ""
 
 
 @router.delete("/invites/{token}", status_code=204)
@@ -547,6 +576,7 @@ async def cancel_invite(token: str, user: dict = Depends(can("employees:create")
     if not d:
         raise HTTPException(status_code=404, detail="This link is gone already")
     await check_level(user, d["role"])
+    await _keep_ceo_choice(user, d)
     await db.admin_invites.delete_one({"token": token})
     await log(user["user_id"], f"Cancelled the link for {d['email']}")
 
@@ -570,9 +600,15 @@ async def join(token: str, user: dict = Depends(require_user)):
         raise HTTPException(status_code=409, detail="This role was removed. Ask your admin for a new link.")
     if not (await db.admin_invites.delete_one({"token": token})).deleted_count:
         raise HTTPException(status_code=404, detail="This link was used already")
+    # Before the role, so that what the CEO blocked is never open, not even for a moment.
+    rules = [{"id": str(uuid.uuid4()), "user_id": uid, "permission": p, "effect": effect, "reason": "Chosen when this person was added", "expires_at": None,
+              "given_by": await staff_name(d["invited_by"]), "created_at": utcnow()} for effect, key in (("allow", "allow"), ("deny", "deny")) for p in d.get(key, [])]
+    await db.access_overrides.delete_many({"user_id": uid})
+    if rules:
+        await db.access_overrides.insert_many(rules)
     await db.users.update_one({"user_id": uid}, {"$set": {"admin_role": d["role"], "staff_name": d["name"]}})
     await ensure_employee(uid, manager_id=d["invited_by"] if await role_of(d["invited_by"]) else None)
-    await log(uid, f"Joined the team as {d['role']}", "access", uid)
+    await log(uid, f"Joined the team as {d['role']}{_choice(d)}", "access", uid)
     return await me(user)
 
 

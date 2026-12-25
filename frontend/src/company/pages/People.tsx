@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Copy, Download, Link2, Search, Share2, UserPlus } from "lucide-react";
+import PersonAccess from "@/company/access/PersonAccess";
 import { AdminPage } from "@/company/Shell";
 import { useDepartments, useEmployees, useRoleChoices, useSave, type Employee } from "@/company/api";
 import { Avatar, Badge, Card, CardHead, Empty, Failed, FIELD, Field, Loading, Modal } from "@/company/ui";
@@ -19,14 +20,17 @@ function InviteForm({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("employee");
-  const create = useSave(() => apiPost<Invite>("/admin/invites", { name: name.trim(), email: email.trim(), role }), "Link is ready. Copy it and send it.", () => { setName(""); setEmail(""); onClose(); });
+  const [chosen, setChosen] = useState<Set<string> | null>(null);  // null: exactly what the role gives
+  const ceo = useAdminMe().data?.role === "owner";
+  const create = useSave(() => apiPost<Invite>("/admin/invites", { name: name.trim(), email: email.trim(), role, ...(chosen && { permissions: [...chosen] }) }), "Link is ready. Copy it and send it.", () => { setName(""); setEmail(""); setChosen(null); onClose(); });
   return (
     <Modal open={open} onClose={onClose} title="Add an employee" text="We make a private link. They open it and sign in with this email." footer={
       <><Button variant="outline" onClick={onClose} className="h-10 px-4">Go back</Button><Button form="invite" type="submit" data-testid="team-create" disabled={create.isPending} className="h-10 px-4"><Link2 className="size-4" /> Create login link</Button></>}>
       <form id="invite" className="space-y-4" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
         <Field label="Name"><input data-testid="team-name" required minLength={2} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} className={FIELD} /></Field>
         <Field label="Email"><input data-testid="team-email" required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={FIELD} /></Field>
-        <Field label="Role"><select data-testid="team-role" value={role} onChange={(e) => setRole(e.target.value)} className={FIELD}>{roles.data?.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+        <Field label="Role"><select data-testid="team-role" value={role} onChange={(e) => { setRole(e.target.value); setChosen(null); }} className={FIELD}>{roles.data?.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+        {ceo && open && <PersonAccess role={role} value={chosen} onChange={setChosen} />}
       </form>
     </Modal>
   );
@@ -40,7 +44,7 @@ function Invites() {
     <Card><CardHead title="Links not used yet" text="Each works once, for 7 days, and only for its email." />
       <ul className="divide-y divide-border border-t border-border">{q.data.map((i) => (
         <li key={i.token} data-testid="invite" className="space-y-2 px-5 py-4 lg:flex lg:items-center lg:gap-4 lg:space-y-0">
-          <p className="min-w-0 lg:w-64"><b>{i.name}</b> <Badge>{i.role_name}</Badge><span className="block text-sm break-all text-muted-foreground">{i.email}, until {formatDeparture(i.expires_at)}</span></p>
+          <p className="min-w-0 lg:w-64"><b>{i.name}</b> <Badge>{i.role_name}</Badge><span className="block text-sm wrap-anywhere text-muted-foreground">{i.email}, until {formatDeparture(i.expires_at)}</span>{i.added?.length > 0 && <span data-testid="invite-added" className="block text-sm text-(--good)">Added: {i.added.join(", ")}</span>}{i.blocked?.length > 0 && <span data-testid="invite-blocked" className="block text-sm text-(--bad)">Blocked: {i.blocked.join(", ")}</span>}</p>
           <p data-testid="invite-link" className="min-w-0 flex-1 rounded-lg bg-muted px-3 py-2 text-sm break-all select-all">{linkOf(i)}</p>
           <div className="flex gap-2">
             <Button data-testid="invite-copy" onClick={() => void navigator.clipboard?.writeText(linkOf(i)).then(() => toast.success("Link copied"), () => toast.error("Could not copy. Press and hold the link."))} className="h-10 px-3"><Copy className="size-4" /> Copy</Button>

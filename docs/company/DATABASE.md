@@ -10,7 +10,7 @@ MongoDB. Indexes are in `backend/lib/db.py` and are made when the server starts.
 | `teams` | a team in a department | `id`, `department_id`, `name` (unique in the department), `lead_id` |
 | `roles` | a role the CEO made or changed | `id`, `name`, `description`, `department_id`, `level` 1 to 9, `scope`, `permissions`, `active`. Usual roles that were never changed come from `company/catalog.py` |
 | `access_overrides` | one rule for one person | `id`, `user_id` + `permission` (unique together), `effect` allow / deny, `reason`, `expires_at` (null = no end), `given_by` |
-| `admin_invites` | an unused login link | `token`, `email`, `name`, `role`, `expires_at` (removed by itself) |
+| `admin_invites` | an unused login link | `token`, `email`, `name`, `role`, `allow` and `deny` (permissions that differ from the role), `expires_at` (removed by itself) |
 | `admin_log` | one action | `actor`, `action`, `area` ("access"), `about` (employee), `created_at` |
 | `migrations` | a finished migration | `_id` (file name), `status`, `finished_at` |
 | `counters` | the next employee number | `_id`, `n` |

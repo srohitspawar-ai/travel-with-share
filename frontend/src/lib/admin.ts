@@ -75,6 +75,8 @@ export interface Invite {
   email: string;
   role: string;
   role_name: string;
+  added: string[];
+  blocked: string[];
   expires_at: string;
 }
 

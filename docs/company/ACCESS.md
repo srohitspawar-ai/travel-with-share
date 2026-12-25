@@ -7,6 +7,7 @@ What a person can do = **their role** + **special access given to them** − **w
 - **Scope**: whose employee records the person sees: only themselves, their team (everyone under them), their department, or the whole company.
 - **Level**: a person can only manage people on a lower level, and can never give a role that does more than they can do themselves.
 - **Special access**: one permission allowed or blocked for one person, with a reason. With an end time it stops by itself.
+- **While adding a person**, the CEO can change any switch of the role for that person only. The rules are saved before the role, so blocked access is never open. Only the CEO can replace or cancel such a link.
 - **Pause**: the person loses the portal at once. The record stays.
 
 ## First CEO
