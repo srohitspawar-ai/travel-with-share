@@ -141,6 +141,16 @@ def clerk_primary_email(user_id: str) -> str | None:
     return None
 
 
+def clerk_email_is_verified(user_id: str, email: str) -> bool:
+    """True only when this website account has proved that the address is theirs."""
+    try:
+        r = _http.get(f"{CLERK_BACKEND_API}/users/{user_id}", headers={"Authorization": f"Bearer {_secret_key()}"}, timeout=10)
+        found = r.json().get("email_addresses") or [] if r.status_code == 200 else []
+    except requests.RequestException:
+        return False
+    return any((e.get("email_address") or "").lower() == email and (e.get("verification") or {}).get("status") == "verified" for e in found)
+
+
 def clerk_user_id_by_email(email: str) -> str | None:
     """Clerk user id registered with this email on the website, if any."""
     if not _secret_key():

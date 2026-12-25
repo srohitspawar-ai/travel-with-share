@@ -2,7 +2,7 @@
 
 The app never handles money: the sender pays the carrier directly. A carrier can publish
 right after registering; the sender checks the vehicle before asking and the documents before pickup.
-The owner or a checker (lib/admin.py) can add a Verified badge or refuse a carrier.
+Whoever may check documents (company/access.py) can add a Verified badge or refuse a carrier.
 """
 
 import logging
@@ -18,7 +18,8 @@ from clerk_auth import require_user
 from lib.blocks import blocked_ids
 from lib.db import db
 from lib.geo import haversine_km, nearest, resample
-from lib.admin import ADMIN, CHECKER, OWNER, SUPPORT, log, name_of, only, role_of, tell_team
+from company.access import access_of, can, tell_who_can
+from lib.admin import log, name_of
 from lib.oldphotos import remove_old_photos
 from lib.notify import notify
 from lib.osm import road_route
@@ -137,7 +138,7 @@ def _new_code() -> str:
     return f"{secrets.randbelow(10000):04d}"
 
 
-_admin = only(ADMIN, CHECKER)
+_admin = can("truck_documents:view")
 
 
 # --- Carrier documents ---
@@ -145,7 +146,7 @@ _admin = only(ADMIN, CHECKER)
 async def me(user: dict = Depends(require_user)):
     uid = user["user_id"]
     doc = await db.goods_carriers.find_one({"user_id": uid}, NO_DOCS)
-    return GoodsMe(is_admin=await role_of(uid) in (OWNER, ADMIN, CHECKER), carrier=Carrier(**doc) if doc else None)
+    return GoodsMe(is_admin=bool((a := await access_of(uid)) and "truck_documents:view" in a.permissions), carrier=Carrier(**doc) if doc else None)
 
 
 @router.post("/carrier", response_model=Carrier)
@@ -164,7 +165,7 @@ async def apply(body: CarrierApply, user: dict = Depends(require_user)):
            "user_id": uid, "status": "pending", "note": None, "updated_at": utcnow(),
            "needs_approval": before.get("status") == "rejected" or before.get("needs_approval", False)}
     await db.goods_carriers.update_one({"user_id": uid}, {"$set": doc}, upsert=True)
-    await tell_team(CHECKER, "A new goods carrier: check the documents", body.vehicle_number, "/admin/documents")
+    await tell_who_can("truck_documents:view", "A new goods carrier: check the documents", body.vehicle_number, "/admin/documents")
     return Carrier(**doc)
 
 
@@ -192,7 +193,7 @@ async def waiting(_user: dict = Depends(_admin)):
 
 
 @router.post("/admin/carriers/{user_id}", status_code=204)
-async def decide(user_id: str, body: Decision, user: dict = Depends(_admin)):
+async def decide(user_id: str, body: Decision, user: dict = Depends(can("truck_documents:approve"))):
     status = "approved" if body.approve else "rejected"
     res = await db.goods_carriers.update_one({"user_id": user_id}, {"$set": {"status": status, "note": body.note.strip() or None, "needs_approval": not body.approve}})
     if not res.matched_count:
@@ -648,7 +649,7 @@ async def report(parcel_id: str, body: Reason, user: dict = Depends(require_user
     other = d["carrier_id"] if d["sender_id"] == uid else d["sender_id"]
     await db.reports.insert_one({"reporter_id": uid, "reported_id": other, "parcel_id": parcel_id,
                                  "reason": body.reason.strip(), "created_at": utcnow()})
-    await tell_team(SUPPORT, "A parcel was reported", body.reason.strip(), "/admin/reports")
+    await tell_who_can("support:view", "A parcel was reported", body.reason.strip(), "/admin/reports")
 
 
 @router.post("/parcels/{parcel_id}/block", status_code=204)

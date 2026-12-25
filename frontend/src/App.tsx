@@ -23,16 +23,25 @@ const Privacy = lazy(() => import("@/pages/Privacy"));
 const TrackTrip = lazy(() => import("@/pages/TrackTrip"));
 const Goods = lazy(() => import("@/pages/Goods"));
 const GoodsParcel = lazy(() => import("@/pages/GoodsParcel"));
-const AdminHome = lazy(() => import("@/pages/admin/AdminHome"));
-const AdminShell = lazy(() => import("@/components/AdminShell"));
+const AdminHome = lazy(() => import("@/company/pages/Dashboard"));
+const AdminShell = lazy(() => import("@/company/Shell"));
 const Customers = lazy(() => import("@/pages/admin/Customers"));
+const Trips = lazy(() => import("@/pages/admin/Trips"));
 const Help = lazy(() => import("@/pages/admin/Help"));
 const Join = lazy(() => import("@/pages/admin/Join"));
 const ContactSupport = lazy(() => import("@/pages/ContactSupport"));
 const Reports = lazy(() => import("@/pages/admin/Reports"));
 const Documents = lazy(() => import("@/pages/admin/Documents"));
-const Team = lazy(() => import("@/pages/admin/Team").then((m) => ({ default: m.Team })));
-const AdminLog = lazy(() => import("@/pages/admin/Team").then((m) => ({ default: m.AdminLog })));
+const People = lazy(() => import("@/company/pages/People"));
+const PersonPage = lazy(() => import("@/company/pages/Person"));
+const Departments = lazy(() => import("@/company/pages/Departments"));
+const AuditLog = lazy(() => import("@/company/pages/AuditLog"));
+const Roles = lazy(() => import("@/company/access/Roles"));
+const access = () => import("@/company/access/Users");
+const Users = lazy(() => access().then((m) => ({ default: m.Users })));
+const UserAccess = lazy(() => access().then((m) => ({ default: m.UserAccess })));
+const Special = lazy(() => access().then((m) => ({ default: m.Special })));
+const AccessHistory = lazy(() => access().then((m) => ({ default: m.AccessHistory })));
 
 // One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
 export default function App() {
@@ -42,16 +51,25 @@ export default function App() {
         <Route path="/sign-in/*" element={<SignInPage />} />
         <Route path="/sign-up/*" element={<SignUpPage />} />
         {/* The team's own website: own address, login and menu. */}
-        <Route element={<Suspense fallback={<div className="min-h-svh bg-[#090D14]" />}><AdminShell /></Suspense>}>
+        <Route element={<Suspense fallback={<div className="min-h-svh bg-background" />}><AdminShell /></Suspense>}>
           <Route path="/admin" element={<AdminHome />} />
           <Route path="/admin/customers" element={<Customers />} />
           <Route path="/admin/customers/:id" element={<Customers />} />
+          <Route path="/admin/trips" element={<Trips />} />
           <Route path="/admin/help" element={<Help />} />
           <Route path="/admin/reports" element={<Reports />} />
           <Route path="/admin/reports/:id" element={<Reports />} />
           <Route path="/admin/documents" element={<Documents />} />
-          <Route path="/admin/team" element={<Team />} />
-          <Route path="/admin/log" element={<AdminLog />} />
+          <Route path="/admin/people" element={<People />} />
+          <Route path="/admin/people/:id" element={<PersonPage />} />
+          <Route path="/admin/departments" element={<Departments />} />
+          <Route path="/admin/access" element={<Users />} />
+          <Route path="/admin/access/users/:id" element={<UserAccess />} />
+          <Route path="/admin/access/roles" element={<Roles />} />
+          <Route path="/admin/access/roles/:id" element={<Roles />} />
+          <Route path="/admin/access/special" element={<Special />} />
+          <Route path="/admin/access/history" element={<AccessHistory />} />
+          <Route path="/admin/log" element={<AuditLog />} />
           <Route path="/admin/*" element={<Navigate to="/admin" replace />} />
           <Route path="/support" element={<Navigate to="/admin" replace />} />
           <Route path="/support/join/:token" element={<Join />} />

@@ -61,9 +61,9 @@ export default function NotificationBell() {
           </span>
         )}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))] border-slate-800 bg-[#111827] p-0">
+      <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))] border-slate-800 bg-popover p-0">
         <div className="flex items-center justify-between border-b border-slate-800 px-3 py-2.5">
-          <p className="font-heading text-sm font-bold text-white">Alerts</p>
+          <p className="font-heading text-sm font-bold text-foreground">Alerts</p>
           {unread > 0 && (
             <button type="button" data-testid="notifications-mark-all-read" onClick={() => markAll.mutate()} className="inline-flex items-center gap-1 text-xs text-sky-400 hover:text-sky-300">
               <CheckCheck className="size-3.5" /> Mark all read
@@ -89,7 +89,7 @@ export default function NotificationBell() {
                 >
                   <Icon className={cn("mt-0.5 size-4 shrink-0", n.read ? "text-slate-500" : "text-sky-400")} />
                   <span className="min-w-0 flex-1">
-                    <span className={cn("block text-sm", n.read ? "text-slate-300" : "font-semibold text-white")}>{n.title}</span>
+                    <span className={cn("block text-sm", n.read ? "text-slate-300" : "font-semibold text-foreground")}>{n.title}</span>
                     <span className="line-clamp-2 block text-xs text-slate-400">{n.body}</span>
                     <span className="block text-[10px] text-slate-500">{timeAgo(n.created_at)}</span>
                   </span>

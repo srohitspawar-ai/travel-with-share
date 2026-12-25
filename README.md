@@ -42,6 +42,15 @@ scripts\start-mobile.bat                                              # phone ap
 
 Open http://localhost:3000 · API docs http://localhost:8001/docs
 
+## Company portal
+
+The team's own website at `/admin` (employees: `/support`): customers, help, reports, employees, departments and access management.
+
+- [Plan and status](docs/company/PLAN.md)
+- [Who can do what, and the first CEO](docs/company/ACCESS.md)
+- [Database](docs/company/DATABASE.md)
+- [Running it, Docker, tests](docs/company/DEPLOYMENT.md)
+
 ## Run commands
 
 | | Development | Production |

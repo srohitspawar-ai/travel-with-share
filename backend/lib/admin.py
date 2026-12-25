@@ -1,52 +1,12 @@
-"""Who is on the admin team, what each may do, and the record of what they did.
-
-Owner (shown as "Super admin"): users.is_admin = true, set by hand in the database, never from the app.
-Admin, support and checker: users.admin_role, given by an invite link and taken away in the portal. Checked on every request."""
+"""Names, the record of what the team did, and stopping an account. Who may do what is in company/access.py."""
 
 import re
 import uuid
-from typing import Optional
+from fastapi import HTTPException, Request
 
-from fastapi import Depends, HTTPException, Request
-
-from clerk_auth import require_user
 from lib.db import db
 from lib.notify import notify
 from models.rides import utcnow
-
-OWNER, ADMIN, SUPPORT, CHECKER = "owner", "admin", "support", "checker"
-STAFF = (ADMIN, SUPPORT, CHECKER)
-
-
-def _role(doc: Optional[dict]) -> Optional[str]:
-    if not doc or doc.get("deleted_at"):
-        return None
-    if doc.get("is_admin") is True:
-        return OWNER
-    return doc.get("admin_role") if doc.get("admin_role") in STAFF else None
-
-
-async def role_of(user_id: str) -> Optional[str]:
-    return _role(await db.users.find_one({"user_id": user_id}, {"_id": 0, "is_admin": 1, "admin_role": 1, "deleted_at": 1}))
-
-
-def only(*roles: str):
-    """Route guard. The owner may do everything; everyone else must be named."""
-
-    async def check(user: dict = Depends(require_user)) -> dict:
-        role = await role_of(user["user_id"])
-        if role != OWNER and role not in roles:
-            raise HTTPException(status_code=403, detail="Only the admin team can do this")
-        return {**user, "role": role}
-
-    return check
-
-
-async def tell_team(role: str, title: str, body: str, link: str) -> None:
-    team = await db.users.find({"$or": [{"is_admin": True}, {"admin_role": {"$in": [ADMIN, role]}}], "deleted_at": None}, {"_id": 0, "user_id": 1}).to_list(30)
-    for member in team:
-        await notify(member["user_id"], "request", title, body[:120], link)
-
 
 async def name_of(user_id: str) -> str:
     """Website accounts keep no name of their own here, so use the one they last travelled under."""
@@ -68,10 +28,10 @@ async def staff_name(user_id: str) -> str:
     return " ".join(x for x in (doc.get("staff_name"), doc.get("email")) if x) or await name_of(user_id)
 
 
-async def log(actor_id: str, action: str) -> None:
-    """Kept for the owner."""
+async def log(actor_id: str, action: str, area: str = "", about: str = "") -> None:
+    """`area` groups the log ("access"); `about` is the employee it concerns, for their own history."""
     await db.admin_log.insert_one({"id": str(uuid.uuid4()), "actor_id": actor_id, "actor": await staff_name(actor_id),
-                                   "action": action[:400], "created_at": utcnow()})
+                                   "action": action[:400], "area": area, "about": about, "created_at": utcnow()})
 
 
 # What a stopped person may still do: hand over parcels already on board, read alerts,

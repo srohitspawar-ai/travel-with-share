@@ -14,19 +14,26 @@ load_dotenv(ROOT_DIR / '.env')
 
 # MongoDB connection
 from lib.db import client, ensure_indexes
+from migrations import run_migrations
 
 try:  # launched as `backend.server` (the default)
     from backend.clerk_auth import clerk_router, require_user  # noqa: F401
 except ModuleNotFoundError:  # launched from inside backend/ as `server`
     from clerk_auth import clerk_router, require_user  # noqa: F401
 
+from company import access_routes, routes as company_routes
 from routers import account, admin, auth_mobile, connections, fare, geo, notifications, profile, push, rides, safety, support, travel, goods
 
 
 # Startup runs before the yield, shutdown after it. Add your own setup/teardown here.
+async def prepare_database():
+    await ensure_indexes()
+    await run_migrations()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.index_task = asyncio.create_task(ensure_indexes())  # background: a big index build must not block boot
+    app.state.index_task = asyncio.create_task(prepare_database())  # background: a big index build must not block boot
     yield
     app.state.index_task.cancel()  # stop a build still running before its client closes
     with suppress(asyncio.CancelledError):
@@ -47,7 +54,7 @@ async def root():
     return {"message": "Hello World"}
 
 # Feature routers — mounted on api_router so every route stays under /api
-for _r in (rides.router, connections.router, fare.router, geo.router, notifications.router, travel.router, profile.router, auth_mobile.router, push.router, account.router, safety.router, goods.router, admin.router, support.router):
+for _r in (rides.router, connections.router, fare.router, geo.router, notifications.router, travel.router, profile.router, auth_mobile.router, push.router, account.router, safety.router, goods.router, admin.router, support.router, company_routes.router, access_routes.router):
     api_router.include_router(_r)
 
 app.include_router(clerk_router)  # /api/clerk/config and /api/__clerk/*

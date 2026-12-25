@@ -1,0 +1,3 @@
+-r requirements.txt
+# Only for `pytest tests/company`: an in-memory database, so no MongoDB is needed.
+mongomock-motor>=0.0.36

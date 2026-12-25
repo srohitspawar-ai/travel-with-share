@@ -1,0 +1,26 @@
+# The whole system on one computer: docker compose -f infrastructure/docker/docker-compose.yml up --build
+# Settings come from backend/.env (copy backend/.env.example). MONGO_URL is replaced below by the database in this file.
+services:
+  database:
+    image: mongo:8
+    volumes: ["data:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  backend:
+    build: { context: ../.., dockerfile: infrastructure/docker/backend.Dockerfile }
+    env_file: ../../backend/.env
+    environment:
+      MONGO_URL: mongodb://database:27017
+      DB_NAME: ${DB_NAME:-tws_dev}
+      APP_ENV: ${APP_ENV:-development}
+    depends_on:
+      database: { condition: service_healthy }
+  frontend:
+    build: { context: ../.., dockerfile: infrastructure/docker/frontend.Dockerfile }
+    ports: ["3000:80"]
+    depends_on: [backend]
+volumes:
+  data:

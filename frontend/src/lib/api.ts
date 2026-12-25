@@ -44,6 +44,7 @@ async function request<T>(method: string, path: string, body?: JsonBody): Promis
   }
 
   if (res.status === 204) return undefined as T;
+  if (res.headers.get("Content-Type")?.startsWith("text/csv")) return (await res.text()) as T;
   return (await res.json()) as T;
 }
 
@@ -55,3 +56,5 @@ export const apiPut = <T>(path: string, body?: JsonBody) => request<T>("PUT", pa
 export const apiPatch = <T>(path: string, body?: JsonBody) =>
   request<T>("PATCH", path, body ?? null);
 export const apiDelete = <T>(path: string) => request<T>("DELETE", path);
+/** A file answered as text, such as a CSV download. */
+export const apiText = (path: string) => request<string>("GET", path);

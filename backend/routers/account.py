@@ -16,6 +16,7 @@ from clerk_auth import clerk_delete_user, require_user
 from lib.db import db
 from lib.notify import notify
 from lib.resplit import resplit
+from company.people import person_leaves
 from lib.seats import change_status, release
 from models.auth import AccountDeleted
 
@@ -44,6 +45,9 @@ async def delete_account(user: dict = Depends(require_user)):
         other = c["requester_id"] if c["host_id"] == uid else c["host_id"]
         await notify(other, "cancelled", "A traveller left TRAVEL WITH SHARE", "Your shared ride request with them was cancelled.", f"/requests/{c['id']}")
         cancelled += 1
+
+    if await db.employees.find_one({"user_id": uid, "status": "active"}, {"_id": 1}):
+        await person_leaves(uid)
 
     # 2. Cancel their open rides; anonymise names everywhere.
     await db.rides.update_many({"owner_id": uid, "status": {"$in": ["active", "full"]}}, {"$set": {"status": "cancelled", "updated_at": now}})
@@ -75,7 +79,7 @@ async def delete_account(user: dict = Depends(require_user)):
     clerk_id = doc.get("clerk_id") or (user.get("claims") or {}).get("sub")
     await db.users.update_one(
         {"user_id": uid},
-        {"$set": {"deleted_at": now, "name": None, "picture": None}, "$unset": {"email": "", "clerk_id": "", "admin_role": "", "staff_name": "", "is_admin": ""}},
+        {"$set": {"deleted_at": now, "name": None, "picture": None}, "$unset": {"email": "", "clerk_id": "", "admin_role": "", "staff_name": "", "work_paused_at": "", "is_admin": ""}},
         upsert=True,
     )
     login_removed = False

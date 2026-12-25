@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from clerk_auth import require_user
-from lib.admin import SUPPORT, tell_team
+from company.access import tell_who_can
 from lib.blocks import cancel_parcels_between
 from lib.busy import drop_auto_ride
 from lib.db import db
@@ -209,7 +209,7 @@ async def report(conn_id: str, body: Report, user: dict = Depends(require_user))
     await db.reports.insert_one({"reporter_id": uid, "reported_id": other_id, "reported_name": other_name,
                                  "connection_id": conn_id, "reason": reason, "blocked": body.block, "created_at": utcnow()})
     if reason:
-        await tell_team(SUPPORT, f"{other_name} was reported on a shared ride", reason, "/admin/reports")
+        await tell_who_can("support:view", f"{other_name} was reported on a shared ride", reason, "/admin/reports")
     if not body.block:
         return
     await block_user(uid, other_id, other_name)
