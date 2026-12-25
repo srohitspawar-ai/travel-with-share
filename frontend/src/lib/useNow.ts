@@ -4,7 +4,7 @@ import { splitGoods, useMyGoods } from "@/components/goods/MyGoods";
 import { rideState } from "@/components/RideTime";
 import { apiGet } from "@/lib/api";
 import { formatDeparture } from "@/lib/format";
-import { PARCEL_STATUS } from "@/lib/goods";
+import { PARCEL_STATUS, type ParcelSummary } from "@/lib/goods";
 import type { LiveConnection, Ride } from "@/lib/types";
 
 export interface NowItem {
@@ -16,13 +16,19 @@ export interface NowItem {
   answer?: boolean;
 }
 
+/** One rule for "waits for my answer", so Home, the menu numbers and Goods always agree. */
+export const rideAsksMe = (c: LiveConnection, me?: string) => c.status === "pending" && c.host_id === me;
+export const parcelAsksMe = (p: ParcelSummary) => p.status === "requested" && !p.mine;
+
+export const LIVE = { queryKey: ["connections", "live"], queryFn: () => apiGet<LiveConnection[]>("/connections/live") };
+
 const town = (label: string) => label.split(",")[0];
 const route = (from: string, to: string) => `${town(from)} → ${town(to)}`;
 
 /** Everything of mine that is going on, from rides and goods together. */
 export function useNow() {
   const me = useUser().user?.id;
-  const live = useQuery({ queryKey: ["connections", "live"], queryFn: () => apiGet<LiveConnection[]>("/connections/live"), refetchInterval: 15_000 });
+  const live = useQuery({ ...LIVE, refetchInterval: 15_000 });
   const rides = useQuery({ queryKey: ["rides", "mine"], queryFn: () => apiGet<Ride[]>("/rides/mine") });
   const goods = useMyGoods();
   const connections = live.data ?? [];
@@ -36,12 +42,12 @@ export function useNow() {
       const theirs = host ? c.from_ride : c.to_ride;
       const where = route(theirs.pickup_label, theirs.destination_label);
       if (c.status === "confirmed") return { id: c.id, to: `/requests/${c.id}`, title: `Your ride with ${other}`, text: rideState(c)?.text ?? where };
-      return host
+      return rideAsksMe(c, me)
         ? { id: c.id, to: "/requests", title: `${other} wants to join your ride`, text: "Tap to answer", answer: true }
-        : { id: c.id, to: `/requests/${c.id}`, title: `Waiting for ${other} to answer`, text: where };
+        : { id: c.id, to: `/requests/${c.id}`, title: c.status === "pending" ? `Waiting for ${other} to answer` : `Your ride with ${other}`, text: where };
     }),
     ...parcels.map((p): NowItem =>
-      !p.mine && p.status === "requested"
+      parcelAsksMe(p)
         ? { id: p.id, to: `/goods/parcels/${p.id}`, title: `${p.other_name} wants to send a parcel`, text: "Tap to answer", answer: true }
         : { id: p.id, to: `/goods/parcels/${p.id}`, title: `Parcel: ${p.what}`, text: PARCEL_STATUS[p.status] }),
     ...(rides.data ?? [])

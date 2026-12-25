@@ -8,7 +8,8 @@ import NotificationBell from "@/components/NotificationBell";
 import TruckTracker from "@/components/goods/TruckTracker";
 import { cn } from "@/lib/utils";
 import { APP_NAME } from "@/lib/format";
-import type { Connection } from "@/lib/types";
+import type { ParcelSummary } from "@/lib/goods";
+import { LIVE, parcelAsksMe, rideAsksMe } from "@/lib/useNow";
 
 const TABS = [
   { to: "/", label: "Home", icon: House, id: "home" },
@@ -18,21 +19,25 @@ const TABS = [
   { to: "/goods", label: "Goods", icon: Truck, id: "goods" },
 ];
 
-function RequestsDot() {
-  const { data, isError } = useQuery({
-    queryKey: ["connections", "all"],
-    queryFn: () => apiGet<Connection[]>("/connections?box=all"),
-    refetchInterval: 30_000,
-  });
-  if (isError || !data) return null;
-  // Items needing *my* action are counted via the cache in pages; here: any pending incoming / accepted.
-  const n = data.filter((c) => c.status === "pending" || c.status === "accepted").length;
+/** How many people wait for my answer behind this tab. */
+function Dot({ n, id }: { n: number; id: string }) {
   if (!n) return null;
   return (
-    <span data-testid="nav-requests-badge" className="absolute -top-1.5 left-3 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[10px] font-semibold leading-4 text-white">
+    <span data-testid={`nav-${id}-badge`} className="absolute -top-1.5 left-3 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[10px] font-semibold leading-4 text-white">
       {n}
     </span>
   );
+}
+
+function RequestsDot() {
+  const me = useUser().user?.id;
+  const { data } = useQuery({ ...LIVE, refetchInterval: 30_000 });
+  return <Dot id="requests" n={data?.filter((c) => rideAsksMe(c, me)).length ?? 0} />;
+}
+
+function GoodsDot() {
+  const { data } = useQuery({ queryKey: ["goods", "parcels"], queryFn: () => apiGet<ParcelSummary[]>("/goods/parcels"), refetchInterval: 30_000 });
+  return <Dot id="goods" n={data?.filter(parcelAsksMe).length ?? 0} />;
 }
 
 export function BrandMark() {
@@ -118,6 +123,7 @@ export default function AppShell() {
                 <span className="relative">
                   <Icon className="size-6" />
                   {id === "requests" && <RequestsDot />}
+                  {id === "goods" && <GoodsDot />}
                 </span>
                 {label}
               </NavLink>
