@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { AdminPage } from "@/components/AdminShell";
+import { AdminPage } from "@/company/Shell";
 import { Button } from "@/components/ui/button";
 import { CARD, type TripRow } from "@/lib/admin";
 import { apiGet } from "@/lib/api";
@@ -13,8 +13,8 @@ const PAGE = 30;
 
 function Pick<T extends string | boolean>({ value, options, onPick, id }: { value: T; options: [T, string][]; onPick: (v: T) => void; id: string }) {
   return (
-    <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-900 p-1 md:w-72">
-      {options.map(([v, label]) => <button key={label} type="button" data-testid={`${id}-${label.toLowerCase().replace(/ /g, "-")}`} aria-pressed={value === v} onClick={() => onPick(v)} className={cn("min-h-11 rounded-lg font-semibold", value === v ? "bg-sky-600 text-white" : "text-slate-300")}>{label}</button>)}
+    <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 md:w-72">
+      {options.map(([v, label]) => <button key={label} type="button" data-testid={`${id}-${label.toLowerCase().replace(/ /g, "-")}`} aria-pressed={value === v} onClick={() => onPick(v)} className={cn("min-h-11 rounded-lg font-semibold", value === v ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>{label}</button>)}
     </div>
   );
 }
@@ -31,34 +31,34 @@ function List() {
         <Pick id="trips" value={kind} options={[["rides", "Rides"], ["parcels", "Parcels"]]} onPick={(v) => { setKind(v); setPage(0); }} />
         <Pick id="trips" value={past} options={[[false, "Going on"], [true, "Past"]]} onPick={(v) => { setPast(v); setPage(0); }} />
       </div>
-      {q.isError && <p className="text-sm text-rose-300">{errorMessage(q.error, "Could not load")}</p>}
-      {q.data && <p data-testid="trips-total" className="text-sm text-slate-300">{total === 0 ? "None now." : `${total} in all`}</p>}
+      {q.isError && <p className="text-sm text-(--bad)">{errorMessage(q.error, "Could not load")}</p>}
+      {q.data && <p data-testid="trips-total" className="text-sm text-muted-foreground">{total === 0 ? "None now." : `${total} in all`}</p>}
       {total > 0 && (
-        <div className={cn(CARD, "divide-y divide-slate-800")}>
+        <div className={cn(CARD, "divide-y divide-border")}>
           {q.data!.items.map((t) => (
-            <Link key={t.id} to={`/admin/customers/${encodeURIComponent(t.user_id)}`} data-testid="trip-row" className="flex items-start justify-between gap-4 px-4 py-3 hover:bg-slate-900">
+            <Link key={t.id} to={`/admin/customers/${encodeURIComponent(t.user_id)}`} data-testid="trip-row" className="flex items-start justify-between gap-4 px-4 py-3 hover:bg-muted">
               <span className="min-w-0">
-                <b className="block break-words text-white">{t.from_place} to {t.to_place}</b>
-                <span className="block text-sm break-words text-slate-300">{t.what ? `${t.what}. ${t.who} sends, ${t.other} carries` : `${t.who}, ${t.seats} seats taken`}</span>
-                <span className="block text-sm text-slate-400">{formatDeparture(t.departure_at)}</span>
+                <b className="block break-words text-foreground">{t.from_place} to {t.to_place}</b>
+                <span className="block text-sm break-words text-muted-foreground">{t.what ? `${t.what}. ${t.who} sends, ${t.other} carries` : `${t.who}, ${t.seats} seats taken`}</span>
+                <span className="block text-sm text-muted-foreground">{formatDeparture(t.departure_at)}</span>
               </span>
-              <span className={cn("shrink-0 rounded-full px-3 py-1 text-sm font-semibold", ["cancelled", "declined"].includes(t.status) ? "bg-slate-700 text-slate-200" : "bg-sky-900 text-sky-100")}>{STATUS[t.status] ?? t.status}</span>
+              <span className={cn("shrink-0 rounded-full px-3 py-1 text-sm font-semibold", ["cancelled", "declined"].includes(t.status) ? "bg-muted text-muted-foreground" : "bg-accent text-accent-foreground")}>{STATUS[t.status] ?? t.status}</span>
             </Link>
           ))}
         </div>
       )}
       {total > PAGE && (
         <div className="flex items-center justify-between gap-3">
-          <Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)} className="h-11 border-slate-600">Back</Button>
-          <span className="text-sm text-slate-300">Page {page + 1} of {Math.ceil(total / PAGE)}</span>
-          <Button variant="outline" data-testid="trips-next" disabled={(page + 1) * PAGE >= total} onClick={() => setPage(page + 1)} className="h-11 border-slate-600">Next</Button>
+          <Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)} className="h-11 border-border">Back</Button>
+          <span className="text-sm text-muted-foreground">Page {page + 1} of {Math.ceil(total / PAGE)}</span>
+          <Button variant="outline" data-testid="trips-next" disabled={(page + 1) * PAGE >= total} onClick={() => setPage(page + 1)} className="h-11 border-border">Next</Button>
         </div>
       )}
-      <p className="text-sm text-slate-400">Only towns are shown, never a house address.</p>
+      <p className="text-sm text-muted-foreground">Only towns are shown, never a house address.</p>
     </>
   );
 }
 
 export default function Trips() {
-  return <AdminPage title="Rides and parcels" roles={["admin", "operations"]} testId="trips-page"><List /></AdminPage>;
+  return <AdminPage title="Rides and parcels" needs="rides:view" testId="trips-page"><List /></AdminPage>;
 }

@@ -19,7 +19,7 @@ from lib.passengers import passengers
 from lib.blocks import blocked_ids
 from lib.busy import PUBLISHED, own_ride, publish_block
 from lib.resplit import resplit
-from lib.admin import SUPPORT, tell_team
+from company.access import tell_who_can
 from lib.seats import change_status, release
 from lib.fare import calculate
 from lib.profiles import gender_of, rating_summaries, with_ratings
@@ -356,7 +356,7 @@ async def report_ride(ride_id: str, body: RideReport, user: dict = Depends(requi
         {"$set": {"reported_id": ride.owner_id, "reported_name": ride.owner_name, "reason": reason, "created_at": utcnow()}}, upsert=True)
     if saved.matched_count:
         return
-    await tell_team(SUPPORT, f"A ride by {ride.owner_name} was reported", reason, "/admin/reports")
+    await tell_who_can("support:view", f"A ride by {ride.owner_name} was reported", reason, "/admin/reports")
 
 
 def _ride_connections(ride_id: str, statuses: list[str]) -> dict:

@@ -1,0 +1,77 @@
+/* Company portal design tokens. They apply only while <html> has the class "portal" (set by Shell.tsx),
+   so the customer app keeps its own dark theme. Pages use the shared names: bg-card, text-foreground, border-border... */
+html.portal {
+  --background: #f7f8fa;
+  --foreground: #172033;
+  --card: #ffffff;
+  --card-foreground: #172033;
+  --popover: #ffffff;
+  --popover-foreground: #172033;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --secondary: #eef1f6;
+  --secondary-foreground: #172033;
+  --muted: #f0f2f6;
+  --muted-foreground: #5b6577;
+  --accent: #eaf1ff;
+  --accent-foreground: #1d4ed8;
+  --destructive: #dc2626;
+  --border: #e2e6ec;
+  --input: #cfd5df;
+  --ring: #2563eb;
+  --good: #15803d;
+  --warn: #b45309;
+  --bad: #b91c1c;
+  --chart: #2563eb;
+  --rail: #17365d;
+  --rail-text: #cbd8ea;
+  --rail-active: #2563eb;
+  --rail-line: #2b4a73;
+  --lift: 0 1px 2px rgb(23 32 51 / 0.06), 0 1px 3px rgb(23 32 51 / 0.04);
+  color-scheme: light;
+}
+
+html.portal.dark {
+  --background: #0c1322;
+  --foreground: #eef2f8;
+  --card: #141d30;
+  --card-foreground: #eef2f8;
+  --popover: #18233a;
+  --popover-foreground: #eef2f8;
+  --primary: #3b76f0;
+  --secondary: #1e2a42;
+  --secondary-foreground: #eef2f8;
+  --muted: #1a2540;
+  --muted-foreground: #a3b0c6;
+  --accent: #1c3057;
+  --accent-foreground: #a9c5ff;
+  --destructive: #f87171;
+  --border: #28344d;
+  --input: #3a4763;
+  --ring: #5b8ff5;
+  --good: #4ade80;
+  --warn: #fbbf24;
+  --bad: #fca5a5;
+  --chart: #5b8ff5;
+  --rail: #0a1424;
+  --rail-text: #b9c6dc;
+  --rail-active: #2563eb;
+  --rail-line: #22304a;
+  --lift: none;
+  color-scheme: dark;
+}
+
+/* Shared pieces (the alert bell, dialogs) are written for the dark app: give their greys light values here. */
+html.portal:not(.dark) {
+  --color-slate-200: #344054;
+  --color-slate-300: #475467;
+  --color-slate-400: #5b6577;
+  --color-slate-500: #667085;
+  --color-slate-700: #cfd5df;
+  --color-slate-800: #e2e6ec;
+  --color-sky-300: #1d4ed8;
+  --color-sky-400: #2563eb;
+}
+
+html.portal .rail :focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { html.portal * { transition: none !important; animation: none !important; } }

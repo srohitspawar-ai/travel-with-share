@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "@/lib/api";
 
-export type AdminRole = "owner" | "admin" | "support" | "checker" | "operations" | "hr";
-
 export interface AdminMe {
-  role: AdminRole | null;
+  role: string | null;
+  role_name: string;
+  paused: boolean;
+  permissions: string[];
   customers: number;
   reports: number;
   help: number;
@@ -46,7 +47,7 @@ export interface CustomerRow {
 
 export interface Customer extends CustomerRow {
   stop_reason: string | null;
-  role: AdminRole | null;
+  role: string | null;
   rides: number;
   parcels_sent: number;
   parcels_carried: number;
@@ -68,19 +69,12 @@ export interface HelpRow {
   replied_by: string | null;
 }
 
-export interface Member {
-  user_id: string;
-  name: string;
-  email: string | null;
-  role: AdminRole;
-  lead: boolean;
-}
-
 export interface Invite {
   token: string;
   name: string;
   email: string;
-  role: AdminRole;
+  role: string;
+  role_name: string;
   expires_at: string;
 }
 
@@ -118,20 +112,9 @@ export interface PhoneNumber {
   phone: string;
 }
 
-export const ROLES: Record<AdminRole, { title: string; text: string }> = {
-  owner: { title: "CEO", text: "Can do everything" },
-  admin: { title: "Admin", text: "Manages all teams and adds employees" },
-  support: { title: "Support", text: "Helps customers, can stop an account" },
-  checker: { title: "Checker", text: "Only checks truck documents" },
-  operations: { title: "Operations", text: "Watches rides, parcels and trucks" },
-  hr: { title: "HR", text: "Sees the list of employees" },
-};
-export const HELPERS: AdminRole[] = ["admin", "support"];
-export const LOOKERS: AdminRole[] = [...HELPERS, "operations"];
 export const REPORT_KIND = { ride: "Report about a ride", shared: "Report about a shared ride", parcel: "Report about a parcel" };
 export const DECISIONS = { close: "No problem", warn: "Warning sent", stop: "Account stopped" };
-export const CARD = "rounded-2xl border border-slate-800 bg-[#111827]";
+export const CARD = "rounded-xl border border-border bg-card";
 
 /** Role null for everyone outside the team. The server checks the role again on every admin request. */
 export const useAdminMe = (enabled = true) => useQuery({ queryKey: ["admin", "me"], queryFn: () => apiGet<AdminMe>("/admin/me"), refetchInterval: 60_000, retry: 1, enabled });
-export const may = (role: AdminRole | null | undefined, roles: AdminRole[]) => !!role && (role === "owner" || roles.includes(role));

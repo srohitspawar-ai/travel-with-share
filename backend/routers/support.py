@@ -8,7 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from clerk_auth import require_user
-from lib.admin import SUPPORT, name_of, tell_team
+from company.access import tell_who_can
+from lib.admin import name_of
 from lib.db import db
 from models.rides import as_utc, utcnow
 
@@ -42,5 +43,5 @@ async def ask(body: HelpCreate, user: dict = Depends(require_user)):
         raise HTTPException(status_code=409, detail="You already have 3 messages waiting. Please wait for our answer.")
     doc = {"id": str(uuid.uuid4()), "user_id": uid, "text": text, "status": "open", "created_at": utcnow()}
     await db.help_messages.insert_one(dict(doc))
-    await tell_team(SUPPORT, f"{await name_of(uid)} needs help", text, "/admin/help")
+    await tell_who_can("support:view", f"{await name_of(uid)} needs help", text, "/admin/help")
     return MyHelp(**doc)
