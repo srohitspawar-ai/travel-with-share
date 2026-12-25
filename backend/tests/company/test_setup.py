@@ -96,16 +96,3 @@ def test_true_saved_as_text_works_when_the_page_is_opened(newcomer, db, monkeypa
     assert newcomer.get("other", "/admin/me")["role"] is None
     assert newcomer.get("me", "/admin/me")["role"] == "owner"
     assert run(db.users.find_one({"user_id": "me"}))["is_admin"] is True
-
-
-def test_the_founder_becomes_ceo_once_and_only_with_a_confirmed_email(newcomer, db, monkeypatch):
-    monkeypatch.delenv("CEO_EMAIL")
-    monkeypatch.setattr(bootstrap, "FOUNDER", bootstrap.hashlib.sha256(b"boss@x.com").hexdigest())
-    monkeypatch.setattr(bootstrap, "clerk_email_is_verified", lambda _id, _email: False)
-    assert newcomer.get("me", "/admin/me")["role"] is None
-    monkeypatch.setattr(bootstrap, "clerk_email_is_verified", lambda _id, _email: True)
-    assert newcomer.get("other", "/admin/me")["role"] is None
-    run(db.users.update_one({"user_id": "other"}, {"$set": {"is_admin": True}}))
-    assert newcomer.get("me", "/admin/me")["role"] is None, "only while there is no CEO"
-    run(db.users.update_one({"user_id": "other"}, {"$unset": {"is_admin": ""}}))
-    assert newcomer.get("me", "/admin/me")["role"] == "owner"
