@@ -1,7 +1,8 @@
 """Who is on the admin team, what each may do, and the record of what they did.
 
-Owner (shown as "Super admin"): users.is_admin = true, set by hand in the database, never from the app.
-Admin, support and checker: users.admin_role, given by an invite link and taken away in the portal. Checked on every request."""
+Owner (shown as "CEO"): users.is_admin = true, set by hand in the database, never from the app.
+Everyone else: users.admin_role, given by an invite link and taken away in the portal. Checked on every request.
+users.staff_lead marks the lead of a team, for show only."""
 
 import re
 import uuid
@@ -14,8 +15,8 @@ from lib.db import db
 from lib.notify import notify
 from models.rides import utcnow
 
-OWNER, ADMIN, SUPPORT, CHECKER = "owner", "admin", "support", "checker"
-STAFF = (ADMIN, SUPPORT, CHECKER)
+OWNER, ADMIN, SUPPORT, CHECKER, OPERATIONS, HR = "owner", "admin", "support", "checker", "operations", "hr"
+STAFF = (ADMIN, SUPPORT, CHECKER, OPERATIONS, HR)
 
 
 def _role(doc: Optional[dict]) -> Optional[str]:

@@ -7,7 +7,7 @@ import { AdminPage } from "@/components/AdminShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { CARD, HELPERS, ROLES, type Customer, type CustomerRow, type PhoneNumber } from "@/lib/admin";
+import { CARD, HELPERS, LOOKERS, ROLES, may, useAdminMe, type Customer, type CustomerRow, type PhoneNumber } from "@/lib/admin";
 import { apiGet, apiPost } from "@/lib/api";
 import { errorMessage, formatDeparture } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -90,6 +90,7 @@ function Detail({ id }: { id: string }) {
     onError: fail,
   });
   const phones = useMutation({ mutationFn: () => apiPost<PhoneNumber[]>(`${base}/phones`), onError: fail });
+  const acts = may(useAdminMe().data?.role, HELPERS);
   const c = q.data;
   if (q.isError) return <p className="text-sm text-rose-300">{errorMessage(q.error, "Could not load this customer")}</p>;
   if (!c) return <div className="h-40 animate-pulse rounded-2xl bg-slate-900" />;
@@ -118,7 +119,7 @@ function Detail({ id }: { id: string }) {
             <Button data-testid="customer-save" disabled={act.isPending || note.trim().length < 3} onClick={() => act.mutate(action)} className={cn("h-12 w-full text-base text-white", action === "stop" ? "bg-rose-600 hover:bg-rose-500" : "bg-sky-600 hover:bg-sky-500")}>{action === "stop" ? "Yes, stop this account" : "Send"}</Button>
             <Button variant="outline" onClick={() => setAction(null)} className="h-12 w-full border-slate-600 text-base">Go back</Button>
           </section>
-        ) : (
+        ) : acts && (
           <div className="space-y-2">
             <Button data-testid="customer-message" onClick={() => setAction("message")} className="h-12 w-full bg-sky-600 text-base text-white hover:bg-sky-500"><MessageSquare className="size-5" /> Send a message</Button>
             {c.stopped ? <Button data-testid="customer-open" variant="outline" disabled={act.isPending} onClick={() => act.mutate("open")} className="h-12 w-full border-slate-600 text-base"><Undo2 className="size-5" /> Open this account again</Button>
@@ -127,7 +128,7 @@ function Detail({ id }: { id: string }) {
         )}
       </div>
       <div className="space-y-4">
-        <section className={cn(CARD, "space-y-3 p-4")}>
+        {acts && <section className={cn(CARD, "space-y-3 p-4")}>
           <h2 className="font-heading text-lg font-bold text-white">Problems</h2>
           {!c.problems.length && <p className="text-sm text-slate-300">No problems.</p>}
           {c.problems.map((p) => (
@@ -137,7 +138,7 @@ function Detail({ id }: { id: string }) {
               <span className="text-sm text-slate-400">{formatDeparture(p.created_at)}</span>
             </Link>
           ))}
-        </section>
+        </section>}
         <section className={cn(CARD, "space-y-3 p-4")}>
           <h2 className="font-heading text-lg font-bold text-white">Going on now</h2>
           {!c.going.length && <p className="text-sm text-slate-300">Nothing now.</p>}
@@ -151,5 +152,5 @@ function Detail({ id }: { id: string }) {
 
 export default function Customers() {
   const { id } = useParams();
-  return <AdminPage title={id ? "Customer" : "Customers"} roles={HELPERS} back={id ? { to: "/admin/customers", label: "Customers" } : undefined} testId="customers-page">{id ? <Detail key={id} id={id} /> : <List />}</AdminPage>;
+  return <AdminPage title={id ? "Customer" : "Customers"} roles={LOOKERS} back={id ? { to: "/admin/customers", label: "Customers" } : undefined} testId="customers-page">{id ? <Detail key={id} id={id} /> : <List />}</AdminPage>;
 }

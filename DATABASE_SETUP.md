@@ -22,7 +22,7 @@ backend start (`ensure_indexes`, idempotent). Documents are validated by the Pyd
 | `contact_offers` | `routers/connections.py` | `connection_id`, `user_id`, `name`, `phone` (null after withdrawal), `withdrawn_at` — numbers shown only when both consented | `connection_id+user_id` unique |
 | `ratings` | `models/profile.py` `Rating` | `connection_id`, `rater_id`, `ratee_id`, `stars`, `comment` | `ratee_id`; `connection_id+rater_id` unique |
 | `profiles` | `models/profile.py` `Profile` | `user_id`, `gender` (women-only rides) | `user_id` unique |
-| `users` | `lib/identity.py` | `user_id` (used everywhere), `is_admin` (owner, set by hand), `admin_role`, `stopped_at`, `email`, `name`, `picture`, `clerk_id`, `deleted_at` | `user_id` unique; `clerk_id`, `email` unique (partial) |
+| `users` | `lib/identity.py` | `user_id` (used everywhere), `is_admin` (owner, set by hand), `admin_role`, `staff_name`, `staff_lead`, `stopped_at`, `email`, `name`, `picture`, `clerk_id`, `deleted_at` | `user_id` unique; `clerk_id`, `email` unique (partial) |
 | `user_sessions` | `routers/auth_mobile.py` | phone sessions: `session_token`, `user_id`, `expires_at` | `session_token` unique; `user_id`; `expires_at` TTL |
 | `reports` | `routers/admin.py` | `reporter_id`, `reported_id`, `reason`, one of `ride_id` / `connection_id` / `parcel_id`; once decided `status` = closed, `decision`, `note`, `decided_by` | `created_at`; `reported_id` |
 | `help_messages` | `routers/support.py` | `user_id`, `text`, `status`, `reply`, `replied_by` | `status+created_at`; `user_id` |

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "@/lib/api";
 
-export type AdminRole = "owner" | "admin" | "support" | "checker";
+export type AdminRole = "owner" | "admin" | "support" | "checker" | "operations" | "hr";
 
 export interface AdminMe {
   role: AdminRole | null;
@@ -73,6 +73,7 @@ export interface Member {
   name: string;
   email: string | null;
   role: AdminRole;
+  lead: boolean;
 }
 
 export interface Invite {
@@ -83,18 +84,50 @@ export interface Invite {
   expires_at: string;
 }
 
+export interface Company {
+  customers: number;
+  new_customers: number;
+  rides_today: number;
+  rides_on_road: number;
+  parcels_today: number;
+  parcels_on_road: number;
+  trucks: number;
+  trucks_waiting: number;
+  late_reports: number;
+  help_waiting: number;
+  help_done: number;
+  reports_done: number;
+  documents_done: number;
+}
+
+export interface TripRow {
+  id: string;
+  who: string;
+  user_id: string;
+  other: string | null;
+  what: string | null;
+  from_place: string;
+  to_place: string;
+  departure_at: string;
+  status: string;
+  seats: string | null;
+}
+
 export interface PhoneNumber {
   name: string;
   phone: string;
 }
 
 export const ROLES: Record<AdminRole, { title: string; text: string }> = {
-  owner: { title: "Super admin", text: "Can do everything" },
-  admin: { title: "Admin", text: "Customers, reports, and adds support people" },
+  owner: { title: "CEO", text: "Can do everything" },
+  admin: { title: "Admin", text: "Manages all teams and adds employees" },
   support: { title: "Support", text: "Helps customers, can stop an account" },
   checker: { title: "Checker", text: "Only checks truck documents" },
+  operations: { title: "Operations", text: "Watches rides, parcels and trucks" },
+  hr: { title: "HR", text: "Sees the list of employees" },
 };
 export const HELPERS: AdminRole[] = ["admin", "support"];
+export const LOOKERS: AdminRole[] = [...HELPERS, "operations"];
 export const REPORT_KIND = { ride: "Report about a ride", shared: "Report about a shared ride", parcel: "Report about a parcel" };
 export const DECISIONS = { close: "No problem", warn: "Warning sent", stop: "Account stopped" };
 export const CARD = "rounded-2xl border border-slate-800 bg-[#111827]";

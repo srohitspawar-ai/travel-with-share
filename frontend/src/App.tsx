@@ -26,6 +26,7 @@ const GoodsParcel = lazy(() => import("@/pages/GoodsParcel"));
 const AdminHome = lazy(() => import("@/pages/admin/AdminHome"));
 const AdminShell = lazy(() => import("@/components/AdminShell"));
 const Customers = lazy(() => import("@/pages/admin/Customers"));
+const Trips = lazy(() => import("@/pages/admin/Trips"));
 const Help = lazy(() => import("@/pages/admin/Help"));
 const Join = lazy(() => import("@/pages/admin/Join"));
 const ContactSupport = lazy(() => import("@/pages/ContactSupport"));
@@ -46,6 +47,7 @@ export default function App() {
           <Route path="/admin" element={<AdminHome />} />
           <Route path="/admin/customers" element={<Customers />} />
           <Route path="/admin/customers/:id" element={<Customers />} />
+          <Route path="/admin/trips" element={<Trips />} />
           <Route path="/admin/help" element={<Help />} />
           <Route path="/admin/reports" element={<Reports />} />
           <Route path="/admin/reports/:id" element={<Reports />} />

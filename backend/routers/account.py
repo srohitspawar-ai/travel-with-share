@@ -75,7 +75,7 @@ async def delete_account(user: dict = Depends(require_user)):
     clerk_id = doc.get("clerk_id") or (user.get("claims") or {}).get("sub")
     await db.users.update_one(
         {"user_id": uid},
-        {"$set": {"deleted_at": now, "name": None, "picture": None}, "$unset": {"email": "", "clerk_id": "", "admin_role": "", "staff_name": "", "is_admin": ""}},
+        {"$set": {"deleted_at": now, "name": None, "picture": None}, "$unset": {"email": "", "clerk_id": "", "admin_role": "", "staff_name": "", "staff_lead": "", "is_admin": ""}},
         upsert=True,
     )
     login_removed = False

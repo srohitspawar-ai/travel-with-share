@@ -2,7 +2,7 @@
 
 import re
 import secrets
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
 from bson import ObjectId
@@ -12,9 +12,10 @@ from pydantic import BaseModel, EmailStr, Field
 from starlette.concurrency import run_in_threadpool
 
 from clerk_auth import clerk_primary_email, require_user
-from lib.admin import ADMIN, CHECKER, OWNER, STAFF, SUPPORT, log, name_of, only, role_of, staff_name, stop_account
+from lib.admin import ADMIN, CHECKER, HR, OPERATIONS, OWNER, STAFF, SUPPORT, log, name_of, only, role_of, staff_name, stop_account
 from lib.db import db
 from lib.notify import notify
+from lib.passengers import area
 from lib.profiles import rating_summaries
 from models.rides import as_utc, utcnow
 
@@ -26,8 +27,10 @@ OPEN = {**REAL, "status": {"$ne": "closed"}}
 CLOSED = {**REAL, "status": "closed"}
 
 
-Role = Literal["owner", "admin", "support", "checker"]
+Role = Literal["owner", "admin", "support", "checker", "operations", "hr"]
 HELPERS = (ADMIN, SUPPORT)  # besides the owner
+LOOKERS = (*HELPERS, OPERATIONS)  # may look at customers, not act on them
+INDIA = timezone(timedelta(hours=5, minutes=30))
 INVITE_DAYS = timedelta(days=7)
 PAGE = 30
 
@@ -79,12 +82,17 @@ class Member(BaseModel):
     name: str
     email: Optional[str] = None
     role: Role
+    lead: bool = False
+
+
+class Lead(BaseModel):
+    lead: bool
 
 
 class InviteCreate(BaseModel):
     name: str = Field(min_length=2, max_length=60)
     email: EmailStr
-    role: Literal["admin", "support", "checker"]
+    role: Literal["admin", "support", "checker", "operations", "hr"]
 
 
 class Invite(BaseModel):
@@ -107,6 +115,40 @@ class CustomerRow(BaseModel):
 class CustomerPage(BaseModel):
     total: int
     items: list[CustomerRow]
+
+
+class Company(BaseModel):
+    customers: int
+    new_customers: int
+    rides_today: int
+    rides_on_road: int
+    parcels_today: int
+    parcels_on_road: int
+    trucks: int
+    trucks_waiting: int
+    late_reports: int
+    help_waiting: int
+    help_done: int
+    reports_done: int
+    documents_done: int
+
+
+class Trip(BaseModel):
+    id: str
+    who: str
+    user_id: str
+    other: Optional[str] = None
+    what: Optional[str] = None
+    from_place: str
+    to_place: str
+    departure_at: datetime
+    status: str
+    seats: Optional[str] = None
+
+
+class TripPage(BaseModel):
+    total: int
+    items: list[Trip]
 
 
 class Going(BaseModel):
@@ -168,7 +210,7 @@ async def me(user: dict = Depends(require_user)):
     role = await role_of(user["user_id"])
     return AdminMe(
         role=role,
-        customers=await db.users.count_documents({"deleted_at": None}) if role in (OWNER, *HELPERS) else 0,
+        customers=await db.users.count_documents({"deleted_at": None}) if role in (OWNER, *LOOKERS) else 0,
         reports=await db.reports.count_documents(OPEN) if role in (OWNER, *HELPERS) else 0,
         help=await db.help_messages.count_documents({"status": "open"}) if role in (OWNER, *HELPERS) else 0,
         documents=await db.goods_carriers.count_documents({"status": "pending"}) if role in (OWNER, ADMIN, CHECKER) else 0,
@@ -278,6 +320,64 @@ async def decide(report_id: str, body: ReportDecision, user: dict = Depends(only
     await log(user["user_id"], f"{did} {name}{f': {note}' if note else ''}")
 
 
+# --- Company (CEO only) and the road ---
+def _town(label: str) -> str:
+    """The town, never someone's house address."""
+    return area(label) or "Point on the map"
+
+
+def _today() -> dict:
+    start = utcnow().astimezone(INDIA).replace(hour=0, minute=0, second=0, microsecond=0)
+    return {"$gte": start.astimezone(timezone.utc), "$lt": (start + timedelta(days=1)).astimezone(timezone.utc)}
+
+
+# A passenger's own search is saved as a ride too ("join"). That is not a published ride.
+PUBLISHED = {"participation": {"$ne": "join"}, "deleted_at": None}
+
+
+@router.get("/company", response_model=Company)
+async def company(_user: dict = Depends(only())):
+    now = utcnow()
+    week = now - timedelta(days=7)
+    today = _today()
+    return Company(
+        customers=await db.users.count_documents({"deleted_at": None}),
+        new_customers=await db.users.count_documents({"deleted_at": None, "created_at": {"$gte": week}}),
+        rides_today=await db.rides.count_documents({**PUBLISHED, "departure_at": today, "status": {"$ne": "cancelled"}}),
+        rides_on_road=await db.rides.count_documents({**PUBLISHED, "departure_at": {"$lte": now}, "status": {"$in": ["active", "full"]}}),
+        parcels_today=await db.parcels.count_documents({"departure_at": today, "status": {"$nin": ["cancelled", "declined"]}}),
+        parcels_on_road=await db.parcels.count_documents({"status": "picked"}),
+        trucks=await db.goods_carriers.count_documents({}),
+        trucks_waiting=await db.goods_carriers.count_documents({"status": "pending"}),
+        late_reports=await db.reports.count_documents({**OPEN, "created_at": {"$lt": now - timedelta(days=1)}}),
+        help_waiting=await db.help_messages.count_documents({"status": "open"}),
+        help_done=await db.help_messages.count_documents({"replied_at": {"$gte": week}}),
+        reports_done=await db.reports.count_documents({"decided_at": {"$gte": week}}),
+        documents_done=await db.admin_log.count_documents({"created_at": {"$gte": week}, "action": {"$regex": "^(Approved|Refused) the truck documents"}}),
+    )
+
+
+@router.get("/rides", response_model=TripPage)
+async def rides(past: bool = False, page: int = Query(default=0, ge=0, le=10_000), _user: dict = Depends(only(ADMIN, OPERATIONS))):
+    query = {**PUBLISHED, "status": {"$nin": ["active", "full"]} if past else {"$in": ["active", "full"]}}
+    fields = {"_id": 0, "id": 1, "owner_id": 1, "owner_name": 1, "pickup.label": 1, "destination.label": 1, "departure_at": 1, "status": 1, "seats_total": 1, "seats_available": 1}
+    docs = await db.rides.find(query, fields).sort("departure_at", -1 if past else 1).skip(page * PAGE).to_list(PAGE)
+    return TripPage(total=await db.rides.count_documents(query), items=[Trip(
+        id=d["id"], who=d["owner_name"], user_id=d["owner_id"], from_place=_town(d["pickup"]["label"]), to_place=_town(d["destination"]["label"]),
+        departure_at=as_utc(d["departure_at"]), status=d["status"], seats=f"{d['seats_total'] - d['seats_available']} of {d['seats_total']}") for d in docs])
+
+
+@router.get("/parcels", response_model=TripPage)
+async def parcels(past: bool = False, page: int = Query(default=0, ge=0, le=10_000), _user: dict = Depends(only(ADMIN, OPERATIONS))):
+    going = ["requested", "accepted", "picked"]
+    query = {"status": {"$nin": going} if past else {"$in": going}}
+    fields = {"_id": 0, "id": 1, "sender_id": 1, "sender_name": 1, "carrier_name": 1, "what": 1, "weight_kg": 1, "from_label": 1, "to_label": 1, "departure_at": 1, "status": 1}
+    docs = await db.parcels.find(query, fields).sort("departure_at", -1 if past else 1).skip(page * PAGE).to_list(PAGE)
+    return TripPage(total=await db.parcels.count_documents(query), items=[Trip(
+        id=d["id"], who=d["sender_name"], user_id=d["sender_id"], other=d["carrier_name"], what=f"{d['what']}, {d['weight_kg']:g} kg",
+        from_place=_town(d["from_label"]), to_place=_town(d["to_label"]), departure_at=as_utc(d["departure_at"]), status=d["status"]) for d in docs])
+
+
 # --- Customers ---
 async def _rows(docs: list[dict]) -> list[dict]:
     ids = [d["user_id"] for d in docs]
@@ -299,7 +399,7 @@ async def _find(q: str) -> dict:
 
 @router.get("/customers", response_model=CustomerPage)
 async def customers(q: str = Query(default="", max_length=80), show: Literal["all", "reported", "stopped"] = "all", page: int = Query(default=0, ge=0, le=10_000),
-                    _user: dict = Depends(only(*HELPERS))):
+                    _user: dict = Depends(only(*LOOKERS))):
     both: list[dict] = [{"deleted_at": None}]
     if q.strip():
         both.append(await _find(q.strip()))
@@ -327,25 +427,27 @@ async def _phones_of(user_id: str) -> list[PhoneNumber]:
 
 
 @router.get("/customers/{user_id}", response_model=Customer)
-async def customer(user_id: str, _user: dict = Depends(only(*HELPERS))):
+async def customer(user_id: str, user: dict = Depends(only(*LOOKERS))):
     """Everything support needs on one page. No chat, no address of a ride's passengers, no phone number."""
     d = await _customer(user_id)
-    going = [Going(kind="ride", text=f"{r['pickup']['label']} to {r['destination']['label']}", departure_at=as_utc(r["departure_at"]))
+    going = [Going(kind="ride", text=f"{_town(r['pickup']['label'])} to {_town(r['destination']['label'])}", departure_at=as_utc(r["departure_at"]))
              for r in await db.rides.find({"owner_id": user_id, "status": {"$in": ["active", "full"]}, "deleted_at": None}, {"_id": 0, "pickup": 1, "destination": 1, "departure_at": 1}).sort("departure_at", 1).to_list(10)]
     either = {"$or": [{"sender_id": user_id}, {"carrier_id": user_id}]}
-    going += [Going(kind="parcel", text=f"{p['what']}: {p['from_label']} to {p['to_label']}", departure_at=as_utc(p["departure_at"]))
+    going += [Going(kind="parcel", text=f"{p['what']}: {_town(p['from_label'])} to {_town(p['to_label'])}", departure_at=as_utc(p["departure_at"]))
               for p in await db.parcels.find({**either, "status": {"$in": ["requested", "accepted", "picked"]}}, {"_id": 0, "what": 1, "from_label": 1, "to_label": 1, "departure_at": 1}).to_list(10)]
     problems = [Problem(id=str(r["_id"]), kind="about" if r["reported_id"] == user_id else "sent", text=r["reason"], created_at=as_utc(r["created_at"]), closed=r.get("status") == "closed")
                 for r in await db.reports.find({**REAL, "$or": [{"reported_id": user_id}, {"reporter_id": user_id}]}).sort("created_at", -1).to_list(20)]
     problems += [Problem(id=h["id"], kind="help", text=h["text"], created_at=as_utc(h["created_at"]), closed=h["status"] == "closed")
                  for h in await db.help_messages.find({"user_id": user_id}, {"_id": 0}).sort("created_at", -1).to_list(20)]
+    if user["role"] == OPERATIONS:  # reports and help messages are not their work
+        problems = []
     rating = (await rating_summaries([user_id])).get(user_id)
     carrier = await db.goods_carriers.find_one({"user_id": user_id}, {"_id": 0, "status": 1}) or {}
     return Customer(
         **(await _rows([d]))[0], stop_reason=d.get("stop_reason"), role=await role_of(user_id), documents=carrier.get("status"),
         rides=await db.rides.count_documents({"owner_id": user_id, "participation": {"$ne": "join"}}),
         parcels_sent=await db.parcels.count_documents({"sender_id": user_id}), parcels_carried=await db.parcels.count_documents({"carrier_id": user_id, "status": "delivered"}),
-        rating=rating[0] if rating else None, rating_count=rating[1] if rating else 0, has_phone=bool(await _phones_of(user_id)),
+        rating=rating[0] if rating else None, rating_count=rating[1] if rating else 0, has_phone=user["role"] != OPERATIONS and bool(await _phones_of(user_id)),
         going=going, problems=sorted(problems, key=lambda x: (x.closed, -x.created_at.timestamp())),
     )
 
@@ -404,15 +506,16 @@ async def answer(message_id: str, body: Reply, user: dict = Depends(only(*HELPER
 # --- Team ---
 def _may_manage(user: dict, role: str) -> None:
     if role == ADMIN and user["role"] != OWNER:
-        raise HTTPException(status_code=403, detail="Only the super admin can add or remove an admin")
+        raise HTTPException(status_code=403, detail="Only the CEO can add or remove an admin")
 
 
 @router.get("/team", response_model=list[Member])
-async def team(_user: dict = Depends(only(ADMIN))):
+async def team(_user: dict = Depends(only(ADMIN, HR))):
     docs = await db.users.find({"$or": [{"is_admin": True}, {"admin_role": {"$in": list(STAFF)}}], "deleted_at": None}, {"_id": 0}).to_list(100)
-    rows = [Member(user_id=d["user_id"], name=d.get("staff_name") or await name_of(d["user_id"]), email=d.get("email"), role=OWNER if d.get("is_admin") is True else d["admin_role"]) for d in docs]
+    rows = [Member(user_id=d["user_id"], name=d.get("staff_name") or await name_of(d["user_id"]), email=d.get("email"), role=OWNER if d.get("is_admin") is True else d["admin_role"],
+                   lead=bool(d.get("staff_lead"))) for d in docs]
     order = [OWNER, *STAFF]
-    return sorted(rows, key=lambda m: (order.index(m.role), m.name.lower()))
+    return sorted(rows, key=lambda m: (order.index(m.role), not m.lead, m.name.lower()))
 
 
 @router.delete("/team/{user_id}", status_code=204)
@@ -422,8 +525,20 @@ async def remove_member(user_id: str, user: dict = Depends(only(ADMIN))):
         raise HTTPException(status_code=404, detail="This person is not on the team")
     _may_manage(user, d["admin_role"])
     who = await staff_name(user_id)
-    await db.users.update_one({"user_id": user_id}, {"$unset": {"admin_role": "", "staff_name": ""}})
+    await db.users.update_one({"user_id": user_id}, {"$unset": {"admin_role": "", "staff_name": "", "staff_lead": ""}})
     await log(user["user_id"], f"Removed {who} from the team")
+
+
+@router.post("/team/{user_id}/lead", status_code=204)
+async def set_lead(user_id: str, body: Lead, user: dict = Depends(only(ADMIN))):
+    """One lead per team, shown above the others. It gives no extra rights."""
+    d = await db.users.find_one({"user_id": user_id, "admin_role": {"$in": [r for r in STAFF if r != ADMIN]}, "is_admin": {"$ne": True}}, {"_id": 0, "admin_role": 1})
+    if not d:
+        raise HTTPException(status_code=404, detail="This person is not in a team")
+    await db.users.update_many({"admin_role": d["admin_role"], "staff_lead": True}, {"$unset": {"staff_lead": ""}})
+    if body.lead:
+        await db.users.update_one({"user_id": user_id}, {"$set": {"staff_lead": True}})
+    await log(user["user_id"], f"{'Made' if body.lead else 'Removed'} {await staff_name(user_id)} {'the' if body.lead else 'as'} {d['admin_role']} lead")
 
 
 @router.get("/invites", response_model=list[Invite])
@@ -472,7 +587,7 @@ async def join(token: str, user: dict = Depends(require_user)):
     if (email or "").lower() != d["email"]:
         raise HTTPException(status_code=403, detail="This link is for another email. Sign out, then sign in with the email your admin used.")
     if await role_of(uid) == OWNER:
-        raise HTTPException(status_code=409, detail="You are the super admin already")
+        raise HTTPException(status_code=409, detail="You are the CEO already")
     if not (await db.admin_invites.delete_one({"token": token})).deleted_count:
         raise HTTPException(status_code=404, detail="This link was used already")
     await db.users.update_one({"user_id": uid}, {"$set": {"admin_role": d["role"], "staff_name": d["name"]}})
