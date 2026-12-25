@@ -60,6 +60,7 @@ async def delete_account(user: dict = Depends(require_user)):
     await db.parcels.update_many({"sender_id": uid}, {"$set": {"sender_name": DELETED, "sender_phone": "", "receiver_name": "-", "receiver_phone": ""}})
     await db.parcels.update_many({"carrier_id": uid}, {"$set": {"carrier_name": DELETED}})
     await db.trip_shares.delete_many({"user_id": uid})
+    await db.help_messages.delete_many({"user_id": uid})
     await db.web_push.delete_many({"user_id": uid})
     await db.blocks.delete_many({"$or": [{"user_id": uid}, {"blocked_id": uid}]})
     await db.profiles.update_one({"user_id": uid}, {"$set": {"photo_url": None}})
@@ -74,7 +75,7 @@ async def delete_account(user: dict = Depends(require_user)):
     clerk_id = doc.get("clerk_id") or (user.get("claims") or {}).get("sub")
     await db.users.update_one(
         {"user_id": uid},
-        {"$set": {"deleted_at": now, "name": None, "picture": None}, "$unset": {"email": "", "clerk_id": ""}},
+        {"$set": {"deleted_at": now, "name": None, "picture": None}, "$unset": {"email": "", "clerk_id": "", "admin_role": "", "staff_name": "", "is_admin": ""}},
         upsert=True,
     )
     login_removed = False
