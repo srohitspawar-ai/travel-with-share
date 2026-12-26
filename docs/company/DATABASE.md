@@ -10,6 +10,11 @@ MongoDB. Indexes are in `backend/lib/db.py` and are made when the server starts.
 | `teams` | a team in a department | `id`, `department_id`, `name` (unique in the department), `lead_id` |
 | `roles` | a role the CEO made or changed | `id`, `name`, `description`, `department_id`, `level` 1 to 9, `scope`, `permissions`, `active`. Usual roles that were never changed come from `company/catalog.py` |
 | `access_overrides` | one rule for one person | `id`, `user_id` + `permission` (unique together), `effect` allow / deny, `reason`, `expires_at` (null = no end), `given_by` |
+| `company_settings` | the office rules (`_id` = `office`) | `start`, `end`, `grace_min`, `days_off` (0 = Monday), `holidays`, `leave_types`, `started_on` (attendance counts from here) |
+| `attendance` | one person on one day | `user_id` + `day` (unique together), `times` (in and out), `open`, `corrected` |
+| `work_requests` | a request (leave, correction, other) | `id`, `kind`, `user_id`, `title`, `data`, `facts`, `dates`, `key` (unique, stops a double send), `status`, `steps` (copy), `at`, `slots`, `yes`, `answered`, `due_at`, `round`, `v`, `history` |
+| `approval_steps` | steps the CEO changed for one kind | `kind` (unique), `steps`. Usual ones are in `company/approvals.py` |
+| `approval_away` | who answers while a person is away | `user_id` (unique), `to`, `first`, `last` |
 | `admin_invites` | an unused login link | `token`, `email`, `name`, `role`, `allow` and `deny` (permissions that differ from the role), `expires_at` (removed by itself) |
 | `admin_log` | one action | `actor`, `action`, `area` ("access"), `about` (employee), `created_at` |
 | `migrations` | a finished migration | `_id` (file name), `status`, `finished_at` |

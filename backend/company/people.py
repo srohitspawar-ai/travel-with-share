@@ -43,6 +43,9 @@ async def owner_id() -> Optional[str]:
 
 async def person_leaves(user_id: str) -> None:
     """Keeps the record for history; the people under them move up to their manager."""
+    from company.approvals import person_left  # local: approvals imports this file
+
+    await person_left(user_id)
     e = await db.employees.find_one({"user_id": user_id}, {"_id": 0, "manager_id": 1}) or {}
     await db.employees.update_many({"manager_id": user_id}, {"$set": {"manager_id": e.get("manager_id") or await owner_id()}})
     await db.departments.update_many({"head_id": user_id}, {"$set": {"head_id": None}})

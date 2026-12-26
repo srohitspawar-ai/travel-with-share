@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { BadgeCheck, Car, ChevronRight, Flag, KeyRound, LifeBuoy, Package, Truck, UserPlus, Users, UsersRound, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Car, CheckCheck, ChevronRight, Flag, KeyRound, LifeBuoy, Package, Truck, UserPlus, Users, UsersRound, type LucideIcon } from "lucide-react";
+import { CheckCard, RequestLine, useNow } from "@/company/work/parts";
+import { days, useLeave, useRequests } from "@/company/work";
 import { SCOPES, useMe, useNumbers, type LogRow, type Me } from "@/company/api";
 import { pagesFor } from "@/company/nav";
 import { Avatar, Badge, Bars, Card, CardHead, Columns, Failed, Loading, PageHead, Stat } from "@/company/ui";
@@ -55,14 +57,28 @@ function PeopleNumbers({ me }: { me: Me }) {
   );
 }
 
+/** An employee's day: check in, days of leave left, and what they asked for. */
+function MyDay() {
+  const left = useLeave().data, mine = useRequests("mine").data;
+  const now = useNow();
+  const paid = left?.filter((t) => t.left !== null) ?? [];
+  return (
+    <div data-testid="my-day" className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+      <CheckCard />
+      <Card className="p-5"><h2 className="font-heading text-base font-bold">Leave left this year</h2><b className="mt-3 block font-heading text-3xl font-extrabold">{left ? days(paid.reduce((n, t) => n + (t.left ?? 0), 0)) : "…"}</b><p className="text-sm text-muted-foreground">{paid.map((t) => `${t.name} ${t.left}`).join(", ")}</p><Link to="/admin/leave" className="mt-4 flex h-12 items-center justify-center rounded-lg border border-border font-semibold hover:bg-muted">Ask for leave</Link></Card>
+      <Card><CardHead title="My requests"><Link to="/admin/approvals/list/mine" className="text-sm font-semibold text-primary">See all</Link></CardHead><div className="divide-y divide-border border-t border-border">{mine?.slice(0, 3).map((r) => <RequestLine key={r.id} r={r} now={now} />)}{mine?.length === 0 && <p className="px-5 py-6 text-center text-muted-foreground">Nothing sent yet.</p>}</div></Card>
+    </div>
+  );
+}
+
 function Waiting({ me }: { me: AdminMe }) {
-  const rows: [string, string, string, LucideIcon, number][] = [
+  const rows: [string | null, string, string, LucideIcon, number][] = [
+    [null, "/admin/approvals", "Requests waiting for you", CheckCheck, me.approvals],
     ["support:view", "/admin/help", "Customers waiting for help", LifeBuoy, me.help],
     ["support:view", "/admin/reports", "Reports to decide", Flag, me.reports],
     ["truck_documents:view", "/admin/documents", "Truck documents to check", BadgeCheck, me.documents],
   ];
-  const mine = rows.filter(([p]) => has(me, p));
-  if (!mine.length) return null;
+  const mine = rows.filter(([p]) => !p || has(me, p));
   return (
     <Card><CardHead title="Waiting for an answer" />
       <ul className="divide-y divide-border border-t border-border">{mine.map(([, to, text, Icon, n]) => <li key={to}><Link to={to} data-testid={`wait-${to.split("/").pop()}`} className="flex min-h-13 items-center gap-3 px-5 hover:bg-muted"><Icon className={cn("size-5 shrink-0", n ? "text-(--warn)" : "text-muted-foreground")} /><span className="flex-1">{text}</span><b className="tabular-nums">{n}</b><ChevronRight className="size-4 text-muted-foreground" /></Link></li>)}</ul>
@@ -104,6 +120,7 @@ export default function Dashboard() {
   return (
     <div className="space-y-5" data-testid="admin-page">
       <PageHead title={me.name === "No name yet" ? "Welcome" : `Welcome, ${me.name.split(" ")[0]}`} text={today}>{me.name === "No name yet" && access.role === "owner" && <Link to={`/admin/people/${encodeURIComponent(me.user_id)}`} data-testid="add-name" className="inline-flex min-h-10 items-center rounded-lg bg-primary px-4 font-semibold text-primary-foreground">Add your name</Link>}</PageHead>
+      {access.role !== "owner" && <MyDay />}
       {has(access, "dashboard:view") && <CompanyNumbers />}
       {has(access, "employees:view") && <PeopleNumbers me={me} />}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">

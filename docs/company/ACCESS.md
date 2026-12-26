@@ -10,6 +10,15 @@ What a person can do = **their role** + **special access given to them** − **w
 - **While adding a person**, the CEO can change any switch of the role for that person only. The rules are saved before the role, so blocked access is never open. Only the CEO can replace or cancel such a link.
 - **Pause**: the person loses the portal at once. The record stays.
 
+## Approvals
+
+- Everyone can check in, ask for leave, send requests and answer what waits for them. No permission is needed for that.
+- Usual steps: the manager; for leave of 3 days or more also HR. The CEO changes them in Approvals > Approval steps.
+- Nobody can answer their own request. If the right person does not exist, the CEO is asked. The CEO's own requests need nobody.
+- A step can ask several people (all, or any one), only sometimes (days or amount), and sends late requests to the next manager or the CEO. This is checked when somebody opens the portal, because the server has no timer.
+- A request keeps the steps it was sent with. An answer given on an old page is refused.
+- The kind of leave and the reason are seen only by the person, those who answer, and people allowed to see all requests.
+
 ## First CEO
 
 Sign in to the app once with your email, then do one of these:

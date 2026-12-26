@@ -15,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from clerk_auth import clerk_primary_email, require_user
 from company.access import NOT_ON_TEAM, OWNER, access_of, can, check_grant, check_level, role_doc, role_of
 from company.bootstrap import claim_ceo
+from company.approvals import tidy, waiting_query
 from company.catalog import PERMISSIONS, said, with_view
 from company.models import LogRow
 from company.people import ensure_employee, person_leaves
@@ -47,6 +48,7 @@ class AdminMe(BaseModel):
     reports: int = 0
     help: int = 0
     documents: int = 0
+    approvals: int = 0  # requests waiting for this person's answer
     permissions: list[str] = []
 
 
@@ -207,12 +209,14 @@ async def me(user: dict = Depends(require_user)):
         return AdminMe(paused=bool(role))
     await db.users.update_one({"user_id": user["user_id"], "$or": [{"last_seen_at": None}, {"last_seen_at": {"$lt": utcnow() - timedelta(minutes=5)}}]}, {"$set": {"last_seen_at": utcnow()}})
     may = access.permissions
+    await tidy()
     return AdminMe(
         role=access.role, role_name=access.role_name, permissions=sorted(may),
         customers=await db.users.count_documents(NOT_ON_TEAM) if "customers:view" in may else 0,
         reports=await db.reports.count_documents(OPEN) if "support:view" in may else 0,
         help=await db.help_messages.count_documents({"status": "open"}) if "support:view" in may else 0,
         documents=await db.goods_carriers.count_documents({"status": "pending"}) if "truck_documents:view" in may else 0,
+        approvals=await db.work_requests.count_documents(await waiting_query(user["user_id"])),
     )
 
 
