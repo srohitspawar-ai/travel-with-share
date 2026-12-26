@@ -88,12 +88,11 @@ export default function FoodNear({ places, icon, color }: { places?: HelpPlace[]
         );
       })}
       {found.length > show && <button type="button" data-testid="food-more" onClick={() => setShow(show + PAGE)} className="min-h-12 w-full rounded-xl border border-slate-600 font-semibold text-white hover:border-slate-400">Show more</button>}
-      {!!places?.length && !found.length && <p data-testid="food-none" className="rounded-2xl border border-slate-800 bg-[#111827] p-4 text-sm text-slate-200">Nothing like this on our map near you. Try the buttons below.</p>}
+      {!!places?.length && !found.length && <p data-testid="food-none" className="rounded-2xl border border-slate-800 bg-[#111827] p-4 text-sm text-slate-200">Nothing like this on our map near you. Try Google Maps below.</p>}
       <section className="space-y-2 pt-2">
         <h2 className="font-heading text-lg font-bold text-white">Find more</h2>
         <p className="text-sm text-slate-300">With photos and menu. Opens outside our app.</p>
         <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(google)}`} target="_blank" rel="noreferrer" data-testid="food-google" className={OUT}><span className="shrink-0">Google Maps</span><span className="flex min-w-0 items-center gap-2 text-sm font-normal text-slate-300"><span className="truncate">{google}</span><ExternalLink className="size-4 shrink-0" /></span></a>
-        {[["Zomato", "https://www.zomato.com/"], ["Swiggy", "https://www.swiggy.com/"]].map(([name, url]) => <a key={name} href={url} target="_blank" rel="noreferrer" data-testid={`food-${name.toLowerCase()}`} className={OUT}>{name}<ExternalLink className="size-4 shrink-0 text-slate-300" /></a>)}
       </section>
       <p className="text-sm text-slate-400">Veg and non-veg come from the map or the name of the place. If it matters to you, ask there before you eat.</p>
     </div>
