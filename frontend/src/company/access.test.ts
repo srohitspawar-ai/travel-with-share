@@ -3,22 +3,36 @@ import { flip } from "@/company/access/Matrix";
 import { changes } from "@/company/access/PersonAccess";
 import { insert, missing, move } from "@/company/pages/ApprovalSteps";
 import { days, dueText, moveMonth, worked, type Day, type Step } from "@/company/work";
+import { dayWord, kindText } from "@/company/projects";
 import { allowed, PAGES, pagesFor } from "@/company/nav";
 
 const ids = (permissions: string[], role?: string) => pagesFor(permissions, role).map((p) => p.id);
 
 describe("the menu", () => {
   it("shows everyone their own work, and nothing else without permissions", () => {
-    expect(ids([], "employee")).toEqual(["home", "attendance", "leave", "approvals"]);
+    expect(ids([], "employee")).toEqual(["home", "attendance", "leave", "tasks", "projects", "approvals"]);
   });
   it("follows the permissions, not the role name", () => {
-    expect(ids(["customers:view", "support:view"], "whatever")).toEqual(["home", "attendance", "leave", "approvals", "customers", "help", "reports", "stars"]);
+    expect(ids(["customers:view", "support:view"], "whatever")).toEqual(["home", "attendance", "leave", "tasks", "projects", "approvals", "customers", "help", "reports", "stars"]);
   });
   it("gives access management to the CEO only", () => {
     const everything = PAGES.map((p) => p.needs).filter((n): n is string => !!n && n !== "ceo");
     expect(ids(everything, "cofounder")).not.toContain("access");
     expect(ids(everything, "owner")).toContain("access");
     expect(allowed("ceo", ["ceo"], "admin")).toBe(false);
+  });
+});
+
+describe("task days", () => {
+  it("uses easy words, and the year only for another year far away", () => {
+    expect(dayWord("2026-12-26", "2026-12-26")).toBe("Today");
+    expect(dayWord("2026-12-27", "2026-12-26")).toBe("Tomorrow");
+    expect(dayWord("2027-01-05", "2026-12-26")).toBe("5 Jan");
+    expect(dayWord("2028-01-05", "2026-12-26")).toBe("5 Jan 2028");
+  });
+  it("says the priority only when it is not the usual one", () => {
+    expect(kindText({ kind: "bug", priority: "high" })).toBe("Bug, high");
+    expect(kindText({ kind: "feature", priority: "normal" })).toBe("Feature");
   });
 });
 

@@ -8,9 +8,9 @@ A feature is marked done only when it has a page, a server route, a permission c
 |---|---|---|
 | 1 | Design system (light and dark), layout, role-based menu, search. CEO bootstrap, invites, employees, departments, teams, reporting lines. Access management: roles, permission table, special and temporary access, pause, preview, history. Migrations, sample data, tests, Docker files | Done |
 | 2 | Approval engine and visual step builder, approval center, leave, attendance (check-in, check-out), corrections, holidays, own requests, phone menu | Done, waiting for a test with the real login |
-| 3 | Projects, tasks, bugs, developer / tester / manager dashboards | Next |
+| 3 | Projects with a board, list, bugs and people; own tasks; messages and history on a task; phone menu | Done, waiting for a test with the real login |
 | 4 | Recruitment, employee documents, performance, announcements | Planned |
-| 5 | Marketing, sales, expenses, reports and exports | Planned |
+| 5 | Marketing, sales, expenses, reports and exports | Sales leads, campaigns and expenses are next |
 | 6 | Payroll, payslips and bank details, encrypted, with their own permissions | Planned. The CEO agreed to store salaries. Needs a secret key on the server |
 | 7 | Company screens in the Expo app: home, attendance, tasks, approvals, profile | Planned, after the APIs they use |
 

@@ -2,7 +2,8 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { BadgeCheck, Car, CheckCheck, ChevronRight, Flag, KeyRound, LifeBuoy, Package, Truck, UserPlus, Users, UsersRound, type LucideIcon } from "lucide-react";
 import { CheckCard, RequestLine, useNow } from "@/company/work/parts";
-import { days, useLeave, useRequests } from "@/company/work";
+import { count, useTasks } from "@/company/projects";
+import { days, todayIndia, useLeave, useRequests } from "@/company/work";
 import { SCOPES, useMe, useNumbers, type LogRow, type Me } from "@/company/api";
 import { pagesFor } from "@/company/nav";
 import { Avatar, Badge, Bars, Card, CardHead, Columns, Failed, Loading, PageHead, Stat } from "@/company/ui";
@@ -57,14 +58,25 @@ function PeopleNumbers({ me }: { me: Me }) {
   );
 }
 
-/** An employee's day: check in, days of leave left, and what they asked for. */
+function MyTasks() {
+  const list = useTasks("mine").data?.filter((t) => t.status !== "done");
+  const now = list?.filter((t) => t.due && t.due <= todayIndia()).length ?? 0;
+  return (
+    <Card data-testid="my-tasks" className="p-5"><h2 className="font-heading text-base font-bold">My tasks</h2><b className="mt-3 block font-heading text-3xl font-extrabold">{list ? list.length : "…"}</b>
+      <p className={cn("text-sm", now ? "font-semibold text-(--warn)" : "text-muted-foreground")}>{now ? `${count(now, "is", "are")} for today` : "Nothing for today"}</p>
+      <Link to="/admin/tasks" className="mt-4 flex h-12 items-center justify-center rounded-lg border border-border font-semibold hover:bg-muted">See my tasks</Link></Card>
+  );
+}
+
+/** An employee's day: check in, tasks, days of leave left, and what they asked for. */
 function MyDay() {
   const left = useLeave().data, mine = useRequests("mine").data;
   const now = useNow();
   const paid = left?.filter((t) => t.left !== null) ?? [];
   return (
-    <div data-testid="my-day" className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+    <div data-testid="my-day" className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
       <CheckCard />
+      <MyTasks />
       <Card className="p-5"><h2 className="font-heading text-base font-bold">Leave left this year</h2><b className="mt-3 block font-heading text-3xl font-extrabold">{left ? days(paid.reduce((n, t) => n + (t.left ?? 0), 0)) : "…"}</b><p className="text-sm text-muted-foreground">{paid.map((t) => `${t.name} ${t.left}`).join(", ")}</p><Link to="/admin/leave" className="mt-4 flex h-12 items-center justify-center rounded-lg border border-border font-semibold hover:bg-muted">Ask for leave</Link></Card>
       <Card><CardHead title="My requests"><Link to="/admin/approvals/list/mine" className="text-sm font-semibold text-primary">See all</Link></CardHead><div className="divide-y divide-border border-t border-border">{mine?.slice(0, 3).map((r) => <RequestLine key={r.id} r={r} now={now} />)}{mine?.length === 0 && <p className="px-5 py-6 text-center text-muted-foreground">Nothing sent yet.</p>}</div></Card>
     </div>

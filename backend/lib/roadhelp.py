@@ -26,6 +26,7 @@ KINDS = {
 }
 # Look close by first: in a city the wide circle holds thousands of places. On a highway the wide one is needed.
 NEAR_KM, FAR_KM = 5, 30
+MAX_KM = 50
 ENOUGH = 5
 MAX_RESULTS = 20
 MAX_FOOD = 200  # searched and filtered on the phone, so it needs more than it shows
@@ -50,7 +51,8 @@ def phone(tags: dict) -> str | None:
     return None
 
 
-def parse(kind: str, lat: float, lng: float, elements: list[dict]) -> list[dict]:
+def parse(kind: str, lat: float, lng: float, elements: list[dict], most: int | None = None) -> list[dict]:
+    most = most or (MAX_FOOD if kind == "food" else MAX_RESULTS)
     found = []
     for e in elements:
         tags = e.get("tags") or {}
@@ -75,38 +77,42 @@ def parse(kind: str, lat: float, lng: float, elements: list[dict]) -> list[dict]
             tags = e.get("tags") or {}
             place |= {"id": place_id(e), "veg": veg_label(tags), "foods": foods(tags)}
         out.append(place)
-        if len(out) == (MAX_FOOD if kind == "food" else MAX_RESULTS):
+        if len(out) == most:
             break
     return out
 
 
-async def _osm(kind: str, lat: float, lng: float, km: int) -> list[dict] | None:
+async def _osm(kind: str, lat: float, lng: float, km: int, most: int) -> list[dict] | None:
     try:
         res = await _client.post(OVERPASS_URL, data={"data": query(kind, lat, lng, km)})
         data = res.json() if res.status_code == 200 else {}
         if "elements" in data and not data.get("remark"):
-            return parse(kind, lat, lng, data["elements"])
+            return parse(kind, lat, lng, data["elements"], most)
         logger.warning("Overpass failed (%s)", res.status_code)
     except (httpx.HTTPError, ValueError) as exc:
         logger.warning("Overpass failed: %s", type(exc).__name__)
     return None
 
 
-async def help_places(kind: str, lat: float, lng: float) -> list[dict]:
-    key = f"{kind}:{lat:.3f}:{lng:.3f}"
+async def help_places(kind: str, lat: float, lng: float, km: int | None = None) -> list[dict]:
+    """`km` is the distance the person typed. Without it (older pages) the search widens by itself."""
+    key = f"{kind}:{lat:.3f}:{lng:.3f}:{km}"
     if key in _cache:
         return _cache[key]
-    out = await _osm(kind, lat, lng, NEAR_KM)
-    if out is not None and len(out) < ENOUGH:
-        out = await _osm(kind, lat, lng, FAR_KM) or out
+    most = MAX_FOOD if kind == "food" or km else MAX_RESULTS
+    first, far, enough = (NEAR_KM, FAR_KM, ENOUGH) if km is None else (NEAR_KM if km > 2 * NEAR_KM else km, km, most)
+    out, complete = await _osm(kind, lat, lng, first, most), True
+    if out is not None and len(out) < enough and first < far:
+        wide = await _osm(kind, lat, lng, far, most)
+        out, complete = (out, False) if wide is None else (wide, True)
     if not out and geoapify.enabled():
         try:
-            out = parse(kind, lat, lng, await geoapify.places(KINDS[kind][2], lat, lng, FAR_KM, 100 if kind == "food" else MAX_RESULTS))
+            out = parse(kind, lat, lng, await geoapify.places(KINDS[kind][2], lat, lng, far, 100 if kind == "food" else MAX_RESULTS), most)
         except (geoapify.GeoapifyError, httpx.HTTPError, ValueError, KeyError) as exc:
             logger.warning("Geoapify places failed: %s", type(exc).__name__)
     if out is None:
         raise NearbyError("Search is busy, please try again")
-    if out:
+    if out and complete:
         if len(_cache) >= MAX_CACHED:
             _cache.clear()
         _cache[key] = out

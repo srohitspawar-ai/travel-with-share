@@ -1,5 +1,5 @@
 /** The menu. A page shows only to people whose access includes `needs`; the server checks the same thing again. */
-import { BadgeCheck, Building2, CalendarCheck, CalendarDays, Car, CheckCheck, Flag, History, KeyRound, LayoutDashboard, LifeBuoy, Users, UsersRound, Star, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Building2, CalendarCheck, CalendarDays, Car, CheckCheck, Flag, FolderKanban, History, KeyRound, LayoutDashboard, LifeBuoy, ListTodo, Users, UsersRound, Star, type LucideIcon } from "lucide-react";
 import type { AdminMe } from "@/lib/admin";
 
 export interface Page { to: string; id: string; title: string; group: "Overview" | "My work" | "People" | "Customers" | "Control"; icon: LucideIcon; needs?: string; count?: (me: AdminMe) => number }
@@ -8,6 +8,8 @@ export const PAGES: Page[] = [
   { to: "/admin", id: "home", title: "Dashboard", group: "Overview", icon: LayoutDashboard },
   { to: "/admin/attendance", id: "attendance", title: "Attendance", group: "My work", icon: CalendarCheck },
   { to: "/admin/leave", id: "leave", title: "Leave", group: "My work", icon: CalendarDays },
+  { to: "/admin/tasks", id: "tasks", title: "Tasks", group: "My work", icon: ListTodo, count: (m) => m.tasks ?? 0 },
+  { to: "/admin/projects", id: "projects", title: "Projects", group: "My work", icon: FolderKanban },
   { to: "/admin/approvals", id: "approvals", title: "Approvals", group: "My work", icon: CheckCheck, count: (m) => m.approvals },
   { to: "/admin/people", id: "people", title: "Employees", group: "People", icon: UsersRound, needs: "employees:view" },
   { to: "/admin/departments", id: "departments", title: "Departments", group: "People", icon: Building2, needs: "departments:view" },

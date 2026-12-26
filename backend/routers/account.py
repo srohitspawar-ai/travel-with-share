@@ -17,6 +17,7 @@ from lib.db import db
 from lib.notify import notify
 from lib.resplit import resplit
 from company.people import person_leaves
+from company.projects import forget_person
 from lib.seats import change_status, release
 from models.auth import AccountDeleted
 
@@ -48,6 +49,7 @@ async def delete_account(user: dict = Depends(require_user)):
 
     if await db.employees.find_one({"user_id": uid, "status": "active"}, {"_id": 1}):
         await person_leaves(uid)
+    await forget_person(uid)
     # Work days stay counted for the company, without the reasons the person wrote.
     await db.work_requests.update_many({"user_id": uid}, {"$set": {"data.reason": "(removed)", "history": []}})
 

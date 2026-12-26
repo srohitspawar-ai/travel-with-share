@@ -49,6 +49,12 @@ const LeaveDays = lazy(() => leave().then((m) => ({ default: m.LeaveDays })));
 const approvals = () => import("@/company/pages/Approvals");
 const Approvals = lazy(() => approvals().then((m) => ({ default: m.Approvals })));
 const RequestPage = lazy(() => approvals().then((m) => ({ default: m.RequestPage })));
+const projects = () => import("@/company/pages/Projects");
+const Projects = lazy(() => projects().then((m) => ({ default: m.Projects })));
+const ProjectPage = lazy(() => projects().then((m) => ({ default: m.ProjectPage })));
+const tasks = () => import("@/company/pages/Tasks");
+const Tasks = lazy(() => tasks().then((m) => ({ default: m.Tasks })));
+const TaskPage = lazy(() => tasks().then((m) => ({ default: m.TaskPage })));
 const ApprovalSteps = lazy(() => import("@/company/pages/ApprovalSteps"));
 const access = () => import("@/company/access/Users");
 const Users = lazy(() => access().then((m) => ({ default: m.Users })));
@@ -88,6 +94,12 @@ export default function App() {
           <Route path="/admin/approvals/steps" element={<ApprovalSteps />} />
           <Route path="/admin/approvals/steps/:kind" element={<ApprovalSteps />} />
           <Route path="/admin/approvals/:id" element={<RequestPage />} />
+          <Route path="/admin/tasks" element={<Tasks key="mine" tab="mine" />} />
+          <Route path="/admin/tasks/given" element={<Tasks key="given" tab="given" />} />
+          <Route path="/admin/tasks/:id" element={<TaskPage />} />
+          <Route path="/admin/projects" element={<Projects />} />
+          <Route path="/admin/projects/:id" element={<ProjectPage />} />
+          <Route path="/admin/projects/:id/:tab" element={<ProjectPage />} />
           <Route path="/admin/access" element={<Users />} />
           <Route path="/admin/access/users/:id" element={<UserAccess />} />
           <Route path="/admin/access/roles" element={<Roles />} />

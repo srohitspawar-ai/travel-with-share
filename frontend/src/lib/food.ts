@@ -54,7 +54,7 @@ export function matchesFood(place: { name: string; foods?: string }, typed: stri
   return !!group?.words.some((w) => has(text, w));
 }
 
-export function googleFood(typed: string, choice: VegChoice): string {
+export function googleFood(typed: string, choice: VegChoice, near = "me"): string {
   const kind = choice === "veg" ? "veg" : choice === "non" ? "non veg" : "";
-  return [kind, typed.trim() || "restaurant", "near me"].filter(Boolean).join(" ");
+  return [kind, typed.trim() || "restaurant", `near ${near}`].filter(Boolean).join(" ");
 }

@@ -36,11 +36,12 @@ const KINDS: Record<HelpKind, [filter: string, noName: string]> = {
   food: ['["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]', "Restaurant"],
   police: ['["amenity"="police"]', "Police station"],
 };
-const NEAR_KM = 5;
+/** The usual distance, and how far to look by itself when nothing is that close. */
+export const USUAL_KM = 5;
 const FAR_KM = 30;
-const ENOUGH = 5;
-const MAX_RESULTS = 20;
-const MAX_FOOD = 200;
+export const MAX_KM = 50;
+/** The most places in one list. The page shows them a few at a time. */
+export const MOST = 200;
 /** How long our server may take before the phone starts its own search beside it. */
 const SERVER_MS = 5_000;
 
@@ -66,7 +67,7 @@ export function parseHelp(kind: HelpKind, lat: number, lng: number, elements: El
     .sort((a, b) => a.away - b.away);
   const out: HelpPlace[] = [];
   for (const { away, ...p } of found) {
-    if (out.length === (kind === "food" ? MAX_FOOD : MAX_RESULTS)) break;
+    if (out.length === MOST) break;
     const twin = out.find((o) => o.name.toLowerCase() === p.name.toLowerCase() && km(o.lat, o.lng, p.lat, p.lng) < 0.2);
     if (!twin) out.push({ ...p, distance_km: Math.round(away * 10) / 10 });
     else if (twin.id && p.id && p.id < twin.id) twin.id = p.id;
@@ -89,9 +90,11 @@ async function osm(kind: HelpKind, lat: number, lng: number, radius: number): Pr
   throw new Error("Search is busy");
 }
 
-async function direct(kind: HelpKind, lat: number, lng: number) {
-  const near = await osm(kind, lat, lng, NEAR_KM);
-  return near.length >= ENOUGH ? near : osm(kind, lat, lng, FAR_KM).catch(() => near);
+/** A wide circle in a city holds thousands of places, so look close by first. */
+async function direct(kind: HelpKind, lat: number, lng: number, radius: number) {
+  if (radius <= 2 * USUAL_KM) return osm(kind, lat, lng, radius);
+  const near = await osm(kind, lat, lng, USUAL_KM);
+  return near.length >= MOST ? near : osm(kind, lat, lng, radius).catch(() => near);
 }
 
 class Empty extends Error {}
@@ -100,11 +103,11 @@ const orEmpty = (list: HelpPlace[]) => {
   return list;
 };
 
-export async function findHelp(kind: HelpKind, lat: number, lng: number): Promise<HelpPlace[]> {
-  const server = apiGet<HelpPlace[]>(`/geo/help?kind=${kind}&lat=${lat}&lng=${lng}`).then(orEmpty);
+async function within(kind: HelpKind, lat: number, lng: number, radius: number): Promise<HelpPlace[]> {
+  const server = apiGet<HelpPlace[]>(`/geo/help?kind=${kind}&lat=${lat}&lng=${lng}&km=${radius}`).then((list) => orEmpty(list.filter((p) => p.distance_km <= radius)));
   const slow = new Promise<"slow">((resolve) => setTimeout(() => resolve("slow"), SERVER_MS));
   // The phone joins in when the server fails, finds nothing, or takes too long. The first list with places wins.
-  const own = Promise.race([server.then(() => "ok" as const, () => "failed" as const), slow]).then((r) => (r === "ok" ? server : direct(kind, lat, lng).then(orEmpty)));
+  const own = Promise.race([server.then(() => "ok" as const, () => "failed" as const), slow]).then((r) => (r === "ok" ? server : direct(kind, lat, lng, radius).then(orEmpty)));
   try {
     return await Promise.any([server, own]);
   } catch (e) {
@@ -112,3 +115,19 @@ export async function findHelp(kind: HelpKind, lat: number, lng: number): Promis
     throw new Error("Search is busy");
   }
 }
+
+export interface Found { places: HelpPlace[]; km: number }
+
+/** `typed` is the distance the person chose. Without it, an empty answer close by widens by itself: on a highway help may be far. */
+export async function findHelp(kind: HelpKind, lat: number, lng: number, typed: number | null): Promise<Found> {
+  const places = await within(kind, lat, lng, typed ?? USUAL_KM);
+  if (places.length || typed) return { places, km: typed ?? USUAL_KM };
+  const far = await within(kind, lat, lng, FAR_KM);
+  return { places: far, km: FAR_KM };
+}
+
+/** What was typed in the km box, as a distance that can be searched. */
+export const toKm = (text: string) => (/^\d+$/.test(text) && Number(text) > 0 ? Math.min(MAX_KM, Number(text)) : null);
+export const widerThan = (km: number) => [10, 25, MAX_KM].find((n) => n > km) ?? null;
+/** "12 places within 8 km of Kharadi" */
+export const countText = (n: number, km: number, place?: string) => `${n >= MOST ? `The nearest ${n}` : n} ${n === 1 ? "place" : "places"} within ${km} km${place ? ` of ${place}` : ""}`;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import cases from "@/lib/food_labels.json";
 import { fits, googleFood, matchesFood, vegLabel } from "@/lib/food";
-import { parseHelp } from "@/lib/roadHelp";
+import { countText, parseHelp, toKm, widerThan } from "@/lib/roadHelp";
 
 describe("veg or non-veg", () => {
   for (const { tags, veg } of cases) it(`${JSON.stringify(tags)} is ${veg}`, () => expect(vegLabel(tags as Record<string, string>)).toBe(veg));
@@ -29,6 +29,7 @@ describe("food search", () => {
   it("tells Google what was chosen", () => {
     expect(googleFood("", "all")).toBe("restaurant near me");
     expect(googleFood("Biryani", "non")).toBe("non veg Biryani near me");
+    expect(googleFood("", "veg", "Kharadi, Pune")).toBe("veg restaurant near Kharadi, Pune");
   });
 });
 
@@ -42,5 +43,15 @@ describe("places", () => {
   it("adds veg only for food", () => {
     expect(parseHelp("food", 18.52, 73.85, [at(1, 18.52, "node", { name: "Sai Pure Veg" })])[0].veg).toBe("pure");
     expect(parseHelp("petrol", 18.52, 73.85, [at(1, 18.52)])[0]).not.toHaveProperty("veg");
+  });
+});
+
+describe("how far", () => {
+  it("reads the km box", () => expect(["8", "0", "", "50", "51", "999"].map(toKm)).toEqual([8, null, null, 50, 50, 50]));
+  it("offers the next bigger distance", () => expect([widerThan(5), widerThan(10), widerThan(30), widerThan(50)]).toEqual([10, 25, 50, null]));
+  it("says how many", () => {
+    expect(countText(1, 5)).toBe("1 place within 5 km");
+    expect(countText(12, 8, "Kharadi")).toBe("12 places within 8 km of Kharadi");
+    expect(countText(200, 50)).toBe("The nearest 200 places within 50 km");
   });
 });

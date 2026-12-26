@@ -30,3 +30,10 @@ Sign in to the app once with your email, then do one of these:
 ## Co-founder
 
 Employees > Add employee > role Co-Founder > send the link. Then Access management > Roles > Co-Founder to choose what they can do.
+
+## Projects and tasks
+
+- Everyone has a Tasks page. A task without a project can be given to yourself or to people you can see.
+- The people in a project see all of it, add tasks and bugs, and move them. Its leader also changes the project and any task.
+- `projects:view` opens every project; `projects:manage` makes projects and changes any of them. Somebody outside gets "not found".
+- When a person leaves, their open project tasks have nobody, their other tasks and the projects they led go to their manager.

@@ -1,13 +1,15 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, BedDouble, ExternalLink, Fuel, Hospital, Loader2, MapPin, Phone, Shield, Utensils, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BedDouble, ExternalLink, Fuel, Hospital, Loader2, Phone, Shield, Utensils, Wrench, type LucideIcon } from "lucide-react";
 import FoodNear from "@/components/FoodNear";
+import NearPlace, { type Near } from "@/components/NearPlace";
 import PlaceCard, { ACTION } from "@/components/PlaceCard";
 import { Button } from "@/components/ui/button";
 import { apiGet } from "@/lib/api";
 import { isRough, roughText } from "@/lib/fix";
-import { findHelp, type HelpKind } from "@/lib/roadHelp";
+import { countText, findHelp, USUAL_KM, widerThan, type HelpKind } from "@/lib/roadHelp";
+import { useDebounced } from "@/lib/useDebounced";
 import { rememberSpot } from "@/lib/whereAmI";
 import { cn } from "@/lib/utils";
 import type { PlaceResult } from "@/lib/types";
@@ -64,44 +66,73 @@ function whereNow(): Promise<{ lat: number; lng: number; accuracy: number }> {
   });
 }
 
+const PAGE = 20;
+
 export function RoadHelpList() {
   const { kind } = useParams();
   const k = KINDS.find((x) => x.kind === kind);
-  const here = useQuery({ queryKey: ["help-here"], queryFn: whereNow, retry: false, staleTime: 60_000, gcTime: 60_000, refetchOnWindowFocus: false });
-  const at = here.data;
+  const [near, setNear] = useState<Near | null>(null);
+  const [km, setKm] = useState<number | null>(null); // null: nobody changed it
+  const [show, setShow] = useState(PAGE);
+  const asked = useDebounced(km, 700);
+  const here = useQuery({ queryKey: ["help-here"], queryFn: whereNow, retry: false, staleTime: 60_000, gcTime: 60_000, refetchOnWindowFocus: false, enabled: !near });
+  const mine = near ? undefined : here.data;
   useEffect(() => {
-    if (at) rememberSpot(at);
-  }, [at]);
+    if (mine) rememberSpot(mine);
+  }, [mine]);
+  const at = near ?? mine;
   const spot = at && `${at.lat.toFixed(4)},${at.lng.toFixed(4)}`;
-  const places = useQuery({ queryKey: ["help", kind, spot], queryFn: () => findHelp(k!.kind, at!.lat, at!.lng), enabled: !!k && !!at, retry: false, staleTime: 300_000 });
-  const area = useQuery({ queryKey: ["help-area", spot], queryFn: () => apiGet<PlaceResult>(`/geo/reverse?lat=${at!.lat}&lng=${at!.lng}`), enabled: !!at, retry: false, staleTime: 300_000 });
+  const search = useQuery({ queryKey: ["help", kind, spot, asked], queryFn: () => findHelp(k!.kind, at!.lat, at!.lng, asked), enabled: !!k && !!at, retry: false, staleTime: 300_000 });
+  const area = useQuery({ queryKey: ["help-area", spot], queryFn: () => apiGet<PlaceResult>(`/geo/reverse?lat=${at!.lat}&lng=${at!.lng}`), enabled: !!mine, retry: false, staleTime: 300_000 });
   if (!k) return <Navigate to="/help" replace />;
   const Icon = k.icon;
-  const looking = here.isFetching || places.isFetching;
-  const google = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${k.title} near me`)}`;
-  const near = area.data && area.data.name !== "Pinned location" ? area.data.name : null;
-  const again = () => (here.isError ? here.refetch() : places.refetch());
+  const noPlace = !near && here.isError && !here.isFetching;
+  const locating = !near && here.isFetching;
+  const looking = locating || search.isFetching || km !== asked;
+  const places = looking || noPlace ? undefined : search.data?.places;
+  const shownKm = km ?? search.data?.km ?? USUAL_KM;
+  const wider = widerThan(shownKm);
+  const full = near ? near.label.split(", ").slice(0, 3).join(", ") : undefined;
+  const google = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${k.title} near ${full ?? "me"}`)}`;
+  const me = mine && area.data && area.data.name !== "Pinned location" ? area.data.name : null;
+  const again = () => (noPlace ? here.refetch() : search.refetch());
+  const change = <T,>(set: (v: T) => void) => (v: T) => { set(v); setShow(PAGE); };
+  // "Use my location" after it failed is a new try.
+  const chooseNear = change((n: Near | null) => { setNear(n); if (!n && here.isError) void here.refetch(); });
+  const chooseKm = change(setKm);
 
   return (
     <div className="space-y-4" data-testid="help-list-page">
       <Link to="/help" className={BACK}><ArrowLeft className="size-4" /> Help on the road</Link>
-      <h1 className="font-heading text-2xl font-extrabold text-white">{k.list}</h1>
+      <h1 data-testid="help-title" className="font-heading text-2xl font-extrabold break-words text-white">{near ? k.list.replace("near you", `near ${near.name}`) : k.list}</h1>
       {kind === "hospital" && <a href="tel:112" data-testid="help-list-112" className={cn(ACTION, "bg-rose-600 hover:bg-rose-500")}><Phone className="size-5" /> Someone hurt? Call 112</a>}
-      {at && !here.isFetching && <p className="flex items-center gap-2 text-sm text-slate-300"><MapPin className="size-4 shrink-0 text-sky-400" /> {near ? `Near ${near}, nearest first` : "Nearest first"}</p>}
-      {at && isRough(at.accuracy) && <p data-testid="help-rough" className="text-sm text-amber-200">Your location is {roughText(at.accuracy)}.</p>}
+      <NearPlace near={near} me={me} km={shownKm} onNear={chooseNear} onKm={chooseKm} />
+      {mine && isRough(mine.accuracy) && <p data-testid="help-rough" className="text-sm text-amber-200">Your location is {roughText(mine.accuracy)}.</p>}
 
-      {looking && !places.data && <p data-testid="help-looking" className="flex items-center gap-2 text-base text-white"><Loader2 className="size-5 animate-spin text-sky-400" /> {here.isFetching ? "Finding where you are…" : "Searching near you…"}</p>}
-      {!looking && (here.isError || places.isError) && (
+      {looking && <p data-testid="help-looking" className="flex items-center gap-2 text-base text-white"><Loader2 className="size-5 animate-spin text-sky-400" /> {locating ? "Finding where you are…" : near ? `Searching near ${near.name}…` : "Searching near you…"}</p>}
+      {!looking && (noPlace || search.isError) && (
         <div data-testid="help-error" className="space-y-3 rounded-2xl border border-amber-500/50 bg-amber-500/10 p-4">
-          <p className="text-sm text-amber-100">{here.isError ? "We cannot see where you are. Turn on location and allow it for this website, then try again." : "The search did not work. Check your internet and try again."}</p>
+          <p className="text-sm text-amber-100">{noPlace ? "We cannot see where you are. Turn on location and allow it for this website, or tap Change and type a place." : "The search did not work. Check your internet and try again."}</p>
           <Button data-testid="help-again" onClick={() => void again()} className="h-12 w-full bg-sky-600 text-base text-white hover:bg-sky-500">Try again</Button>
         </div>
       )}
-      {places.data?.length === 0 && !looking && <p data-testid="help-none" className="rounded-2xl border border-slate-800 bg-[#111827] p-4 text-sm text-slate-200">Our map has none within 30 km. Google Maps may know more.</p>}
+      {places?.length === 0 && (
+        <div data-testid="help-none" className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+          <p className="text-sm text-slate-200">Our map has none within {shownKm} km. Google Maps may know more.</p>
+          {wider && <Button data-testid="help-wider" onClick={() => chooseKm(wider)} className="h-12 w-full bg-sky-600 text-base text-white hover:bg-sky-500">Look within {wider} km</Button>}
+        </div>
+      )}
+      {!!places?.length && km === null && shownKm > USUAL_KM && <p data-testid="help-widened" className="text-sm text-amber-200">None within {USUAL_KM} km, so we looked further.</p>}
 
-      {kind === "food" ? !looking && !here.isError && <FoodNear places={places.data} icon={<Icon className="size-6" />} color={k.color} /> : places.data?.map((p, i) => <PlaceCard key={`${p.lat},${p.lng}`} place={p} index={i} icon={<Icon className="size-6" />} color={k.color} />)}
-      {(kind !== "food" || here.isError) && <a href={google} target="_blank" rel="noreferrer" data-testid="help-google" className={cn(ACTION, "border border-slate-600 bg-slate-800 hover:border-slate-400")}><ExternalLink className="size-5" /> Search in Google Maps</a>}
-      {!!places.data?.length && <p className="text-sm text-slate-400">A place may be closed or may have moved. Call first when there is a number. Places from OpenStreetMap.</p>}
+      {kind === "food" ? !noPlace && <FoodNear places={places} km={shownKm} near={near?.name} full={full} icon={<Icon className="size-6" />} color={k.color} /> : (
+        <>
+          {!!places?.length && <p data-testid="help-count" className="text-sm text-slate-300">{countText(places.length, shownKm, near?.name)}</p>}
+          {places?.slice(0, show).map((p, i) => <PlaceCard key={`${p.lat},${p.lng}`} place={p} from={near?.name} index={i} icon={<Icon className="size-6" />} color={k.color} />)}
+          {!!places && places.length > show && <button type="button" data-testid="help-more" onClick={() => setShow(show + PAGE)} className="min-h-12 w-full rounded-xl border border-slate-600 font-semibold text-white hover:border-slate-400">Show more</button>}
+        </>
+      )}
+      {(kind !== "food" || noPlace) && <a href={google} target="_blank" rel="noreferrer" data-testid="help-google" className={cn(ACTION, "border border-slate-600 bg-slate-800 hover:border-slate-400")}><ExternalLink className="size-5" /> Search in Google Maps</a>}
+      {!!places?.length && <p className="text-sm text-slate-400">A place may be closed or may have moved. Call first when there is a number. Places from OpenStreetMap.</p>}
     </div>
   );
 }

@@ -30,6 +30,7 @@ ACTIONS = [
     ("DELETE", "/company/holidays/2027-01-26", None, "attendance:manage"), ("PUT", "/company/leave/types", {"types": [{"name": "Casual", "days": 5}]}, "leave:manage"),
     ("PUT", "/company/approval-steps/leave", {"steps": [{"approvers": [{"who": "ceo"}]}]}, "approvals:manage"), ("DELETE", "/company/approval-steps/leave", None, "approvals:manage"),
     ("POST", "/company/approval-steps/leave/try", {"steps": [{"approvers": [{"who": "ceo"}]}], "user_id": "worker"}, "approvals:manage"),
+    ("POST", "/company/projects", {"name": "New app", "lead_id": "worker"}, "projects:manage"), ("DELETE", "/company/projects/shared", None, "projects:manage"),
     ("POST", "/company/access/roles", ROLE, "ceo"), ("PUT", "/company/access/roles/support", ROLE, "ceo"), ("DELETE", "/company/access/roles/support", None, "ceo"),
     ("POST", "/company/access/users/worker/overrides", RULE, "ceo"), ("DELETE", "/company/access/overrides/x", None, "ceo"), ("POST", "/company/access/users/worker/reset", None, "ceo"),
     ("PUT", "/company/access/users/worker/departments", {"department_ids": []}, "ceo"), ("POST", "/company/access/users/worker/pause", {"reason": "abc"}, "ceo"), ("POST", "/company/access/users/worker/resume", None, "ceo"),
@@ -136,7 +137,7 @@ def test_temporary_access_ends_by_itself(api, db):
 def test_pausing_works_at_once(api):
     assert api("ceo", "POST", "/company/access/users/support/pause", {"reason": "On notice"}).status_code == 204
     assert api("support", "GET", "/admin/help").status_code == 403 and api("support", "GET", "/company/me").status_code == 403
-    assert api.get("support", "/admin/me") | {"permissions": []} == {"role": None, "role_name": "", "paused": True, "customers": 0, "reports": 0, "help": 0, "documents": 0, "approvals": 0, "permissions": []}
+    assert api.get("support", "/admin/me") | {"permissions": []} == {"role": None, "role_name": "", "paused": True, "customers": 0, "reports": 0, "help": 0, "documents": 0, "tasks": 0, "approvals": 0, "permissions": []}
     assert next(u for u in api.get("ceo", "/company/access/users") if u["user_id"] == "support")["paused"]
     assert api("ceo", "POST", "/company/access/users/support/pause", {"reason": "again"}).status_code == 409
     assert api("ceo", "POST", "/company/access/users/support/resume").status_code == 204 and api("support", "GET", "/admin/help").status_code == 200

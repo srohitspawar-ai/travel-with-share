@@ -18,7 +18,9 @@ MongoDB. Indexes are in `backend/lib/db.py` and are made when the server starts.
 | `admin_invites` | an unused login link | `token`, `email`, `name`, `role`, `allow` and `deny` (permissions that differ from the role), `expires_at` (removed by itself) |
 | `admin_log` | one action | `actor`, `action`, `area` ("access"), `about` (employee), `created_at` |
 | `migrations` | a finished migration | `_id` (file name), `status`, `finished_at` |
-| `counters` | the next employee number | `_id`, `n` |
+| `projects` | a project | `id`, `name`, `about`, `lead_id`, `member_ids`, `due`, `finished` |
+| `work_tasks` | a task or a bug | `id`, `number`, `title`, `details`, `kind`, `priority`, `status`, `project_id`, `person_id`, `created_by`, `due`, `done_at`, `history` (people by id, not by name) |
+| `counters` | the next employee number and task number | `_id`, `n` |
 
 ```
 users 1--1 employees *--1 departments 1--* teams

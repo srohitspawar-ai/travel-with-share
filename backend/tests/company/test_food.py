@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from lib import roadhelp
 from lib.food import veg_label
 from lib.roadhelp import parse
 from tests.company.conftest import run
@@ -72,3 +73,34 @@ def test_stars_go_with_the_account(api, db, monkeypatch):
     give(api, "customer")
     assert api("customer", "POST", "/me/delete-account").status_code == 200
     assert run(db.food_stars.count_documents({})) == 0
+
+
+def test_the_typed_distance_is_the_distance_searched(monkeypatch):
+    asked = []
+
+    class Reply:
+        status_code = 200
+
+        def __init__(self, n):
+            self.n = n
+
+        def json(self):
+            return {"elements": [{"type": "node", "id": i, "lat": 18.52 + i / 5000, "lon": 73.85, "tags": {"name": f"Hotel {i}"}} for i in range(self.n)]}
+
+    async def post(_url, data):
+        asked.append(data["data"].split("around:")[1].split(",")[0])
+        return Reply(30)
+
+    monkeypatch.setattr(roadhelp._client, "post", post)
+    monkeypatch.setattr(roadhelp, "_cache", {})
+    assert len(run(roadhelp.help_places("hotel", 18.52, 73.85, 8))) == 30 and asked == ["8000"]
+    run(roadhelp.help_places("hotel", 18.52, 73.85, 8))
+    assert len(asked) == 1, "kept"
+    run(roadhelp.help_places("hotel", 18.52, 73.85, 25))
+    assert asked[1:] == ["5000", "25000"], "close by first"
+    assert len(run(roadhelp.help_places("hotel", 18.52, 73.85))) == 20 and asked[3:] == ["5000"], "older pages work as before"
+
+
+def test_distance_limits(api):
+    for km in (0, 51, "x"):
+        assert api("customer", "GET", f"/geo/help?kind=hotel&lat=18.5&lng=73.8&km={km}").status_code == 422
