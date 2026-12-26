@@ -7,7 +7,7 @@ import PlaceCard from "@/components/PlaceCard";
 import { apiPost, apiPut } from "@/lib/api";
 import { FOODS, fits, googleFood, matchesFood, VEG_TEXT, type Veg, type VegChoice } from "@/lib/food";
 import { errorMessage } from "@/lib/format";
-import type { HelpPlace } from "@/lib/roadHelp";
+import { countText, type HelpPlace } from "@/lib/roadHelp";
 import { cn } from "@/lib/utils";
 
 interface Stars { average: number; people: number; mine: number | null }
@@ -52,7 +52,7 @@ function GiveStars({ place, stars }: { place: HelpPlace; stars?: Stars }) {
 const OUT = "flex min-h-14 items-center justify-between gap-3 rounded-xl border border-slate-600 bg-slate-800 px-4 py-2 font-semibold text-white hover:border-slate-400";
 
 /** Food near the road: search, veg or non-veg, stars. `places` is missing while the search runs or after it failed. */
-export default function FoodNear({ places, icon, color }: { places?: HelpPlace[]; icon: React.ReactNode; color: string }) {
+export default function FoodNear({ places, icon, color, km, near, full }: { places?: HelpPlace[]; icon: React.ReactNode; color: string; km: number; near?: string; full?: string }) {
   const [typed, setTyped] = useState("");
   const [veg, setVeg] = useState<VegChoice>("all");
   const [least, setLeast] = useState(0);
@@ -66,7 +66,7 @@ export default function FoodNear({ places, icon, color }: { places?: HelpPlace[]
   const found = (places ?? []).filter((p) => matchesFood(p, typed) && fits(p.veg, veg) && (!least_ || (!!p.id && (stars[p.id]?.average ?? 0) >= least_)));
   const pick = <T,>(set: (v: T) => void) => (v: T) => { set(v); setShow(PAGE); };
   const search = pick(setTyped), chooseVeg = pick(setVeg), chooseStars = pick(setLeast);
-  const google = googleFood(typed, veg);
+  const google = googleFood(typed, veg, full);
   const chip = (on: boolean) => cn("min-h-11 rounded-xl border px-1 text-sm font-semibold", on ? "border-sky-400 bg-sky-500/15 text-white" : "border-slate-700 bg-[#111827] text-slate-200 hover:border-slate-500");
   return (
     <div className="space-y-3" data-testid="food-near">
@@ -78,17 +78,18 @@ export default function FoodNear({ places, icon, color }: { places?: HelpPlace[]
       <div role="group" aria-label="Food" className="grid grid-cols-3 gap-2">{FOODS.map((f) => { const on = typed === f.name; return <button key={f.name} type="button" aria-pressed={on} data-testid="food-chip" onClick={() => search(on ? "" : f.name)} className={chip(on)}>{f.name}</button>; })}</div>
       <div role="group" aria-label="Veg or non-veg" className="grid grid-cols-3 gap-2">{([["all", "All"], ["veg", "Veg"], ["non", "Non-veg"]] as const).map(([v, t]) => <button key={v} type="button" aria-pressed={veg === v} data-testid={`veg-${v}`} onClick={() => chooseVeg(v)} className={chip(veg === v)}>{t}</button>)}</div>
       {canFilter && <div data-testid="stars-filter" className="flex flex-wrap items-center justify-between rounded-xl border border-slate-700 bg-[#111827] px-1.5"><StarRow value={least} onPick={(n) => chooseStars(n === least ? 0 : n)} label={(n) => `${n} stars and more`} /><b className="px-2 py-2 text-sm text-white">{!least ? "Any stars" : least === 5 ? "Only 5" : `${least} or more`}</b></div>}
+      {found.length > 0 && <p data-testid="help-count" className="text-sm text-slate-300">{countText(found.length, km, near)}</p>}
       {found.slice(0, show).map((p, i) => {
         const s = p.id ? stars[p.id] : undefined;
         return (
-          <PlaceCard key={`${p.lat},${p.lng}`} place={p} index={i} icon={icon} color={color} badge={<VegBadge veg={p.veg} />}
+          <PlaceCard key={`${p.lat},${p.lng}`} place={p} from={near} index={i} icon={icon} color={color} badge={<VegBadge veg={p.veg} />}
             line={s && <span data-testid="stars" className="text-sm text-slate-300"><Star aria-hidden className="mr-1 inline size-4 fill-amber-400 align-[-3px] text-amber-400" /><b className="text-amber-300">{s.average.toFixed(1)}</b> from {s.people} {s.people === 1 ? "person" : "people"}</span>}>
             {p.id && <GiveStars place={p} stars={s} />}
           </PlaceCard>
         );
       })}
       {found.length > show && <button type="button" data-testid="food-more" onClick={() => setShow(show + PAGE)} className="min-h-12 w-full rounded-xl border border-slate-600 font-semibold text-white hover:border-slate-400">Show more</button>}
-      {!!places?.length && !found.length && <p data-testid="food-none" className="rounded-2xl border border-slate-800 bg-[#111827] p-4 text-sm text-slate-200">Nothing like this on our map near you. Try Google Maps below.</p>}
+      {!!places?.length && !found.length && <p data-testid="food-none" className="rounded-2xl border border-slate-800 bg-[#111827] p-4 text-sm text-slate-200">Nothing like this on our map within {km} km. Try a bigger distance, or Google Maps below.</p>}
       <section className="space-y-2 pt-2">
         <h2 className="font-heading text-lg font-bold text-white">Find more</h2>
         <p className="text-sm text-slate-300">With photos and menu. Opens outside our app.</p>
