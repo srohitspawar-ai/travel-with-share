@@ -11,6 +11,7 @@ export interface AdminMe {
   help: number;
   documents: number;
   approvals: number;
+  tasks?: number; // for today or late; missing while the server is still the old one
 }
 
 export interface ReportRow {

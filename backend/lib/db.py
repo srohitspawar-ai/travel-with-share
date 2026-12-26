@@ -43,6 +43,13 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("slots.user_ids", ASCENDING), ("status", ASCENDING)], name="waiting_for"),
         IndexModel([("kind", ASCENDING), ("dates", ASCENDING)], name="kind_dates"),
     ],
+    "projects": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("lead_id", ASCENDING)], name="lead"), IndexModel([("member_ids", ASCENDING)], name="members")],
+    "work_tasks": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("project_id", ASCENDING)], name="project"),
+        IndexModel([("person_id", ASCENDING), ("status", ASCENDING), ("due", ASCENDING)], name="person_status_due"),
+        IndexModel([("created_by", ASCENDING), ("status", ASCENDING)], name="created_by_status"),
+    ],
     "approval_steps": [IndexModel([("kind", ASCENDING)], name="kind", unique=True)],
     "approval_away": [IndexModel([("user_id", ASCENDING)], name="user", unique=True), IndexModel([("to", ASCENDING)], name="to")],
     "food_stars": [

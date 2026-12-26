@@ -15,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from clerk_auth import clerk_primary_email, require_user
 from company.access import NOT_ON_TEAM, OWNER, access_of, can, check_grant, check_level, role_doc, role_of
 from company.bootstrap import claim_ceo
+from company import projects
 from company.approvals import tidy, waiting_query
 from company.catalog import PERMISSIONS, said, with_view
 from company.models import LogRow
@@ -48,6 +49,7 @@ class AdminMe(BaseModel):
     reports: int = 0
     help: int = 0
     documents: int = 0
+    tasks: int = 0  # their tasks for today, or late
     approvals: int = 0  # requests waiting for this person's answer
     permissions: list[str] = []
 
@@ -216,6 +218,7 @@ async def me(user: dict = Depends(require_user)):
         reports=await db.reports.count_documents(OPEN) if "support:view" in may else 0,
         help=await db.help_messages.count_documents({"status": "open"}) if "support:view" in may else 0,
         documents=await db.goods_carriers.count_documents({"status": "pending"}) if "truck_documents:view" in may else 0,
+        tasks=await projects.due_count(user["user_id"]),
         approvals=await db.work_requests.count_documents(await waiting_query(user["user_id"])),
     )
 
@@ -520,7 +523,8 @@ async def remove_member(user_id: str, user: dict = Depends(can("employees:delete
         raise HTTPException(status_code=404, detail="This person is not on your list")
     await check_level(user, role)
     who = await staff_name(user_id)
-    await db.users.update_one({"user_id": user_id}, {"$unset": {"admin_role": "", "staff_name": "", "work_paused_at": ""}})
+    # The work name stays: old tasks and requests still say who it was. Deleting the account removes it.
+    await db.users.update_one({"user_id": user_id}, {"$unset": {"admin_role": "", "work_paused_at": ""}})
     await person_leaves(user_id)
     await log(user["user_id"], f"Removed {who} from the team", "access", user_id)
 

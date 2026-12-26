@@ -86,7 +86,7 @@ export function Modal({ open, onClose, title, text, children, footer }: { open: 
       <DialogContent className="max-h-[90svh] overflow-y-auto bg-popover text-popover-foreground sm:max-w-md">
         <DialogHeader><DialogTitle className="font-heading text-lg font-bold">{title}</DialogTitle>{text && <DialogDescription className="text-muted-foreground">{text}</DialogDescription>}</DialogHeader>
         {children}
-        <DialogFooter className="gap-2 border-border bg-transparent">{footer}</DialogFooter>
+        {footer && <DialogFooter className="gap-2 border-border bg-transparent">{footer}</DialogFooter>}
       </DialogContent>
     </Dialog>
   );

@@ -137,7 +137,7 @@ function Portal({ theme, onTheme }: { theme: string; onTheme: () => void }) {
         </main>
         {role && (
           <nav aria-label="Quick menu" data-testid="bottom-menu" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
-            {["home", "attendance", "leave", "approvals"].map((id) => PAGES.find((p) => p.id === id)!).map(({ id, to, title, icon: Icon, count }) => {
+            {["home", "attendance", "tasks", "approvals"].map((id) => PAGES.find((p) => p.id === id)!).map(({ id, to, title, icon: Icon, count }) => {
               const n = count?.(me.data!) ?? 0;
               return <NavLink key={id} to={to} end={to === "/admin"} aria-label={n ? `${title}, ${n} waiting` : title} className={({ isActive }) => cn("relative flex min-h-15 flex-col items-center justify-center gap-0.5 text-xs font-semibold", isActive ? "text-primary" : "text-muted-foreground")}><Icon className="size-5" />{id === "home" ? "Home" : title}{n > 0 && <span className="absolute top-1.5 left-1/2 ml-1.5 min-w-5 rounded-full bg-red-600 px-1.5 text-center text-xs font-bold text-white">{n}</span>}</NavLink>;
             })}
