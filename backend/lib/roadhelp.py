@@ -9,6 +9,7 @@ import re
 import httpx
 
 from lib import geoapify
+from lib.food import foods, place_id, veg_label
 from lib.geo import haversine_km
 from lib.nearby import OVERPASS_URL, NearbyError
 
@@ -20,13 +21,15 @@ KINDS = {
     "petrol": ('["amenity"="fuel"]', "Petrol pump", "service.vehicle.fuel"),
     "hospital": ('["amenity"~"^(hospital|clinic)$"]', "Hospital", "healthcare.hospital,healthcare.clinic_or_praxis"),
     "hotel": ('["tourism"~"^(hotel|guest_house|motel|hostel)$"]', "Hotel", "accommodation.hotel,accommodation.guest_house,accommodation.motel,accommodation.hostel"),
-    "food": ('["amenity"~"^(restaurant|fast_food)$"]', "Restaurant", "catering.restaurant,catering.fast_food"),
+    "food": ('["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]', "Restaurant", "catering.restaurant,catering.fast_food,catering.cafe,catering.food_court"),
     "police": ('["amenity"="police"]', "Police station", "service.police"),
 }
 # Look close by first: in a city the wide circle holds thousands of places. On a highway the wide one is needed.
 NEAR_KM, FAR_KM = 5, 30
 ENOUGH = 5
 MAX_RESULTS = 20
+MAX_FOOD = 200  # searched and filtered on the phone, so it needs more than it shows
+MAX_CACHED = 200
 SAME_PLACE_KM = 0.2
 
 _client = httpx.AsyncClient(timeout=8, headers={"User-Agent": "TravelWithShare/1.0 (ride-sharing app)"})
@@ -57,15 +60,22 @@ def parse(kind: str, lat: float, lng: float, elements: list[dict]) -> list[dict]
         # A petrol pump without a name is still a petrol pump.
         name = str(tags.get("name:en") or tags.get("name") or tags.get("brand") or KINDS[kind][1]).strip()
         la, lo = float(at["lat"]), float(at["lon"])
-        found.append((haversine_km((lng, lat), (lo, la)), name, la, lo, phone(tags)))
+        found.append((haversine_km((lng, lat), (lo, la)), name, la, lo, phone(tags), e))
     found.sort(key=lambda f: f[:4])
     out: list[dict] = []
-    for km, name, la, lo, number in found:
+    for km, name, la, lo, number, e in found:
         # The map often has one place twice, as a point and as a building. Two pumps of one brand are both kept.
-        if any(o["name"].casefold() == name.casefold() and haversine_km((o["lng"], o["lat"]), (lo, la)) < SAME_PLACE_KM for o in out):
+        twin = next((o for o in out if o["name"].casefold() == name.casefold() and haversine_km((o["lng"], o["lat"]), (lo, la)) < SAME_PLACE_KM), None)
+        if twin:
+            if twin.get("id") and (other := place_id(e)):
+                twin["id"] = min(twin["id"], other)  # the same number from every side of the road
             continue
-        out.append({"name": name, "lat": la, "lng": lo, "distance_km": round(km, 1), "phone": number})
-        if len(out) == MAX_RESULTS:
+        place = {"name": name, "lat": la, "lng": lo, "distance_km": round(km, 1), "phone": number}
+        if kind == "food":
+            tags = e.get("tags") or {}
+            place |= {"id": place_id(e), "veg": veg_label(tags), "foods": foods(tags)}
+        out.append(place)
+        if len(out) == (MAX_FOOD if kind == "food" else MAX_RESULTS):
             break
     return out
 
@@ -91,13 +101,13 @@ async def help_places(kind: str, lat: float, lng: float) -> list[dict]:
         out = await _osm(kind, lat, lng, FAR_KM) or out
     if not out and geoapify.enabled():
         try:
-            out = parse(kind, lat, lng, await geoapify.places(KINDS[kind][2], lat, lng, FAR_KM, MAX_RESULTS))
+            out = parse(kind, lat, lng, await geoapify.places(KINDS[kind][2], lat, lng, FAR_KM, 100 if kind == "food" else MAX_RESULTS))
         except (geoapify.GeoapifyError, httpx.HTTPError, ValueError, KeyError) as exc:
             logger.warning("Geoapify places failed: %s", type(exc).__name__)
     if out is None:
         raise NearbyError("Search is busy, please try again")
     if out:
-        if len(_cache) >= 500:
+        if len(_cache) >= MAX_CACHED:
             _cache.clear()
         _cache[key] = out
     return out

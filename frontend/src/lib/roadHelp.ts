@@ -1,6 +1,7 @@
 /** Help near the road. Asks our server; if it is slow or turned away, the phone asks OpenStreetMap itself.
  *  Same rules as backend/lib/roadhelp.py. */
 import { apiGet } from "@/lib/api";
+import { foodsOf, vegLabel, type Veg } from "@/lib/food";
 import { km } from "@/lib/nearbyDirect";
 
 export type HelpKind = "mechanic" | "petrol" | "hospital" | "hotel" | "food" | "police";
@@ -11,9 +12,15 @@ export interface HelpPlace {
   lng: number;
   distance_km: number;
   phone: string | null;
+  /** Only for food. `id` is the map's number for the place, stars belong to it. */
+  id?: string | null;
+  veg?: Veg | null;
+  foods?: string;
 }
 
 interface Element {
+  type?: string;
+  id?: number;
   lat?: number;
   lon?: number;
   center?: { lat: number; lon: number };
@@ -26,13 +33,14 @@ const KINDS: Record<HelpKind, [filter: string, noName: string]> = {
   petrol: ['["amenity"="fuel"]', "Petrol pump"],
   hospital: ['["amenity"~"^(hospital|clinic)$"]', "Hospital"],
   hotel: ['["tourism"~"^(hotel|guest_house|motel|hostel)$"]', "Hotel"],
-  food: ['["amenity"~"^(restaurant|fast_food)$"]', "Restaurant"],
+  food: ['["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]', "Restaurant"],
   police: ['["amenity"="police"]', "Police station"],
 };
 const NEAR_KM = 5;
 const FAR_KM = 30;
 const ENOUGH = 5;
 const MAX_RESULTS = 20;
+const MAX_FOOD = 200;
 /** How long our server may take before the phone starts its own search beside it. */
 const SERVER_MS = 5_000;
 
@@ -52,13 +60,16 @@ export function parseHelp(kind: HelpKind, lat: number, lng: number, elements: El
       const at = e.center ?? e;
       if (at.lat == null || at.lon == null) return [];
       const name = (tags["name:en"] || tags.name || tags.brand || KINDS[kind][1]).trim();
-      return [{ name, lat: at.lat, lng: at.lon, away: km(lat, lng, at.lat, at.lon), phone: phoneOf(tags) }];
+      const food = kind === "food" ? { id: e.type && e.id ? `${e.type}/${e.id}` : null, veg: vegLabel(tags), foods: foodsOf(tags) } : {};
+      return [{ name, lat: at.lat, lng: at.lon, away: km(lat, lng, at.lat, at.lon), phone: phoneOf(tags), ...food }];
     })
     .sort((a, b) => a.away - b.away);
   const out: HelpPlace[] = [];
   for (const { away, ...p } of found) {
-    if (out.length === MAX_RESULTS) break;
-    if (!out.some((o) => o.name.toLowerCase() === p.name.toLowerCase() && km(o.lat, o.lng, p.lat, p.lng) < 0.2)) out.push({ ...p, distance_km: Math.round(away * 10) / 10 });
+    if (out.length === (kind === "food" ? MAX_FOOD : MAX_RESULTS)) break;
+    const twin = out.find((o) => o.name.toLowerCase() === p.name.toLowerCase() && km(o.lat, o.lng, p.lat, p.lng) < 0.2);
+    if (!twin) out.push({ ...p, distance_km: Math.round(away * 10) / 10 });
+    else if (twin.id && p.id && p.id < twin.id) twin.id = p.id;
   }
   return out;
 }
