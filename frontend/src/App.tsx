@@ -28,6 +28,7 @@ const AdminShell = lazy(() => import("@/company/Shell"));
 const Customers = lazy(() => import("@/pages/admin/Customers"));
 const Trips = lazy(() => import("@/pages/admin/Trips"));
 const Help = lazy(() => import("@/pages/admin/Help"));
+const HotelStars = lazy(() => import("@/pages/admin/HotelStars"));
 const Join = lazy(() => import("@/pages/admin/Join"));
 const ContactSupport = lazy(() => import("@/pages/ContactSupport"));
 const Reports = lazy(() => import("@/pages/admin/Reports"));
@@ -69,6 +70,7 @@ export default function App() {
           <Route path="/admin/customers/:id" element={<Customers />} />
           <Route path="/admin/trips" element={<Trips />} />
           <Route path="/admin/help" element={<Help />} />
+          <Route path="/admin/stars" element={<HotelStars />} />
           <Route path="/admin/reports" element={<Reports />} />
           <Route path="/admin/reports/:id" element={<Reports />} />
           <Route path="/admin/documents" element={<Documents />} />

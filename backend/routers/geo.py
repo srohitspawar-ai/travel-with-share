@@ -96,6 +96,10 @@ class HelpPlace(BaseModel):
     lng: float
     distance_km: float
     phone: Optional[str] = None
+    # Only for food
+    id: Optional[str] = None
+    veg: Optional[Literal["pure", "both", "some", "non"]] = None
+    foods: str = ""
 
 
 @router.get("/help", response_model=list[HelpPlace])

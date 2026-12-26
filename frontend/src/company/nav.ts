@@ -1,5 +1,5 @@
 /** The menu. A page shows only to people whose access includes `needs`; the server checks the same thing again. */
-import { BadgeCheck, Building2, CalendarCheck, CalendarDays, Car, CheckCheck, Flag, History, KeyRound, LayoutDashboard, LifeBuoy, Users, UsersRound, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Building2, CalendarCheck, CalendarDays, Car, CheckCheck, Flag, History, KeyRound, LayoutDashboard, LifeBuoy, Users, UsersRound, Star, type LucideIcon } from "lucide-react";
 import type { AdminMe } from "@/lib/admin";
 
 export interface Page { to: string; id: string; title: string; group: "Overview" | "My work" | "People" | "Customers" | "Control"; icon: LucideIcon; needs?: string; count?: (me: AdminMe) => number }
@@ -15,6 +15,7 @@ export const PAGES: Page[] = [
   { to: "/admin/trips", id: "trips", title: "Rides and parcels", group: "Customers", icon: Car, needs: "rides:view" },
   { to: "/admin/help", id: "help", title: "Help messages", group: "Customers", icon: LifeBuoy, needs: "support:view", count: (m) => m.help },
   { to: "/admin/reports", id: "reports", title: "Reports", group: "Customers", icon: Flag, needs: "support:view", count: (m) => m.reports },
+  { to: "/admin/stars", id: "stars", title: "Hotel stars", group: "Customers", icon: Star, needs: "support:view" },
   { to: "/admin/documents", id: "documents", title: "Truck documents", group: "Customers", icon: BadgeCheck, needs: "truck_documents:view", count: (m) => m.documents },
   { to: "/admin/access", id: "access", title: "Access management", group: "Control", icon: KeyRound, needs: "ceo" },
   { to: "/admin/log", id: "log", title: "Audit log", group: "Control", icon: History, needs: "audit:view" },

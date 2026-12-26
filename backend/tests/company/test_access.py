@@ -11,7 +11,7 @@ from tests.company.conftest import run
 
 PAGES = {
     "/admin/company": "dashboard:view", "/admin/customers": "customers:view", "/admin/customers/customer": "customers:view", "/admin/rides": "rides:view",
-    "/admin/parcels": "rides:view", "/admin/reports": "support:view", "/admin/help": "support:view", "/goods/admin/carriers": "truck_documents:view",
+    "/admin/parcels": "rides:view", "/admin/reports": "support:view", "/admin/help": "support:view", "/admin/stars": "support:view", "/goods/admin/carriers": "truck_documents:view",
     "/admin/invites": "employees:create", "/admin/log": "audit:view", "/company/employees": "employees:view", "/company/employees.csv": "employees:export",
     "/company/numbers": "employees:view", "/company/departments": "departments:view", "/company/access/roles": "ceo", "/company/access/users": "ceo", "/company/access/users/worker": "ceo",
     "/company/access/overrides": "ceo", "/company/access/history": "ceo", "/company/access/catalog": "ceo",
@@ -22,7 +22,7 @@ ROLE = {"name": "Night Support", "description": "", "level": 7, "scope": "own", 
 RULE = {"permission": "rides:view", "effect": "allow", "reason": "Covers for Vijay"}
 ACTIONS = [
     ("POST", "/admin/customers/customer/stop", {"note": "abc"}, "customers:manage"), ("POST", "/admin/customers/customer/phones", None, "customers:manage"),
-    ("POST", "/admin/customers/customer/message", {"note": "abc"}, "customers:manage"), ("POST", "/admin/help/x", {"reply": "abc"}, "support:manage"),
+    ("POST", "/admin/customers/customer/message", {"note": "abc"}, "customers:manage"), ("POST", "/admin/help/x", {"reply": "abc"}, "support:manage"), ("DELETE", "/admin/stars/x", None, "support:manage"),
     ("POST", "/goods/admin/carriers/x", {"approve": True}, "truck_documents:approve"), ("POST", "/admin/invites", {"name": "New", "email": "n@x.com", "role": "employee"}, "employees:create"),
     ("PUT", "/company/employees/worker", {"name": "Xy", "role": "employee"}, "employees:edit"), ("DELETE", "/admin/team/worker", None, "employees:delete"),
     ("POST", "/company/departments", {"name": "New"}, "departments:manage"), ("PUT", "/company/teams/x", {"name": "New"}, "departments:manage"), ("DELETE", "/company/departments/x", None, "departments:manage"),

@@ -12,7 +12,7 @@ describe("the menu", () => {
     expect(ids([], "employee")).toEqual(["home", "attendance", "leave", "approvals"]);
   });
   it("follows the permissions, not the role name", () => {
-    expect(ids(["customers:view", "support:view"], "whatever")).toEqual(["home", "attendance", "leave", "approvals", "customers", "help", "reports"]);
+    expect(ids(["customers:view", "support:view"], "whatever")).toEqual(["home", "attendance", "leave", "approvals", "customers", "help", "reports", "stars"]);
   });
   it("gives access management to the CEO only", () => {
     const everything = PAGES.map((p) => p.needs).filter((n): n is string => !!n && n !== "ceo");

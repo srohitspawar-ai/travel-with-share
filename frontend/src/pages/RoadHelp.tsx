@@ -1,11 +1,12 @@
 import { useEffect } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, BedDouble, ExternalLink, Fuel, Hospital, Loader2, MapPin, Navigation, Phone, Shield, Utensils, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BedDouble, ExternalLink, Fuel, Hospital, Loader2, MapPin, Phone, Shield, Utensils, Wrench, type LucideIcon } from "lucide-react";
+import FoodNear from "@/components/FoodNear";
+import PlaceCard, { ACTION } from "@/components/PlaceCard";
 import { Button } from "@/components/ui/button";
 import { apiGet } from "@/lib/api";
 import { isRough, roughText } from "@/lib/fix";
-import { formatKm } from "@/lib/format";
 import { findHelp, type HelpKind } from "@/lib/roadHelp";
 import { rememberSpot } from "@/lib/whereAmI";
 import { cn } from "@/lib/utils";
@@ -63,8 +64,6 @@ function whereNow(): Promise<{ lat: number; lng: number; accuracy: number }> {
   });
 }
 
-const ACTION = "flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl font-semibold text-white";
-
 export function RoadHelpList() {
   const { kind } = useParams();
   const k = KINDS.find((x) => x.kind === kind);
@@ -100,19 +99,8 @@ export function RoadHelpList() {
       )}
       {places.data?.length === 0 && !looking && <p data-testid="help-none" className="rounded-2xl border border-slate-800 bg-[#111827] p-4 text-sm text-slate-200">Our map has none within 30 km. Google Maps may know more.</p>}
 
-      {places.data?.map((p, i) => (
-        <section key={`${p.lat},${p.lng}`} data-testid={`help-place-${i}`} className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
-          <div className="flex items-center gap-3">
-            <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", k.color)}><Icon className="size-6" /></span>
-            <span className="min-w-0"><b className="block text-base break-words text-white">{p.name}</b><span className="text-sm text-slate-300">{formatKm(p.distance_km)} away</span></span>
-          </div>
-          <div className="flex gap-2">
-            {p.phone && <a href={`tel:${p.phone}`} data-testid={`help-phone-${i}`} className={cn(ACTION, "bg-emerald-600 hover:bg-emerald-500")}><Phone className="size-5" /> Call</a>}
-            <a href={`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`} target="_blank" rel="noreferrer" data-testid={`help-way-${i}`} className={cn(ACTION, "bg-sky-600 hover:bg-sky-500")}><Navigation className="size-5" /> Show the way</a>
-          </div>
-        </section>
-      ))}
-      <a href={google} target="_blank" rel="noreferrer" data-testid="help-google" className={cn(ACTION, "border border-slate-600 bg-slate-800 hover:border-slate-400")}><ExternalLink className="size-5" /> Search in Google Maps</a>
+      {kind === "food" ? !looking && !here.isError && <FoodNear places={places.data} icon={<Icon className="size-6" />} color={k.color} /> : places.data?.map((p, i) => <PlaceCard key={`${p.lat},${p.lng}`} place={p} index={i} icon={<Icon className="size-6" />} color={k.color} />)}
+      {(kind !== "food" || here.isError) && <a href={google} target="_blank" rel="noreferrer" data-testid="help-google" className={cn(ACTION, "border border-slate-600 bg-slate-800 hover:border-slate-400")}><ExternalLink className="size-5" /> Search in Google Maps</a>}
       {!!places.data?.length && <p className="text-sm text-slate-400">A place may be closed or may have moved. Call first when there is a number. Places from OpenStreetMap.</p>}
     </div>
   );
