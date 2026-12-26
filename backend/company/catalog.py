@@ -7,6 +7,9 @@ MODULES: dict[str, tuple[str, dict[str, str]]] = {
     "dashboard": ("Company dashboard", {VIEW: "See company numbers"}),
     "employees": ("Employees", {VIEW: "See employee records", CREATE: "Invite new people", EDIT: "Change records and roles", DELETE: "Remove people", EXPORT: "Download the list"}),
     "departments": ("Departments", {VIEW: "See departments and teams", MANAGE: "Add, change and remove them"}),
+    "attendance": ("Attendance", {VIEW: "See other people's days", EXPORT: "Download a month", MANAGE: "Office time and holidays"}),
+    "leave": ("Leave", {VIEW: "See who is away", MANAGE: "Kinds of leave and days"}),
+    "approvals": ("Approvals", {VIEW: "See other people's requests", MANAGE: "Change the approval steps"}),
     "customers": ("Customers", {VIEW: "See customers", MANAGE: "Message, stop, see phone numbers"}),
     "rides": ("Rides and parcels", {VIEW: "See what is on the road"}),
     "support": ("Help and reports", {VIEW: "Read messages and reports", MANAGE: "Answer and decide"}),
@@ -14,18 +17,19 @@ MODULES: dict[str, tuple[str, dict[str, str]]] = {
     "audit": ("Audit log", {VIEW: "See who did what"}),
 }
 # Planned modules. They have no pages yet, so nothing can be allowed for them yet.
-LATER = {"attendance": "Attendance", "leave": "Leave", "approvals": "Approvals", "payroll": "Payroll", "projects": "Projects", "tasks": "Tasks", "recruitment": "Recruitment",
+LATER = {"payroll": "Payroll", "projects": "Projects", "tasks": "Tasks", "recruitment": "Recruitment",
          "performance": "Performance", "finance": "Finance", "marketing": "Marketing", "sales": "Sales", "documents": "Documents", "communication": "Communication"}
 
 PERMISSIONS = frozenset(f"{m}:{a}" for m, (_n, actions) in MODULES.items() for a in actions)
 # Changing these asks the CEO to confirm.
-SENSITIVE = frozenset({"employees:edit", "employees:delete", "employees:export", "customers:manage", "truck_documents:view", "audit:view"})
+SENSITIVE = frozenset({"employees:edit", "employees:delete", "employees:export", "customers:manage", "truck_documents:view", "audit:view", "approvals:view", "approvals:manage"})
 
 # How much of the people data a role sees. Narrow to wide.
 SCOPES = ("own", "team", "department", "company")
 
-_PEOPLE = ["employees:view", "employees:create", "employees:edit", "employees:export", "departments:view"]
-_TEAM = ["employees:view", "departments:view"]
+_AWAY = ["attendance:view", "leave:view"]
+_PEOPLE = ["employees:view", "employees:create", "employees:edit", "employees:export", "departments:view", *_AWAY, "attendance:export", "attendance:manage", "leave:manage", "approvals:view"]
+_TEAM = ["employees:view", "departments:view", *_AWAY]
 _SUPPORT = ["customers:view", "customers:manage", "support:view", "support:manage"]
 _RIDES = ["customers:view", "rides:view"]
 _CHECK = ["truck_documents:view", "truck_documents:approve"]
@@ -48,7 +52,7 @@ ROLES: dict[str, dict] = {
     "project_manager": _role("Project Manager", 5, "team", _TEAM, "Runs projects"),
     "marketing_manager": _role("Marketing Manager", 5, "team", _TEAM, "Leads marketing"),
     "team_leader": _role("Team Leader", 6, "team", _TEAM, "Leads one team"),
-    "hr_executive": _role("HR Executive", 7, "company", ["employees:view", "departments:view"], "Helps HR, can only look"),
+    "hr_executive": _role("HR Executive", 7, "company", _TEAM, "Helps HR, can only look"),
     "support": _role("Support Executive", 7, "own", _SUPPORT, "Helps customers and answers reports"),
     "checker": _role("Document Checker", 7, "own", _CHECK, "Checks truck documents"),
     "operations": _role("Operations Executive", 7, "own", _RIDES, "Watches rides, parcels and trucks"),

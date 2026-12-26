@@ -10,6 +10,7 @@ export interface AdminMe {
   reports: number;
   help: number;
   documents: number;
+  approvals: number;
 }
 
 export interface ReportRow {

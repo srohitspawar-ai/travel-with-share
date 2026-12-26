@@ -48,6 +48,8 @@ async def delete_account(user: dict = Depends(require_user)):
 
     if await db.employees.find_one({"user_id": uid, "status": "active"}, {"_id": 1}):
         await person_leaves(uid)
+    # Work days stay counted for the company, without the reasons the person wrote.
+    await db.work_requests.update_many({"user_id": uid}, {"$set": {"data.reason": "(removed)", "history": []}})
 
     # 2. Cancel their open rides; anonymise names everywhere.
     await db.rides.update_many({"owner_id": uid, "status": {"$in": ["active", "full"]}}, {"$set": {"status": "cancelled", "updated_at": now}})

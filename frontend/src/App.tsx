@@ -37,6 +37,18 @@ const PersonPage = lazy(() => import("@/company/pages/Person"));
 const Departments = lazy(() => import("@/company/pages/Departments"));
 const AuditLog = lazy(() => import("@/company/pages/AuditLog"));
 const Roles = lazy(() => import("@/company/access/Roles"));
+const attendance = () => import("@/company/pages/Attendance");
+const MyDays = lazy(() => attendance().then((m) => ({ default: m.MyDays })));
+const TeamDays = lazy(() => attendance().then((m) => ({ default: m.TeamDays })));
+const OfficePage = lazy(() => attendance().then((m) => ({ default: m.OfficePage })));
+const leave = () => import("@/company/pages/Leave");
+const MyLeave = lazy(() => leave().then((m) => ({ default: m.MyLeave })));
+const TeamLeave = lazy(() => leave().then((m) => ({ default: m.TeamLeave })));
+const LeaveDays = lazy(() => leave().then((m) => ({ default: m.LeaveDays })));
+const approvals = () => import("@/company/pages/Approvals");
+const Approvals = lazy(() => approvals().then((m) => ({ default: m.Approvals })));
+const RequestPage = lazy(() => approvals().then((m) => ({ default: m.RequestPage })));
+const ApprovalSteps = lazy(() => import("@/company/pages/ApprovalSteps"));
 const access = () => import("@/company/access/Users");
 const Users = lazy(() => access().then((m) => ({ default: m.Users })));
 const UserAccess = lazy(() => access().then((m) => ({ default: m.UserAccess })));
@@ -63,6 +75,17 @@ export default function App() {
           <Route path="/admin/people" element={<People />} />
           <Route path="/admin/people/:id" element={<PersonPage />} />
           <Route path="/admin/departments" element={<Departments />} />
+          <Route path="/admin/attendance" element={<MyDays />} />
+          <Route path="/admin/attendance/team" element={<TeamDays />} />
+          <Route path="/admin/attendance/office" element={<OfficePage />} />
+          <Route path="/admin/leave" element={<MyLeave />} />
+          <Route path="/admin/leave/team" element={<TeamLeave />} />
+          <Route path="/admin/leave/days" element={<LeaveDays />} />
+          <Route path="/admin/approvals" element={<Approvals />} />
+          <Route path="/admin/approvals/list/:tab" element={<Approvals />} />
+          <Route path="/admin/approvals/steps" element={<ApprovalSteps />} />
+          <Route path="/admin/approvals/steps/:kind" element={<ApprovalSteps />} />
+          <Route path="/admin/approvals/:id" element={<RequestPage />} />
           <Route path="/admin/access" element={<Users />} />
           <Route path="/admin/access/users/:id" element={<UserAccess />} />
           <Route path="/admin/access/roles" element={<Roles />} />

@@ -34,6 +34,17 @@ INDEXES: dict[str, list[IndexModel]] = {
     "teams": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("department_id", ASCENDING), ("name", ASCENDING)], name="department_name", unique=True)],
     "roles": [IndexModel([("id", ASCENDING)], name="id", unique=True)],
     "access_overrides": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("user_id", ASCENDING), ("permission", ASCENDING)], name="user_permission", unique=True)],
+    "attendance": [IndexModel([("user_id", ASCENDING), ("day", ASCENDING)], name="user_day", unique=True)],
+    "work_requests": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("key", ASCENDING)], name="key", unique=True),  # stops the same leave being sent twice by a double tap
+        IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_newest"),
+        IndexModel([("status", ASCENDING), ("due_at", ASCENDING)], name="status_due"),
+        IndexModel([("slots.user_ids", ASCENDING), ("status", ASCENDING)], name="waiting_for"),
+        IndexModel([("kind", ASCENDING), ("dates", ASCENDING)], name="kind_dates"),
+    ],
+    "approval_steps": [IndexModel([("kind", ASCENDING)], name="kind", unique=True)],
+    "approval_away": [IndexModel([("user_id", ASCENDING)], name="user", unique=True), IndexModel([("to", ASCENDING)], name="to")],
     "help_messages": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("status", ASCENDING), ("created_at", ASCENDING)], name="status_created"), IndexModel([("user_id", ASCENDING)], name="user")],
     "admin_invites": [IndexModel([("token", ASCENDING)], name="token", unique=True), IndexModel([("expires_at", ASCENDING)], name="expires", expireAfterSeconds=0)],
     "admin_log": [IndexModel([("about", ASCENDING), ("created_at", DESCENDING)], name="about_newest"), IndexModel([("created_at", DESCENDING)], name="newest")],

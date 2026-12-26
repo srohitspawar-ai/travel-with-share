@@ -15,6 +15,8 @@ PAGES = {
     "/admin/invites": "employees:create", "/admin/log": "audit:view", "/company/employees": "employees:view", "/company/employees.csv": "employees:export",
     "/company/numbers": "employees:view", "/company/departments": "departments:view", "/company/access/roles": "ceo", "/company/access/users": "ceo", "/company/access/users/worker": "ceo",
     "/company/access/overrides": "ceo", "/company/access/history": "ceo", "/company/access/catalog": "ceo",
+    "/company/attendance/team?day=2026-12-28": "attendance:view", "/company/attendance.csv?month=2026-12": "attendance:export", "/company/leave/team?month=2026-12": "leave:view",
+    "/company/requests?tab=all": "approvals:view", "/company/approval-steps": "approvals:manage",
 }
 ROLE = {"name": "Night Support", "description": "", "level": 7, "scope": "own", "permissions": ["support:manage"], "active": True}
 RULE = {"permission": "rides:view", "effect": "allow", "reason": "Covers for Vijay"}
@@ -24,6 +26,10 @@ ACTIONS = [
     ("POST", "/goods/admin/carriers/x", {"approve": True}, "truck_documents:approve"), ("POST", "/admin/invites", {"name": "New", "email": "n@x.com", "role": "employee"}, "employees:create"),
     ("PUT", "/company/employees/worker", {"name": "Xy", "role": "employee"}, "employees:edit"), ("DELETE", "/admin/team/worker", None, "employees:delete"),
     ("POST", "/company/departments", {"name": "New"}, "departments:manage"), ("PUT", "/company/teams/x", {"name": "New"}, "departments:manage"), ("DELETE", "/company/departments/x", None, "departments:manage"),
+    ("PUT", "/company/office", {"start": "10:00", "end": "18:00", "grace_min": 0, "days_off": []}, "attendance:manage"), ("POST", "/company/holidays", {"day": "2027-01-26", "name": "Republic Day"}, "attendance:manage"),
+    ("DELETE", "/company/holidays/2027-01-26", None, "attendance:manage"), ("PUT", "/company/leave/types", {"types": [{"name": "Casual", "days": 5}]}, "leave:manage"),
+    ("PUT", "/company/approval-steps/leave", {"steps": [{"approvers": [{"who": "ceo"}]}]}, "approvals:manage"), ("DELETE", "/company/approval-steps/leave", None, "approvals:manage"),
+    ("POST", "/company/approval-steps/leave/try", {"steps": [{"approvers": [{"who": "ceo"}]}], "user_id": "worker"}, "approvals:manage"),
     ("POST", "/company/access/roles", ROLE, "ceo"), ("PUT", "/company/access/roles/support", ROLE, "ceo"), ("DELETE", "/company/access/roles/support", None, "ceo"),
     ("POST", "/company/access/users/worker/overrides", RULE, "ceo"), ("DELETE", "/company/access/overrides/x", None, "ceo"), ("POST", "/company/access/users/worker/reset", None, "ceo"),
     ("PUT", "/company/access/users/worker/departments", {"department_ids": []}, "ceo"), ("POST", "/company/access/users/worker/pause", {"reason": "abc"}, "ceo"), ("POST", "/company/access/users/worker/resume", None, "ceo"),
@@ -130,7 +136,7 @@ def test_temporary_access_ends_by_itself(api, db):
 def test_pausing_works_at_once(api):
     assert api("ceo", "POST", "/company/access/users/support/pause", {"reason": "On notice"}).status_code == 204
     assert api("support", "GET", "/admin/help").status_code == 403 and api("support", "GET", "/company/me").status_code == 403
-    assert api.get("support", "/admin/me") | {"permissions": []} == {"role": None, "role_name": "", "paused": True, "customers": 0, "reports": 0, "help": 0, "documents": 0, "permissions": []}
+    assert api.get("support", "/admin/me") | {"permissions": []} == {"role": None, "role_name": "", "paused": True, "customers": 0, "reports": 0, "help": 0, "documents": 0, "approvals": 0, "permissions": []}
     assert next(u for u in api.get("ceo", "/company/access/users") if u["user_id"] == "support")["paused"]
     assert api("ceo", "POST", "/company/access/users/support/pause", {"reason": "again"}).status_code == 409
     assert api("ceo", "POST", "/company/access/users/support/resume").status_code == 204 and api("support", "GET", "/admin/help").status_code == 200

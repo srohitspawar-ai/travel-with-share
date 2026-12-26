@@ -1,7 +1,7 @@
 /** What the company API gives, and one hook per question. Mirrors backend/company/models.py. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { apiGet } from "@/lib/api";
+import { apiGet, apiText } from "@/lib/api";
 import { errorMessage } from "@/lib/format";
 
 export type Scope = "own" | "team" | "department" | "company";
@@ -74,10 +74,21 @@ export const useEmployee = (id: string) => useQuery(get<EmployeeDetail>("employe
 export const useDepartments = (on = true) => useQuery(get<Department[]>("departments", "/company/departments", on));
 export const useRoleChoices = (on = true) => useQuery(get<{ id: string; name: string }[]>("choices", "/company/role-choices", on));
 export const useCatalog = () => useQuery(get<Catalog>("catalog", "/company/access/catalog"));
-export const useRoles = () => useQuery(get<Role[]>("roles", "/company/access/roles"));
+export const useRoles = (on = true) => useQuery(get<Role[]>("roles", "/company/access/roles", on));
 export const useAccessUsers = () => useQuery(get<AccessUser[]>("users", "/company/access/users"));
 export const useAccessUser = (id: string) => useQuery(get<AccessDetail>("user", `/company/access/users/${encodeURIComponent(id)}`));
 export const useOverrides = () => useQuery(get<Override[]>("overrides", "/company/access/overrides"));
+
+/** Saves a list from the server as a file. The login goes with the request, so a plain link would not work. */
+export async function download(path: string, name: string) {
+  try {
+    const url = URL.createObjectURL(new Blob([await apiText(path)], { type: "text/csv" }));
+    Object.assign(document.createElement("a"), { href: url, download: name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  } catch (e) {
+    toast.error(errorMessage(e, "Could not download the list"));
+  }
+}
 
 /** Save something, say so, and load the portal's data again. */
 export function useSave<V = void, R = unknown>(send: (v: V) => Promise<R>, said: string, done?: (r: R) => void) {

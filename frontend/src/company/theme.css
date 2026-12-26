@@ -75,3 +75,8 @@ html.portal:not(.dark) {
 
 html.portal .rail :focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { html.portal * { transition: none !important; animation: none !important; } }
+
+/* On phones, messages sit above the bottom menu instead of covering it. */
+@media (max-width: 1023px) {
+  html.portal [data-sonner-toaster][data-y-position="bottom"] { bottom: calc(5rem + env(safe-area-inset-bottom)) !important; }
+}

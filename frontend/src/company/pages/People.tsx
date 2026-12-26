@@ -5,11 +5,11 @@ import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Copy, Download, Link2, Search, Share2, UserPlus } from "lucide-react";
 import PersonAccess from "@/company/access/PersonAccess";
 import { AdminPage } from "@/company/Shell";
-import { useDepartments, useEmployees, useRoleChoices, useSave, type Employee } from "@/company/api";
+import { download, useDepartments, useEmployees, useRoleChoices, useSave, type Employee } from "@/company/api";
 import { Avatar, Badge, Card, CardHead, Empty, Failed, FIELD, Field, Loading, Modal } from "@/company/ui";
 import { Button } from "@/components/ui/button";
 import { useAdminMe, type Invite } from "@/lib/admin";
-import { apiDelete, apiGet, apiPost, apiText } from "@/lib/api";
+import { apiDelete, apiGet, apiPost } from "@/lib/api";
 import { errorMessage, formatDeparture } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -110,18 +110,9 @@ export default function People() {
   const may = useAdminMe().data?.permissions ?? [];
   const q = useEmployees();
   const [adding, setAdding] = useState(false);
-  const download = async () => {
-    try {
-      const url = URL.createObjectURL(new Blob([await apiText("/company/employees.csv")], { type: "text/csv" }));
-      Object.assign(document.createElement("a"), { href: url, download: "employees.csv" }).click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    } catch (e) {
-      toast.error(errorMessage(e, "Could not download the list"));
-    }
-  };
   return (
     <AdminPage title="Employees" text="People who work here" needs="employees:view" testId="people-page" actions={
-      <>{may.includes("employees:export") && <Button data-testid="people-export" variant="outline" onClick={() => void download()} className="h-10 px-4"><Download className="size-4" /> Download</Button>}
+      <>{may.includes("employees:export") && <Button data-testid="people-export" variant="outline" onClick={() => void download("/company/employees.csv", "employees.csv")} className="h-10 px-4"><Download className="size-4" /> Download</Button>}
         {may.includes("employees:create") && <Button data-testid="people-add" onClick={() => setAdding(true)} className="h-10 px-4"><UserPlus className="size-4" /> Add employee</Button>}</>}>
       {may.includes("employees:create") && <><InviteForm open={adding} onClose={() => setAdding(false)} /><Invites /></>}
       {q.isError ? <Failed text={errorMessage(q.error, "Could not load employees.")} again={() => void q.refetch()} /> : q.data ? <PeopleTable people={q.data} /> : <Loading />}
