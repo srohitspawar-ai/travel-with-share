@@ -8,7 +8,7 @@ const TASKS: { to: string; id: string; title: string; text: string; icon: Lucide
   { to: "/find", id: "find", title: "Find a ride", text: "I want to travel", icon: Search, color: "bg-sky-500 text-white" },
   { to: "/broadcast", id: "publish", title: "Publish a ride", text: "I have a seat to share", icon: Car, color: "bg-emerald-500 text-white" },
   { to: "/goods", id: "send", title: "Send a parcel", text: "By truck or tempo", icon: Package, color: "bg-amber-500 text-slate-950" },
-  { to: "/goods?tab=carry", id: "carry", title: "I have a truck", text: "I can carry parcels", icon: Truck, color: "bg-amber-500 text-slate-950" },
+  { to: "/goods?tab=carry", id: "carry", title: "I carry goods", text: "Truck, tempo, pickup", icon: Truck, color: "bg-amber-500 text-slate-950" },
 ];
 
 const MINE: { to: string; id: string; title: string; text: string; icon: LucideIcon }[] = [
