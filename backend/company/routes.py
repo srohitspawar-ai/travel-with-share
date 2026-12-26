@@ -9,7 +9,7 @@ from contextlib import suppress
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pymongo.errors import DuplicateKeyError
 
-from company.access import all_roles, can, check_grant, check_level, role_of, staff_user
+from company.access import NOT_ON_TEAM, OWNER, all_roles, can, check_grant, check_level, role_doc, role_of, staff_user
 from company.models import Department, DepartmentSave, Employee, EmployeeDetail, EmployeeUpdate, Hit, LogRow, Me, Numbers, RoleChoice, Team, TeamSave
 from company.people import check_active, check_no_loop, ensure_employee, everyone, work_name
 from company.scope import visible_ids
@@ -41,7 +41,7 @@ async def search(q: str = Query(min_length=2, max_length=60), user: dict = Depen
         hits += [Hit(kind="employee", id=r["user_id"], name=r["name"], text=f"{r['code']}, {r['title'] or r['role_name']}") for r in rows
                  if any(word in (r[k] or "").lower() for k in ("name", "code", "email", "title"))][:6]
     if "customers:view" in user["permissions"]:
-        docs = await db.users.find({"$and": [{"deleted_at": None}, await find_customers(q.strip())]}, {"_id": 0, "user_id": 1, "email": 1}).to_list(6)
+        docs = await db.users.find({"$and": [NOT_ON_TEAM, await find_customers(q.strip())]}, {"_id": 0, "user_id": 1, "email": 1}).to_list(6)
         hits += [Hit(kind="customer", id=d["user_id"], name=await name_of(d["user_id"]), text=d.get("email") or "Customer") for d in docs]
     return hits
 
@@ -104,8 +104,10 @@ async def role_choices(user: dict = Depends(staff_user)):
 
 
 async def _may_change(user: dict, row: dict) -> bool:
-    if "employees:edit" not in user["permissions"] or row["user_id"] == user["user_id"]:
+    if "employees:edit" not in user["permissions"]:
         return False
+    if row["user_id"] == user["user_id"]:
+        return user["role"] == OWNER  # nobody is above the CEO
     with suppress(HTTPException):
         await check_level(user, row["role"])
         return True
@@ -141,9 +143,13 @@ async def history(user_id: str, user: dict = Depends(can("employees:view"))):
 async def change_employee(user_id: str, body: EmployeeUpdate, user: dict = Depends(can("employees:edit"))):
     await _visible(user, user_id)
     now_role = await role_of(user_id)
-    if user_id == user["user_id"]:
+    mine = user_id == user["user_id"]
+    if mine and now_role != OWNER:
         raise HTTPException(status_code=403, detail="Ask someone above you to change your own record")
-    await check_level(user, now_role)
+    if mine and (body.role != OWNER or body.manager_id):
+        raise HTTPException(status_code=422, detail="The CEO keeps this role and reports to nobody")
+    if not mine:
+        await check_level(user, now_role)
     if body.role != now_role:
         await check_grant(user, body.role)
     await check_active(body.manager_id, "manager")
@@ -154,13 +160,14 @@ async def change_employee(user_id: str, body: EmployeeUpdate, user: dict = Depen
         raise HTTPException(status_code=422, detail="This team is not in that department")
     await ensure_employee(user_id)
     # Only while they still work here: somebody may be removing them at this moment.
-    kept = await db.users.update_one({"user_id": user_id, "admin_role": now_role}, {"$set": {"admin_role": body.role, "staff_name": body.name}})
+    kept = await db.users.update_one({"user_id": user_id, "is_admin": True}, {"$set": {"staff_name": body.name}}) if mine else await db.users.update_one(
+        {"user_id": user_id, "admin_role": now_role}, {"$set": {"admin_role": body.role, "staff_name": body.name}})
     if not kept.matched_count:
         raise HTTPException(status_code=409, detail="Someone else just changed this person. Open the page again.")
     await db.employees.update_one({"user_id": user_id}, {"$set": {
         "title": body.title, "department_id": body.department_id, "team_id": body.team_id, "manager_id": body.manager_id,
         "joined_on": body.joined_on.isoformat() if body.joined_on else None}})
-    await log(user["user_id"], f"Changed the record of {body.name}" + (f": role {now_role} to {body.role}" if body.role != now_role else ""), "access" if body.role != now_role else "", user_id)
+    await log(user["user_id"], f"Changed the record of {body.name}" + (f": role {(await role_doc(now_role) or {}).get('name', now_role)} to {(await role_doc(body.role))['name']}" if body.role != now_role else ""), "access" if body.role != now_role else "", user_id)
     return await employee(user_id, user)
 
 

@@ -194,16 +194,33 @@ async def waiting(_user: dict = Depends(_admin)):
 
 @router.post("/admin/carriers/{user_id}", status_code=204)
 async def decide(user_id: str, body: Decision, user: dict = Depends(can("truck_documents:approve"))):
+    if not body.approve and len(body.note.strip()) < 3:
+        raise HTTPException(status_code=422, detail="Write a short reason. The truck owner will read it.")
     status = "approved" if body.approve else "rejected"
-    res = await db.goods_carriers.update_one({"user_id": user_id}, {"$set": {"status": status, "note": body.note.strip() or None, "needs_approval": not body.approve}})
-    if not res.matched_count:
+    # Two checkers may have the page open: an approval never undoes a refusal somebody made meanwhile.
+    before = "pending" if body.approve else {"$in": ["pending", "approved"]}
+    if not await db.goods_carriers.find_one({"user_id": user_id}, {"_id": 1}):
         raise HTTPException(status_code=404, detail="Carrier not found")
+    res = await db.goods_carriers.update_one({"user_id": user_id, "status": before}, {"$set": {"status": status, "note": body.note.strip() or None, "needs_approval": not body.approve}})
+    if not res.matched_count:
+        raise HTTPException(status_code=409, detail="Another team member already decided this")
     await log(user["user_id"], f"{'Approved' if body.approve else 'Refused'} the truck documents of {await name_of(user_id)}{f': {body.note.strip()}' if body.note.strip() else ''}")
     if not body.approve:
-        await db.goods_trips.update_many({"carrier_id": user_id}, {"$set": {"status": "cancelled"}})
+        await _call_off_trips(user_id)
     await notify(user_id, "confirmed" if body.approve else "declined",
                  "Your documents are verified" if body.approve else "Your documents were not approved",
                  body.note.strip() or "Open Goods to continue.", "/goods")
+
+
+async def _call_off_trips(uid: str) -> None:
+    """Papers refused: open trips end and the senders are told. A parcel already on board can still be delivered; past trips stay as they were."""
+    loaded = await db.parcels.distinct("trip_id", {"carrier_id": uid, "status": "picked"})
+    for p in await db.parcels.find({"carrier_id": uid, "status": {"$in": ["requested", "accepted"]}}, {"_id": 0, "id": 1, "sender_id": 1, "what": 1}).to_list(300):
+        done = await db.parcels.update_one({"id": p["id"], "status": {"$in": ["requested", "accepted"]}}, {"$set": {"status": "cancelled"}})
+        if done.modified_count:
+            await notify(p["sender_id"], "cancelled", "This truck cannot take your parcel", f"{p['what']}. Please choose another truck.", f"/goods/parcels/{p['id']}")
+    await db.goods_trips.update_many({"carrier_id": uid, "status": "open", "id": {"$in": loaded}}, {"$set": {"free_kg": 0}})
+    await db.goods_trips.update_many({"carrier_id": uid, "status": "open", "id": {"$nin": loaded}}, {"$set": {"status": "cancelled"}})
 
 
 # --- Trips with spare space ---

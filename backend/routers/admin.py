@@ -13,7 +13,7 @@ from pydantic import BaseModel, EmailStr, Field
 from starlette.concurrency import run_in_threadpool
 
 from clerk_auth import clerk_primary_email, require_user
-from company.access import OWNER, access_of, can, check_grant, check_level, role_doc, role_of
+from company.access import NOT_ON_TEAM, OWNER, access_of, can, check_grant, check_level, role_doc, role_of
 from company.bootstrap import claim_ceo
 from company.catalog import PERMISSIONS, said, with_view
 from company.models import LogRow
@@ -209,7 +209,7 @@ async def me(user: dict = Depends(require_user)):
     may = access.permissions
     return AdminMe(
         role=access.role, role_name=access.role_name, permissions=sorted(may),
-        customers=await db.users.count_documents({"deleted_at": None}) if "customers:view" in may else 0,
+        customers=await db.users.count_documents(NOT_ON_TEAM) if "customers:view" in may else 0,
         reports=await db.reports.count_documents(OPEN) if "support:view" in may else 0,
         help=await db.help_messages.count_documents({"status": "open"}) if "support:view" in may else 0,
         documents=await db.goods_carriers.count_documents({"status": "pending"}) if "truck_documents:view" in may else 0,
@@ -340,8 +340,8 @@ async def company(_user: dict = Depends(can("dashboard:view"))):
     week = now - timedelta(days=7)
     today = _today()
     return Company(
-        customers=await db.users.count_documents({"deleted_at": None}),
-        new_customers=await db.users.count_documents({"deleted_at": None, "created_at": {"$gte": week}}),
+        customers=await db.users.count_documents(NOT_ON_TEAM),
+        new_customers=await db.users.count_documents({**NOT_ON_TEAM, "created_at": {"$gte": week}}),
         rides_today=await db.rides.count_documents({**PUBLISHED, "departure_at": today, "status": {"$ne": "cancelled"}}),
         rides_on_road=await db.rides.count_documents({**PUBLISHED, "departure_at": {"$lte": now}, "status": {"$in": ["active", "full"]}}),
         parcels_today=await db.parcels.count_documents({"departure_at": today, "status": {"$nin": ["cancelled", "declined"]}}),
@@ -399,7 +399,8 @@ async def find_customers(q: str) -> dict:
 @router.get("/customers", response_model=CustomerPage)
 async def customers(q: str = Query(default="", max_length=80), show: Literal["all", "reported", "stopped"] = "all", page: int = Query(default=0, ge=0, le=10_000),
                     _user: dict = Depends(can("customers:view"))):
-    both: list[dict] = [{"deleted_at": None}]
+    # An employee is on the Employees page. Only a report about one still shows here.
+    both: list[dict] = [{"deleted_at": None} if show == "reported" else NOT_ON_TEAM]
     if q.strip():
         both.append(await find_customers(q.strip()))
     if show == "stopped":
@@ -561,7 +562,7 @@ async def invite(body: InviteCreate, user: dict = Depends(can("employees:create"
     doc = {"token": secrets.token_urlsafe(24), "name": body.name.strip(), "email": email, "role": body.role, "allow": allow, "deny": deny, "invited_by": user["user_id"], "expires_at": utcnow() + INVITE_DAYS}
     await db.admin_invites.delete_many({"email": email})  # an older link for the same person stops working
     await db.admin_invites.insert_one(dict(doc))
-    await log(user["user_id"], f"Made a {body.role} link for {body.name.strip()} {email}{_choice(doc)}")
+    await log(user["user_id"], f"Made a login link for {body.name.strip()} {email}, {(await role_doc(body.role))['name']}{_choice(doc)}")
     return _invite_out(doc)
 
 
@@ -608,7 +609,7 @@ async def join(token: str, user: dict = Depends(require_user)):
         await db.access_overrides.insert_many(rules)
     await db.users.update_one({"user_id": uid}, {"$set": {"admin_role": d["role"], "staff_name": d["name"]}})
     await ensure_employee(uid, manager_id=d["invited_by"] if await role_of(d["invited_by"]) else None)
-    await log(uid, f"Joined the team as {d['role']}{_choice(d)}", "access", uid)
+    await log(uid, f"Joined the team as {(await role_doc(d['role']))['name']}{_choice(d)}", "access", uid)
     return await me(user)
 
 

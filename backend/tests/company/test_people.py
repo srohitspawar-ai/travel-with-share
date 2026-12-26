@@ -1,5 +1,7 @@
 import pytest
 
+from models.rides import utcnow
+
 from tests.company.conftest import run
 
 
@@ -28,7 +30,7 @@ def test_change_an_employee(api):
     assert (row["name"], row["title"], row["role"], row["department_id"], row["team_id"], row["manager"]["user_id"], row["joined_on"]) == ("Sunil", "Support lead", "employee", hr, team, "admin", "2026-12-01")
     assert api("support", "GET", "/admin/help").status_code == 403, "the old role stops at once"
     assert [p["user_id"] for p in api.get("hr", "/company/employees/admin")["reports"]] == ["support"]
-    assert any("role support to employee" in x["action"] for x in api.get("ceo", "/admin/log"))
+    assert any("role Support Executive to Employee" in x["action"] for x in api.get("ceo", "/admin/log"))
 
 
 @pytest.mark.parametrize("bad", [{"manager_id": "customer"}, {"manager_id": "support"}, {"department_id": "nowhere"}, {"team_id": "nowhere"}, {"name": " "}, {"role": "owner"}, {"role": "nonsense"}, {"joined_on": "yesterday"}])
@@ -110,7 +112,7 @@ def test_own_page_and_history(api):
     me = api.get("employee", "/company/me")
     assert me["name"] == "Employee" and me["role_name"] == "Employee" and me["permissions"] == [] and me["manager"]["user_id"] == "ceo"
     api("admin", "PUT", "/company/employees/support", record(role="employee"))
-    assert any("role support to employee" in h["action"] for h in api.get("admin", "/company/employees/support/history"))
+    assert any("role Support Executive to Employee" in h["action"] for h in api.get("admin", "/company/employees/support/history"))
     assert api("employee", "GET", "/company/employees/support/history").status_code == 403
 
 
@@ -118,3 +120,35 @@ def test_numbers_come_from_the_records(api):
     api("ceo", "PUT", "/company/employees/support", record(joined_on="2020-01-01"))
     n = api.get("ceo", "/company/numbers")
     assert n["employees"] == 8 and n["new_this_month"] == 7 and len(n["joined_by_month"]) == 6 and sum(d["people"] for d in n["by_department"]) == 8
+
+
+def test_employees_are_not_counted_as_customers(api, db):
+    assert api.get("ceo", "/admin/me")["customers"] == api.get("ceo", "/admin/company")["customers"] == 1
+    assert [c["user_id"] for c in api.get("ceo", "/admin/customers")["items"]] == ["customer"]
+    assert [(h["kind"], h["id"]) for h in api.get("ceo", "/company/search?q=support@x")] == [("employee", "support")]
+    run(db.reports.insert_one({"reporter_id": "customer", "reported_id": "support", "reason": "Rude", "created_at": utcnow()}))
+    assert [c["user_id"] for c in api.get("ceo", "/admin/customers?show=reported")["items"]] == ["support"]
+
+
+def test_the_ceo_can_change_their_own_name_but_not_their_role(api, db):
+    assert api.get("ceo", "/company/employees/ceo")["can_change"] is True
+    assert api("ceo", "PUT", "/company/employees/ceo", record(name="Rohit", role="owner", title="Founder", manager_id=None)).status_code == 200
+    me = api.get("ceo", "/company/me")
+    assert (me["name"], me["title"], me["role"]) == ("Rohit", "Founder", "owner")
+    assert api("ceo", "PUT", "/company/employees/ceo", record(role="employee")).status_code == 422
+    assert api("ceo", "PUT", "/company/employees/ceo", record(role="owner", manager_id="admin")).status_code == 422
+    assert api("cofounder", "PUT", "/company/employees/ceo", record(role="owner")).status_code == 403
+    assert api.get("cofounder", "/company/employees/cofounder")["can_change"] is False
+
+
+def test_refusing_truck_papers(api, db):
+    run(db.goods_carriers.insert_one({"user_id": "customer", "name": "Kiran", "status": "pending"}))
+    run(db.goods_trips.insert_many([{"id": "old", "carrier_id": "customer", "status": "completed"}, {"id": "now", "carrier_id": "customer", "status": "open"}, {"id": "driving", "carrier_id": "customer", "status": "open", "free_kg": 50}]))
+    run(db.parcels.insert_many([{"id": i, "trip_id": t, "carrier_id": "customer", "sender_id": "sender", "what": "Books", "status": s} for i, t, s in (("a", "now", "requested"), ("b", "driving", "picked"), ("c", "old", "delivered"))]))
+    decide = lambda **body: api("checker", "POST", "/goods/admin/carriers/customer", body).status_code  # noqa: E731
+    assert decide(approve=False) == 422, "the truck owner must be told why"
+    assert decide(approve=False, note="RC photo is not clear") == 204
+    assert {t["id"]: t["status"] for t in run(db.goods_trips.find({}).to_list(9))} == {"old": "completed", "now": "cancelled", "driving": "open"}
+    assert {p["id"]: p["status"] for p in run(db.parcels.find({}).to_list(9))} == {"a": "cancelled", "b": "picked", "c": "delivered"}
+    assert run(db.notifications.count_documents({"user_id": "sender"})) == 1
+    assert decide(approve=True) == 409, "a second checker with an old page must not undo it"
