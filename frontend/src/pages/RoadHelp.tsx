@@ -127,7 +127,7 @@ export function RoadHelpList() {
       {kind === "food" ? !noPlace && <FoodNear places={places} km={shownKm} near={near?.name} full={full} icon={<Icon className="size-6" />} color={k.color} /> : (
         <>
           {!!places?.length && <p data-testid="help-count" className="text-sm text-slate-300">{countText(places.length, shownKm, near?.name)}</p>}
-          {places?.slice(0, show).map((p, i) => <PlaceCard key={`${p.lat},${p.lng}`} place={p} from={near?.name} index={i} icon={<Icon className="size-6" />} color={k.color} />)}
+          {places?.slice(0, show).map((p, i) => <PlaceCard key={`${p.lat},${p.lng}`} place={p} from={near?.name} index={i} icon={<Icon className="size-6" />} color={k.color} number={kind === "hotel"} />)}
           {!!places && places.length > show && <button type="button" data-testid="help-more" onClick={() => setShow(show + PAGE)} className="min-h-12 w-full rounded-xl border border-slate-600 font-semibold text-white hover:border-slate-400">Show more</button>}
         </>
       )}

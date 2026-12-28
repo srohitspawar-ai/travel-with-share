@@ -45,13 +45,25 @@ export const MOST = 200;
 /** How long our server may take before the phone starts its own search beside it. */
 const SERVER_MS = 5_000;
 
-function phoneOf(tags: Record<string, string>) {
+function phonesOf(tags: Record<string, string>) {
+  const out: string[] = [];
   for (const key of ["phone", "contact:phone", "mobile", "contact:mobile"])
     for (const part of (tags[key] ?? "").split(/[;,/]/)) {
       const number = part.replace(/[^\d+]/g, "");
-      if (/^\+?\d{8,14}$/.test(number)) return number;
+      if (/^\+?\d{8,14}$/.test(number)) out.push(number);
     }
-  return null;
+  return out;
+}
+
+/** "+918321234567" is hard to read and to copy by hand: "+91 83212 34567" */
+export const phoneText = (n: string) => n.replace(/^(\+91)?(\d{5})(\d{5})$/, (_, code, a, b) => `${code ? "+91 " : ""}${a} ${b}`);
+
+/** Numbers the map gives to hotels with different names. They reach the wrong place, so nobody should call them. */
+function repeated(found: { name: string; phones: string[] }[]) {
+  const names = new Map<string, Set<string>>();
+  for (const { name, phones } of found)
+    for (const n of phones) names.set(n.slice(-10), (names.get(n.slice(-10)) ?? new Set()).add(name.toLowerCase()));
+  return new Set([...names].filter(([, who]) => who.size > 1).map(([n]) => n));
 }
 
 export function parseHelp(kind: HelpKind, lat: number, lng: number, elements: Element[]): HelpPlace[] {
@@ -62,11 +74,13 @@ export function parseHelp(kind: HelpKind, lat: number, lng: number, elements: El
       if (at.lat == null || at.lon == null) return [];
       const name = (tags["name:en"] || tags.name || tags.brand || KINDS[kind][1]).trim();
       const food = kind === "food" ? { id: e.type && e.id ? `${e.type}/${e.id}` : null, veg: vegLabel(tags), foods: foodsOf(tags) } : {};
-      return [{ name, lat: at.lat, lng: at.lon, away: km(lat, lng, at.lat, at.lon), phone: phoneOf(tags), ...food }];
+      return [{ name, lat: at.lat, lng: at.lon, away: km(lat, lng, at.lat, at.lon), phones: phonesOf(tags), ...food }];
     })
     .sort((a, b) => a.away - b.away);
+  const wrong = kind === "hotel" ? repeated(found) : new Set<string>();
   const out: HelpPlace[] = [];
-  for (const { away, ...p } of found) {
+  for (const { away, phones, ...rest } of found) {
+    const p = { ...rest, phone: phones.find((n) => !wrong.has(n.slice(-10))) ?? null };
     if (out.length === MOST) break;
     const twin = out.find((o) => o.name.toLowerCase() === p.name.toLowerCase() && km(o.lat, o.lng, p.lat, p.lng) < 0.2);
     if (!twin) out.push({ ...p, distance_km: Math.round(away * 10) / 10 });
