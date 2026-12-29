@@ -3,6 +3,7 @@ import { Feather } from "@expo/vector-icons";
 import { badgeLabel, formatDeparture, formatKm, formatMoney, PARTICIPATION, PLACE_TYPE_LABELS, RIDE_TONE, vehicleLabel } from "@/lib/format";
 import { C, F, tint } from "@/lib/theme";
 import type { Participation, Ride } from "@/lib/types";
+import { Reviews } from "./bits";
 import RideMenu from "./RideMenu";
 import { Card, Pill, Row, T } from "./ui";
 
@@ -56,13 +57,8 @@ export default function RideCard({ ride, action, testID, invite = false, selecte
           <View style={{ flex: 1 }}>
             <Row gap={6}>
               <T v="h3" lines={1}>{ride.owner_name}</T>
-              {ride.owner_rating != null ? (
-                <Row gap={2} style={{ alignItems: "center" }}>
-                  <Feather name="star" size={11} color={C.amberText} />
-                  <T v="tiny" color={C.amberText} testID={testID ? `${testID}-rating` : undefined}>{`${ride.owner_rating} (${ride.owner_rating_count})`}</T>
-                </Row>
-              ) : null}
             </Row>
+            {ride.owner_rating != null ? <Reviews path={`/users/${ride.owner_id}/reviews`} average={ride.owner_rating} count={ride.owner_rating_count} name={ride.owner_name} testID={testID ? `${testID}-rating` : undefined} /> : null}
             <Meta icon="truck" text={vehicleLabel(ride.participation, ride.mode, ride.vehicle_type)} />
           </View>
         </Row>

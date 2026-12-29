@@ -11,7 +11,11 @@
       "icon": "./assets/images/icon.png",
       "bundleIdentifier": "com.travelwithshare.app",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Used to set your pickup point to where you are."
+        "NSLocationWhenInUseUsageDescription": "Used to find rides, trucks and help near you, and to show a parcel's sender where the truck is while the app is open.",
+        "ITSAppUsesNonExemptEncryption": false,
+        "LSApplicationQueriesSchemes": [
+          "whatsapp"
+        ]
       },
       "supportsTablet": false
     },
@@ -42,7 +46,7 @@
           "data": [
             {
               "scheme": "https",
-              "host": "your-domain.com",
+              "host": "travel-with-share.vercel.app",
               "pathPrefix": "/ride/"
             }
           ],
@@ -79,7 +83,18 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Used to set your pickup point to where you are."
+          "locationWhenInUsePermission": "Used to find rides, trucks and help near you, and to show a parcel's sender where the truck is while the app is open.",
+          "locationAlwaysPermission": false,
+          "locationAlwaysAndWhenInUsePermission": false,
+          "motionUsagePermission": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Used to take photos of parcels, vehicles and papers.",
+          "photosPermission": "Used to choose photos of parcels, vehicles and papers.",
+          "microphonePermission": false
         }
       ]
     ],

@@ -1,6 +1,6 @@
-// Typed fetch layer over the shared FastAPI backend. The phone app has no proxy, so the
-// base comes from EXPO_PUBLIC_BACKEND_URL (mobile/.env) and every call sends the Bearer token.
-const BASE = `${process.env.EXPO_PUBLIC_BACKEND_URL ?? ""}/api`;
+// Typed fetch layer over the shared FastAPI backend. The website's address answers /api too (vercel.json), so the
+// app talks to it like the website does. EXPO_PUBLIC_BACKEND_URL is only for development.
+export const SITE = (process.env.EXPO_PUBLIC_BACKEND_URL || "https://travel-with-share.vercel.app").replace(/\/$/, "");
 
 export class ApiError extends Error {
   status: number;
@@ -13,26 +13,19 @@ export class ApiError extends Error {
   }
 }
 
-let token: string | null = null;
-let onUnauthorized: (() => void) | null = null;
-
-export function setApiToken(t: string | null): void {
-  token = t;
-}
-export function setUnauthorizedHandler(fn: (() => void) | null): void {
-  onUnauthorized = fn;
+let getToken: (() => Promise<string | null>) | null = null;
+/** The login gives a fresh, short token for every call. */
+export function setTokenGetter(fn: (() => Promise<string | null>) | null): void {
+  getToken = fn;
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
+  const token = await getToken?.();
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`${BASE}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-  if (!res.ok) {
-    const errBody = await res.json().catch(() => null);
-    if (res.status === 401 && token && !path.startsWith("/auth/session")) onUnauthorized?.();
-    throw new ApiError(res.status, errBody);
-  }
+  const res = await fetch(`${SITE}/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }

@@ -15,7 +15,7 @@ export default function SharedRide() {
   const q = useQuery({ queryKey: ["ride", id], queryFn: () => apiGet<Ride>(`/rides/${id}`), retry: false });
   if (q.isLoading) return <Screen><Loading /></Screen>;
   if (!q.data || q.isError || q.data.status === "cancelled" || q.data.status === "completed")
-    return <Screen testID="shared-ride-screen"><Empty testID="shared-ride-unavailable" title="This ride is no longer available" body="It may have been cancelled, filled up or is only open to some travellers." cta={{ label: "Find other rides", href: "/" }} /></Screen>;
+    return <Screen testID="shared-ride-screen"><Empty testID="shared-ride-unavailable" title="This ride is no longer available" body="It may have been cancelled, filled up or is only open to some travellers." cta={{ label: "Find other rides", href: "/find" }} /></Screen>;
   const r = q.data;
   const mine = r.owner_id === me;
   return (

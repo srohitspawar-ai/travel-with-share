@@ -1,5 +1,6 @@
 import { Linking, Share } from "react-native";
 import * as Clipboard from "expo-clipboard";
+import { SITE } from "@/lib/api";
 import { PARTICIPATION, shortPlace } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import type { Participation } from "@/lib/types";
@@ -7,7 +8,7 @@ import { Btn, Row } from "./ui";
 
 /** Public web link (opens in any browser, even without the app). */
 export function rideShareUrl(id: string): string {
-  return `${process.env.EXPO_PUBLIC_BACKEND_URL ?? ""}/ride/${id}`;
+  return `${SITE}/ride/${id}`;
 }
 
 export default function ShareRideButton({ id, participation, from, to, testID }: { id: string; participation: Participation; from: string; to: string; testID: string }) {

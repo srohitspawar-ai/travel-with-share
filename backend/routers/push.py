@@ -67,6 +67,13 @@ async def register_push(body: PushRegistration, user: dict = Depends(require_use
     return {"status": "registered"}
 
 
+@router.post("/unregister-push", status_code=204)
+async def unregister_push(body: PushRegistration, user: dict = Depends(require_user)):
+    """Signing out in the phone app: this phone must not get that person's alerts any more."""
+    if body.expo_token:
+        await db.push_tokens.update_one({"token": body.expo_token, "user_id": user["user_id"]}, {"$set": {"disabled": True, "updated_at": utcnow()}})
+
+
 async def _send_expo(recipients: list[str], data: dict) -> None:
     tokens = [t["token"] async for t in db.push_tokens.find({"user_id": {"$in": recipients}, "disabled": {"$ne": True}}, {"_id": 0, "token": 1})]
     if not tokens:

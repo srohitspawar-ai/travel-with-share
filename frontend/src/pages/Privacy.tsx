@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-const UPDATED = "26 December 2026";
+const UPDATED = "29 December 2026";
 
 function H({ children }: { children: React.ReactNode }) {
   return <h2 className="font-heading mt-6 text-lg font-bold text-white">{children}</h2>;
@@ -21,7 +21,7 @@ export default function Privacy() {
         <li><b>Account:</b> your name, email address and profile photo from your sign-in (email or Google).</li>
         <li><b>Rides you broadcast:</b> pickup and destination places, departure time, seats, fare details, vehicle note and optional flight/train number.</li>
         <li><b>Location:</b> when you tap "Use my location" or a nearby type (airport, railway station, bus stop), or open a list in Help on the road. To find places near you, that position is sent to our server and the map services below. If you have already allowed location, your rough area (about 1 km) is also used to show close places first while you type; it is remembered only on your phone. We do not track your location in the background.</li>
-        <li><b>Goods tracking:</b> while a carrier has a parcel on board and this website is open, the vehicle's latest place is sent to that parcel's sender. The carrier sees a notice and can stop it. Only the latest place is kept, and it is removed on delivery.</li>
+        <li><b>Goods tracking:</b> while a carrier has a parcel on board and this website or the app is open, the vehicle's latest place is sent to that parcel's sender. The carrier sees a notice and can stop it. Only the latest place is kept, and it is removed on delivery.</li>
         <li><b>Gender (optional, self-declared):</b> used only to offer women-only rides.</li>
         <li><b>Requests, chat messages and ratings</b> you exchange with other travellers, senders and carriers. Once you have a seat on a ride, signed-in people who find that ride see your first name and the area you travel between, not your address.</li>
         <li><b>Goods:</b> carriers give a name, mobile number, truck number and photos of the vehicle, driving licence and RC. Signed-in users can see the vehicle photo and truck number. The licence and RC are seen only by the app's owner and document checkers, and by senders whose parcel the carrier has accepted, until it is delivered. Senders give a parcel photo. After the carrier accepts, they add their own number, seen by the carrier until delivery, and the receiver's name and number, seen by the carrier only while the parcel is on board. Pickup and delivery photos are seen by the sender and carrier. Parcel photos are deleted 30 days after the parcel is delivered or its trip was cancelled, unless the parcel was reported.</li>
@@ -42,7 +42,7 @@ export default function Privacy() {
       </p>
       <H>Delete your account</H>
       <p data-testid="privacy-delete-instructions">
-        In the app: <b>My rides → Delete account</b>. On the website: sign in, open <Link to="/profile" className="text-sky-400 underline">My profile</Link>{" "}
+        In the app: <b>Profile → Delete my account</b>. On the website: sign in, open <Link to="/profile" className="text-sky-400 underline">My profile</Link>{" "}
         and tap <b>Delete my account</b>. This immediately cancels your open rides and requests, removes your name from past rides and messages,
         deletes your login, profile and alerts, and signs you out everywhere. Anonymous ride records may be kept for the other travellers' history.
       </p>
