@@ -44,7 +44,7 @@ export default function JoinRideButton({ result, from, to, seats, testID }: { re
           <View testID={`${testID}-sheet`} style={{ backgroundColor: C.panel, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 12, borderColor: C.border, borderWidth: 1 }}>
             <T v="h2">{JOIN_EN}</T>
             <T v="small">
-              Ask {ride.owner_name} to share the ride on {formatDeparture(ride.departure_at)}. They can accept or decline; once they accept, the ride is confirmed and you can chat. Phone numbers are shared only if you both agree.
+              Ask {ride.owner_name} to share the ride on {formatDeparture(ride.departure_at)}. They can accept or decline; once they accept, the ride is confirmed and you can chat.
             </T>
             <View style={{ backgroundColor: C.input, borderRadius: 12, padding: 12, gap: 4 }}>
               <T v="small" color={C.text}>{`Get on: ${(from ?? ride.pickup).label}`}</T>

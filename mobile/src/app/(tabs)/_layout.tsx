@@ -1,10 +1,13 @@
 import { Pressable, View } from "react-native";
 import { Tabs, useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
 import { apiGet } from "@/lib/api";
 import { C, F } from "@/lib/theme";
 import type { NotificationList } from "@/lib/types";
+import { useMe } from "@/lib/auth";
+import { LIVE, rideAsksMe } from "@/lib/useNow";
 import { T } from "@/components/ui";
 
 function Bell() {
@@ -24,13 +27,17 @@ function Bell() {
 }
 
 const TABS: [string, string, keyof typeof Feather.glyphMap][] = [
-  ["index", "Find a ride", "search"],
-  ["broadcast", "Publish", "radio"],
+  ["index", "Home", "home"],
   ["requests", "Requests", "inbox"],
-  ["more", "My rides", "user"],
+  ["my-rides", "My rides", "map"],
+  ["profile", "Profile", "user"],
 ];
 
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
+  const me = useMe();
+  // The same number as on the Requests page: people who wait for my answer.
+  const waiting = useQuery(LIVE).data?.filter((c) => rideAsksMe(c, me)).length ?? 0;
   return (
     <Tabs
       screenOptions={{
@@ -38,20 +45,19 @@ export default function TabsLayout() {
         headerShadowVisible: false,
         headerTintColor: C.text,
         headerTitle: "TRAVEL WITH SHARE",
-        headerTitleStyle: { fontFamily: F.display, fontSize: 16, letterSpacing: 0.3 },
+        headerTitleAlign: "left",
+        headerTitleStyle: { fontFamily: F.display, fontSize: 16 },
         headerRight: () => <Bell />,
         sceneStyle: { backgroundColor: C.page },
-        tabBarStyle: { backgroundColor: "#0B1120", borderTopColor: C.border, height: 64, paddingTop: 6, paddingBottom: 8 },
-        tabBarActiveTintColor: C.sky,
-        tabBarInactiveTintColor: C.dim,
-        tabBarLabelStyle: { fontFamily: F.medium, fontSize: 11 },
+        tabBarStyle: { backgroundColor: "#0B1120", borderTopColor: C.border, height: 70 + insets.bottom, paddingTop: 6, paddingBottom: 6 + insets.bottom },
+        tabBarActiveTintColor: "#38BDF8",
+        tabBarInactiveTintColor: C.muted,
+        tabBarLabelStyle: { fontFamily: F.bold, fontSize: 12 },
       }}
     >
       {TABS.map(([name, title, icon]) => (
-        <Tabs.Screen key={name} name={name} options={{ title, tabBarButtonTestID: `tab-${name}`, tabBarIcon: ({ color }) => <Feather name={icon} size={20} color={color as string} /> }} />
+        <Tabs.Screen key={name} name={name} options={{ title, tabBarButtonTestID: `tab-${name}`, tabBarBadge: name === "requests" && waiting ? waiting : undefined, tabBarBadgeStyle: { backgroundColor: C.rose, color: "#fff" }, tabBarIcon: ({ color }) => <Feather name={icon} size={22} color={color as string} /> }} />
       ))}
-      {/* Matches stays reachable (/matches from My rides) without its own tab. */}
-      <Tabs.Screen name="matches" options={{ href: null, title: "Matches" }} />
     </Tabs>
   );
 }

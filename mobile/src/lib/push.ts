@@ -10,6 +10,15 @@ import { apiPost } from "./api";
 export const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 export const pushSupported = Platform.OS !== "web" && !isExpoGo;
 
+let registered: string | null = null;
+
+/** Before signing out: this phone must not get that person's alerts any more. */
+export async function forgetPush(): Promise<void> {
+  if (!registered) return;
+  await apiPost("/unregister-push", { platform: Platform.OS, expo_token: registered }).catch(() => undefined);
+  registered = null;
+}
+
 export async function registerForPush(): Promise<void> {
   if (!pushSupported) return;
   try {
@@ -20,6 +29,7 @@ export async function registerForPush(): Promise<void> {
     const device = await Notifications.getDevicePushTokenAsync().catch(() => null);
     if (!expo && !device) return;
     await apiPost("/register-push", { platform: Platform.OS, expo_token: expo?.data ?? null, device_token: device ? String(device.data) : null });
+    registered = expo?.data ?? null;
   } catch {
     // push is best-effort (e.g. FCM credentials not set up yet)
   }

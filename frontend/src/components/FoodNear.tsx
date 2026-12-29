@@ -82,7 +82,7 @@ export default function FoodNear({ places, icon, color, km, near, full }: { plac
       {found.slice(0, show).map((p, i) => {
         const s = p.id ? stars[p.id] : undefined;
         return (
-          <PlaceCard key={`${p.lat},${p.lng}`} place={p} from={near} index={i} icon={icon} color={color} badge={<VegBadge veg={p.veg} />}
+          <PlaceCard key={`${p.lat},${p.lng}`} place={p} from={near} index={i} icon={icon} color={color} number badge={<VegBadge veg={p.veg} />}
             line={s && <span data-testid="stars" className="text-sm text-slate-300"><Star aria-hidden className="mr-1 inline size-4 fill-amber-400 align-[-3px] text-amber-400" /><b className="text-amber-300">{s.average.toFixed(1)}</b> from {s.people} {s.people === 1 ? "person" : "people"}</span>}>
             {p.id && <GiveStars place={p} stars={s} />}
           </PlaceCard>

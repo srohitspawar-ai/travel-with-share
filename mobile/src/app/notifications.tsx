@@ -51,7 +51,7 @@ export default function Notifications() {
             testID={`notification-item-${n.id}`}
             onPress={() => {
               if (!n.read) markOne.mutate(n.id);
-              router.push(n.link as Href);
+              router.push((n.link || "/") as Href);
             }}
             style={({ pressed }) => ({ borderRadius: 16, borderWidth: 1, borderColor: C.border, padding: 12, backgroundColor: n.read ? C.panel : tint(C.sky, 0.08), opacity: pressed ? 0.8 : 1 })}
           >

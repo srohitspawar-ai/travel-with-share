@@ -41,14 +41,24 @@ def query(kind: str, lat: float, lng: float, km: int) -> str:
     return f"[out:json][timeout:15];nwr{KINDS[kind][0]}(around:{km * 1000},{lat},{lng});out center;"
 
 
-def phone(tags: dict) -> str | None:
-    """The first number that can be dialled."""
+def phones(tags: dict) -> list[str]:
+    """The numbers that can be dialled, best first."""
+    out = []
     for key in ("phone", "contact:phone", "mobile", "contact:mobile"):
         for part in re.split(r"[;,/]", str(tags.get(key) or "")):
             number = re.sub(r"[^\d+]", "", part)
             if re.fullmatch(r"\+?\d{8,14}", number):
-                return number
-    return None
+                out.append(number)
+    return out
+
+
+def repeated(found: list[tuple]) -> set[str]:
+    """Numbers the map gives to hotels with different names. They reach the wrong place, so nobody should call them."""
+    names: dict[str, set[str]] = {}
+    for _, name, _, _, numbers, _ in found:
+        for n in numbers:
+            names.setdefault(n[-10:], set()).add(name.casefold())
+    return {n for n, who in names.items() if len(who) > 1}
 
 
 def parse(kind: str, lat: float, lng: float, elements: list[dict], most: int | None = None) -> list[dict]:
@@ -62,10 +72,12 @@ def parse(kind: str, lat: float, lng: float, elements: list[dict], most: int | N
         # A petrol pump without a name is still a petrol pump.
         name = str(tags.get("name:en") or tags.get("name") or tags.get("brand") or KINDS[kind][1]).strip()
         la, lo = float(at["lat"]), float(at["lon"])
-        found.append((haversine_km((lng, lat), (lo, la)), name, la, lo, phone(tags), e))
+        found.append((haversine_km((lng, lat), (lo, la)), name, la, lo, phones(tags), e))
     found.sort(key=lambda f: f[:4])
+    wrong = repeated(found) if kind == "hotel" else set()
     out: list[dict] = []
-    for km, name, la, lo, number, e in found:
+    for km, name, la, lo, numbers, e in found:
+        number = next((n for n in numbers if n[-10:] not in wrong), None)
         # The map often has one place twice, as a point and as a building. Two pumps of one brand are both kept.
         twin = next((o for o in out if o["name"].casefold() == name.casefold() and haversine_km((o["lng"], o["lat"]), (lo, la)) < SAME_PLACE_KM), None)
         if twin:

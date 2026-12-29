@@ -7,15 +7,19 @@ import DateTimeField from "@/components/DateTimeField";
 import MapView from "@/components/MapView";
 import PlacePicker, { resultToPlace, reversePlace } from "@/components/PlacePicker";
 import { useProfile } from "@/components/ProfileCard";
+import { FinishRide } from "@/components/RideParts";
 import RadiusSelector from "@/components/RadiusSelector";
 import { Btn, Chip, Chips, Collapsible, Field, Notice, Row, Screen, Section, styles, T, Toggle } from "@/components/ui";
 import { apiGet, apiPost } from "@/lib/api";
 import { useDisplayName } from "@/lib/auth";
-import { CAB_PROVIDERS, currencySymbol, errorMessage, formatKm, formatMoney, MODE_LABELS, PARTICIPATION, PARTICIPATIONS, windowLabel } from "@/lib/format";
+import { CAB_PROVIDERS, currencySymbol, errorMessage, formatKm, formatMoney, MODE_LABELS, PARTICIPATION, windowLabel } from "@/lib/format";
 import { C } from "@/lib/theme";
+import { howLong } from "@/lib/rideTime";
 import { toast } from "@/lib/toast";
+import { driveMinutes } from "@/lib/traffic";
 import type { ArrivalInfo, FareEstimate, FlightStatus, GeoPoint, Participation, Place, Ride, RideCreate, RideMode, RouteInfo, VehicleType } from "@/lib/types";
 
+const PARTICIPATIONS: Participation[] = ["will_book", "booked", "own_car"];
 const DETOURS = [0.5, 1, 2, 3, 5, 10];
 const WINDOWS = [15, 30, 60, 120, 240];
 const EXIT_BUFFERS = [15, 30, 45, 60];
@@ -25,7 +29,7 @@ export default function Broadcast() {
   const router = useRouter();
   const qc = useQueryClient();
   const params = useLocalSearchParams<{ as?: string }>();
-  const blocker = useQuery({ queryKey: ["rides", "blocker"], queryFn: () => apiGet<{ reason: string | null }>("/rides/blocker") });
+  const blocker = useQuery({ queryKey: ["rides", "blocker"], queryFn: () => apiGet<{ reason: string | null; ride_id?: string | null }>("/rides/blocker") });
   const defaultName = useDisplayName();
   const [name, setName] = useState(defaultName);
   const [participation, setParticipation] = useState<Participation>("will_book");
@@ -44,6 +48,7 @@ export default function Broadcast() {
   const [seatPrice, setSeatPrice] = useState("");
   const [fuelCost, setFuelCost] = useState("8");
   const [vehicleNote, setVehicleNote] = useState("");
+  const [vehicleNumber, setVehicleNumber] = useState("");
   const [destRadius, setDestRadius] = useState(1000);
   const [pickupRadius, setPickupRadius] = useState(500);
   const [maxDetour, setMaxDetour] = useState(3);
@@ -151,6 +156,7 @@ export default function Broadcast() {
       estimated_fare: participation === "will_book" ? Number(estimatedFare) : null,
       fuel_cost_per_km: participation === "own_car" ? Number(fuelCost) : null,
       vehicle_note: vehicleNote.trim() || null,
+      vehicle_number: participation === "own_car" ? vehicleNumber.trim() || null : null,
       preferences: { dest_radius_m: destRadius, pickup_radius_m: pickupRadius, max_detour_km: maxDetour, time_window_min: windowMin },
       currency: "INR",
     });
@@ -164,7 +170,8 @@ export default function Broadcast() {
     return (
       <Screen testID="broadcast-screen">
         <Notice color={C.amber} testID="broadcast-blocked">{blocker.data.reason}</Notice>
-        <Btn label="Go to My rides" onPress={() => router.push("/more")} />
+        {blocker.data.ride_id ? <FinishRide rideId={blocker.data.ride_id} testID="publish-finish-ride" /> : null}
+        <Btn label="Go to My rides" variant={blocker.data.ride_id ? "outline" : "primary"} onPress={() => router.push("/my-rides" as Href)} />
       </Screen>
     );
 
@@ -177,7 +184,7 @@ export default function Broadcast() {
       <View style={{ gap: 6 }}>
         <MapView testID="broadcast-map" height={210} points={points} circles={circles} lines={lines} highlight={!!picking} onMapClick={picking ? (p) => mapPick.mutate(p) : undefined} />
         <T v="tiny" testID="broadcast-route-summary">
-          {mapPick.isPending ? "Identifying the spot…" : picking ? `Tap the map to set the ${picking}` : route.data ? `${formatKm(route.data.distance_km)} · ~${Math.round(route.data.duration_min)} min by road${route.data.source === "estimate" ? " (estimated — routing unavailable)" : ""}` : "Choose pickup and destination to preview the route"}
+          {mapPick.isPending ? "Identifying the spot…" : picking ? `Tap the map to set the ${picking}` : route.data ? `${formatKm(route.data.distance_km)} · about ${howLong(driveMinutes(route.data.distance_km, arrivalOn ? new Date() : departure, route.data.duration_min) * 60_000)} with traffic${route.data.source === "estimate" ? " (estimated distance)" : ""}` : "Choose pickup and destination to preview the route"}
         </T>
       </View>
 
@@ -199,7 +206,6 @@ export default function Broadcast() {
         ) : null}
         {participation === "will_book" ? <Notice color={C.amber} testID="broadcast-planned-note">Your ride will show as "Planned — not booked yet". Find co-travellers first, agree who books, then book in the cab app and mark it as booked.</Notice> : null}
         {participation === "booked" ? <Notice color={C.sky}>{APP_NOTE}</Notice> : null}
-        {participation === "join" ? <Notice color={C.fuchsia}>You don't need a car or booking — we'll match you with travellers who are booking a cab, already booked one, or driving your way.</Notice> : null}
       </Section>
 
       <Section title="Route">
@@ -254,6 +260,7 @@ export default function Broadcast() {
             </View>
           </Notice>
         ) : null}
+        {participation === "own_car" ? <Field testID="broadcast-vehicle-number-input" label="Vehicle number (optional). Only a confirmed rider sees it." value={vehicleNumber} autoCapitalize="characters" onChangeText={(t) => setVehicleNumber(t.toUpperCase())} maxLength={15} placeholder="MH 12 AB 1234" /> : null}
         <Field testID="broadcast-vehicle-note-input" label="Vehicle / note (optional)" value={vehicleNote} onChangeText={setVehicleNote} maxLength={120} placeholder="White Swift, Gate 4" />
       </Section>
 
@@ -261,7 +268,7 @@ export default function Broadcast() {
         {isWoman ? (
           <Toggle testID="women-only-toggle" title="Women-only ride" sub="Only women travellers can see and join" value={womenOnly} onChange={setWomenOnly} color={C.fuchsia} />
         ) : (
-          <Notice color={C.fuchsia}>Women-only rides: set "Woman" in My rides → profile to offer or join them.</Notice>
+          <Notice color={C.fuchsia}>Women-only rides: set "Woman" in Profile to offer or join them.</Notice>
         )}
       </Section>
 

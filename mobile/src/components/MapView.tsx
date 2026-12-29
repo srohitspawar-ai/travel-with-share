@@ -2,6 +2,7 @@
 import { createElement, useMemo } from "react";
 import { Platform, View } from "react-native";
 import { WebView } from "react-native-webview";
+import { SITE } from "@/lib/api";
 import { C } from "@/lib/theme";
 import GoogleNativeMap, { nativeGoogleMaps } from "./GoogleNativeMap";
 import type { GeoPoint } from "@/lib/types";
@@ -58,7 +59,7 @@ export default function MapView({ points = [], circles = [], lines = [], onMapCl
       ) : (
         <WebView
           originWhitelist={["*"]}
-          source={{ html: source, baseUrl: process.env.EXPO_PUBLIC_BACKEND_URL ?? "" }}
+          source={{ html: source, baseUrl: SITE }}
           onMessage={(e) => onMessage(e.nativeEvent.data)}
           style={{ backgroundColor: C.input }}
           scrollEnabled={false}

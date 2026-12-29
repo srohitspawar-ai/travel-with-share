@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useRef, useState } from "react";
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { StyleProp, TextInputProps, TextStyle, ViewStyle } from "react-native";
 import { useRouter } from "expo-router";
 import type { Href } from "expo-router";
@@ -13,8 +13,8 @@ const TEXT: Record<Variant, TextStyle> = {
   h2: { fontFamily: F.heading, fontSize: 18, lineHeight: 24, color: C.text },
   h3: { fontFamily: F.heading, fontSize: 15, lineHeight: 20, color: C.text },
   body: { fontFamily: F.body, fontSize: 15, lineHeight: 21, color: C.text },
-  small: { fontFamily: F.body, fontSize: 13, lineHeight: 18, color: C.muted },
-  tiny: { fontFamily: F.body, fontSize: 11, lineHeight: 15, color: C.muted },
+  small: { fontFamily: F.body, fontSize: 14, lineHeight: 20, color: C.muted },
+  tiny: { fontFamily: F.body, fontSize: 13, lineHeight: 18, color: C.muted },
   mono: { fontFamily: F.mono, fontSize: 14, color: C.text },
   label: { fontFamily: F.bold, fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase", color: C.muted },
 };
@@ -28,7 +28,12 @@ export function T({ v = "body", color, style, children, testID, lines }: { v?: V
 }
 
 export function Screen({ children, onRefresh, refreshing = false, testID }: { children: React.ReactNode; onRefresh?: () => void; refreshing?: boolean; testID?: string }) {
+  // How far down the page starts, so the keyboard pushes a box up by exactly the right amount.
+  const box = useRef<React.ComponentRef<typeof View>>(null);
+  const [top, setTop] = useState(0);
   return (
+    <View ref={box} style={{ flex: 1, backgroundColor: C.page }} onLayout={() => box.current?.measureInWindow((_x, y) => setTop(y || 0))}>
+    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={top} style={{ flex: 1 }}>
     <ScrollView
       testID={testID}
       style={{ flex: 1, backgroundColor: C.page }}
@@ -38,6 +43,8 @@ export function Screen({ children, onRefresh, refreshing = false, testID }: { ch
     >
       {children}
     </ScrollView>
+    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -74,7 +81,7 @@ export function Collapsible({ title, note, children, testID }: { title: string; 
   );
 }
 
-type BtnVariant = "primary" | "success" | "outline" | "ghost" | "danger" | "amber" | "indigo" | "whatsapp";
+type BtnVariant = "primary" | "success" | "outline" | "ghost" | "danger" | "amber" | "indigo" | "whatsapp" | "light";
 const BTN: Record<BtnVariant, { bg: string; fg: string; border?: string }> = {
   primary: { bg: C.sky, fg: "#fff" },
   success: { bg: C.emerald, fg: "#fff" },
@@ -84,15 +91,17 @@ const BTN: Record<BtnVariant, { bg: string; fg: string; border?: string }> = {
   amber: { bg: C.amber, fg: "#0B1120" },
   indigo: { bg: C.indigo, fg: "#fff" },
   whatsapp: { bg: C.whatsapp, fg: "#07210F" },
+  light: { bg: "#fff", fg: "#000" },
 };
 
-export function Btn({ label, onPress, variant = "primary", icon, loading, disabled, testID, style, big }: { label: string; onPress: () => void; variant?: BtnVariant; icon?: keyof typeof Feather.glyphMap; loading?: boolean; disabled?: boolean; testID?: string; style?: StyleProp<ViewStyle>; big?: boolean }) {
+export function Btn({ label, onPress, variant = "primary", icon, loading, disabled, testID, style, big, accessibilityLabel }: { accessibilityLabel?: string; label: string; onPress: () => void; variant?: BtnVariant; icon?: keyof typeof Feather.glyphMap; loading?: boolean; disabled?: boolean; testID?: string; style?: StyleProp<ViewStyle>; big?: boolean }) {
   const s = BTN[variant];
   const off = disabled || loading;
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? (label || undefined)}
       accessibilityState={{ disabled: !!off }}
       disabled={off}
       onPress={onPress}
@@ -103,9 +112,7 @@ export function Btn({ label, onPress, variant = "primary", icon, loading, disabl
       ]}
     >
       {loading ? <ActivityIndicator size="small" color={s.fg} /> : icon ? <Feather name={icon} size={big ? 18 : 16} color={s.fg} /> : null}
-      <Text style={{ color: s.fg, fontFamily: F.bold, fontSize: big ? 16 : 14 }} numberOfLines={1}>
-        {label}
-      </Text>
+      {label ? <Text style={{ color: s.fg, fontFamily: F.bold, fontSize: big ? 16 : 14, flexShrink: 1 }} numberOfLines={1}>{label}</Text> : null}
     </Pressable>
   );
 }

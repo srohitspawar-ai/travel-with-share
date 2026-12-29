@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
+import { ask, RateBox } from "@/components/bits";
 import ChatPanel from "@/components/ChatPanel";
-import ContactPanel from "@/components/ContactPanel";
 import { ParticipationBadge, RouteLines } from "@/components/RideCard";
+import { PartnerCard, Passengers, ReportBlock, RideTime, type RidePerson } from "@/components/RideParts";
 import { Btn, Card, Chip, Field, Loading, Notice, Pill, Row, Screen, styles, T } from "@/components/ui";
 import { useConnectionAction } from "@/lib/connectionAction";
 import { apiGet, apiPost } from "@/lib/api";
@@ -13,38 +14,20 @@ import { useMe } from "@/lib/auth";
 import { CAB_PROVIDERS, CONN_TONE, CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatMoney, MODE_LABELS } from "@/lib/format";
 import { C, tint } from "@/lib/theme";
 import { toast } from "@/lib/toast";
-import type { Connection, Ride, RideMode } from "@/lib/types";
+import type { Connection, Ride, RideMode, RidePassenger } from "@/lib/types";
 
 function RatePanel({ c, me, other }: { c: Connection; me: string; other: string }) {
   const qc = useQueryClient();
-  const [stars, setStars] = useState(0);
-  const [comment, setComment] = useState("");
   const rate = useMutation({
-    mutationFn: () => apiPost<Connection>(`/connections/${c.id}/rating`, { stars, comment: comment.trim() || null }),
-    onSuccess: (u) => {
-      qc.setQueryData(["connection", c.id], u);
-      toast.success(`Thanks — you rated ${other} ${stars}★`);
-    },
+    mutationFn: (b: { stars: number; comment: string | null }) => apiPost<Connection>(`/connections/${c.id}/rating`, b),
+    onSuccess: (u) => { qc.setQueryData(["connection", c.id], u); toast.success("Thanks for your rating"); },
     onError: (e) => toast.error(errorMessage(e, "Could not save your rating")),
   });
-  if (c.rated_by.includes(me)) return <T v="tiny" testID="rating-done" style={{ textAlign: "center" }}>You rated {other}. Thanks for helping travellers choose trusted matches.</T>;
-  return (
-    <Card tone={C.amber} testID="rating-panel">
-      <T v="h2">How was travelling with {other}?</T>
-      <Row gap={4}>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <Pressable key={n} testID={`rating-star-${n}`} accessibilityLabel={`${n} star${n > 1 ? "s" : ""}`} onPress={() => setStars(n)} hitSlop={4} style={{ padding: 4 }}>
-            <Feather name="star" size={32} color={n <= stars ? C.amber : C.line} />
-          </Pressable>
-        ))}
-      </Row>
-      <Field testID="rating-comment-input" value={comment} maxLength={300} onChangeText={setComment} placeholder="Optional: punctual, friendly, clean cab…" />
-      <Btn testID="rating-submit-button" label="Submit rating" variant="amber" disabled={!stars} loading={rate.isPending} onPress={() => rate.mutate()} />
-    </Card>
-  );
+  if (c.rated_by.includes(me)) return <T v="small" testID="rating-done" style={{ textAlign: "center" }}>{`You rated ${other}. Thank you.`}</T>;
+  return <RateBox title={`How was travelling with ${other}?`} tags={["Safe driving", "On time", "Friendly", "Clean vehicle"]} busy={rate.isPending} onSend={(stars, comment) => rate.mutate({ stars, comment })} />;
 }
 
-const STEPS = ["Interested", "Accepted", "Pickup", "Completed"];
+const STEPS = ["Interested", "Accepted", "Completed"];
 
 export default function RequestDetail() {
   const { id = "" } = useLocalSearchParams<{ id: string }>();
@@ -53,6 +36,7 @@ export default function RequestDetail() {
   const act = useConnectionAction();
   const q = useQuery({ queryKey: ["connection", id], queryFn: () => apiGet<Connection>(`/connections/${id}`), refetchInterval: 15_000 });
   const c = q.data;
+  const riders = useQuery({ queryKey: ["connection", id, "co-riders"], queryFn: () => apiGet<RidePassenger[]>(`/connections/${id}/co-riders`), enabled: !!c && !c.outcome, refetchInterval: 30_000 });
 
   const [bookedProvider, setBookedProvider] = useState<RideMode>("uber");
   const [bookedFare, setBookedFare] = useState("");
@@ -84,7 +68,8 @@ export default function RequestDetail() {
           <RouteLines pickup={own.pickup_label} destination={own.destination_label} />
         </Card>
         {confirmed && c.outcome === "completed" ? <RatePanel c={c} me={me} other={other} /> : null}
-        <T v="tiny" style={{ textAlign: "center" }}>This ride is over, so chat and phone numbers are closed.</T>
+        <T v="tiny" style={{ textAlign: "center" }}>This ride is over, so chat is closed.</T>
+        <ReportBlock connectionId={c.id} otherName={other} />
       </Screen>
     );
   }
@@ -95,6 +80,13 @@ export default function RequestDetail() {
   const passengerRide = hostDrives ? c.from_ride : c.to_ride;
   const iAmOwner = (hostDrives ? c.host_id : c.requester_id) === me;
   const seats = confirmed ? c.party_size : passengerRide.participation === "join" ? passengerRide.seats_total : 1;
+  // Driver first, then everyone with a seat, then the person still waiting for a reply.
+  const [start, end] = [vehicleRide.pickup_label, vehicleRide.destination_label].map((l) => l.split(",")[0]);
+  const onRide: RidePerson[] = [
+    { name: iAmOwner ? "You" : other, is_me: iAmOwner, seats: 1, from_place: start, to_place: end, tag: vehicleRide.participation === "own_car" ? "Driver" : "Ride owner" },
+    ...(riders.data ?? []),
+    ...(confirmed ? [] : [{ name: iAmOwner ? other : "You", is_me: !iAmOwner, seats: 1, from_place: "", to_place: "", tag: "Waiting" }]),
+  ];
   const price = confirmed ? c.seat_price : vehicleRide.seat_price;
   const myRide = isHost ? c.to_ride : c.from_ride;
   const theirRide = isHost ? c.from_ride : c.to_ride;
@@ -173,6 +165,11 @@ export default function RequestDetail() {
         </Card>
       ) : null}
 
+      {confirmed ? <RideTime c={c} finishId={iAmOwner ? vehicleRide.id : undefined} /> : null}
+      {confirmed ? <PartnerCard connectionId={c.id} /> : null}
+      {riders.isSuccess ? <Card><Passengers people={onRide} title="Who is on this ride" testID="co-passengers" /></Card> : null}
+      {confirmed || c.status === "accepted" ? <ChatPanel id={c.id} otherId={isHost ? c.requester_id : c.host_id} otherName={other} empty="Say hello and decide the pickup place and time." /> : null}
+
       {sameRoute ? (
         <Card testID="request-route">
           <T v="h3">You are both going the same way</T>
@@ -190,14 +187,13 @@ export default function RequestDetail() {
         ))
       )}
 
-      {confirmed || c.status === "accepted" ? <ContactPanel connectionId={c.id} otherName={other} /> : null}
-      {confirmed || c.status === "accepted" ? <ChatPanel connectionId={c.id} me={me} otherName={other} /> : null}
 
       {(c.status === "pending" || c.status === "accepted" || confirmed) ? (
         <View style={{ borderTopWidth: 1, borderTopColor: tint(C.rose, 0.2), paddingTop: 8 }}>
-          <Btn testID="request-detail-cancel" variant="ghost" disabled={act.isPending} label={confirmed ? "Cancel this shared ride" : "Cancel request"} onPress={() => act.mutate({ id: c.id, action: "cancel" })} />
+          <Btn testID="request-detail-cancel" variant="ghost" disabled={act.isPending} label={confirmed ? "Cancel this shared ride" : "Cancel request"} onPress={() => ask(confirmed ? "Cancel this shared ride?" : "Cancel this request?", "The other traveller is told.", "Yes, cancel", () => act.mutate({ id: c.id, action: "cancel" }))} />
         </View>
       ) : null}
+      <ReportBlock connectionId={c.id} otherName={other} />
     </Screen>
   );
 }

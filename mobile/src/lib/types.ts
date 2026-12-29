@@ -49,6 +49,7 @@ export interface RideCreate {
   estimated_fare?: number | null;
   fuel_cost_per_km?: number | null;
   vehicle_note?: string | null;
+  vehicle_number?: string | null;
   preferences: RidePreferences;
   currency: string;
   arrival?: ArrivalInfo | null;
@@ -61,6 +62,7 @@ export interface RideUpdate {
 }
 
 export interface Ride {
+  from_interest?: boolean;
   vehicle_type: VehicleType | null;
   id: string;
   owner_id: string;
@@ -205,6 +207,10 @@ export interface Connection {
   rated_by: string[];
   /** How the shared ride ended; null while it is still on. */
   outcome?: "completed" | "cancelled" | null;
+  /** When the vehicle leaves, should arrive, and when the ride completes by itself. */
+  leaves_at?: string | null;
+  arrives_at?: string | null;
+  closes_at?: string | null;
   currency: string;
   created_at: string;
   updated_at: string;
@@ -226,6 +232,24 @@ export interface PlaceResult {
 
 export interface NearbyPlace extends PlaceResult {
   distance_km: number;
+}
+
+export interface LivePerson {
+  user_id: string;
+  name: string;
+  is_me: boolean;
+  lat: number;
+  lng: number;
+  /** Metres: how far off this may be. */
+  accuracy?: number | null;
+  updated_at: string;
+}
+
+export interface TrackState {
+  start: GeoPoint;
+  destination: GeoPoint;
+  route: number[][];
+  people: LivePerson[];
 }
 
 export interface ArrivalInfo {
@@ -290,6 +314,17 @@ export interface InterestCreate {
 }
 
 /** backend models/search.py */
+/** Someone who already has a seat: first name and area only. */
+export interface RidePassenger {
+  name: string;
+  is_me: boolean;
+  seats: number;
+  from_place: string;
+  to_place: string;
+  rating?: number | null;
+  rating_count?: number;
+}
+
 export interface RideSearchResult {
   ride: Ride;
   from_km: number;
@@ -301,6 +336,7 @@ export interface RideSearchResult {
   cost_basis: "seat" | "booked" | "estimate" | "fuel" | null;
   my_request_id: string | null;
   my_request_status: "pending" | "accepted" | "confirmed" | null;
+  passengers?: RidePassenger[];
 }
 
 export interface ContactShare {
@@ -368,20 +404,66 @@ export interface PublicRide {
   owner_rating_count: number;
 }
 
+export interface AccountDeleted {
+  ok: boolean;
+  cancelled_requests: number;
+  website_login_removed: boolean;
+}
+
+export interface Review {
+  stars: number;
+  comment: string | null;
+  by: string;
+  created_at: string;
+}
+
+export interface ReviewList {
+  average: number | null;
+  count: number;
+  items: Review[];
+}
+
+export interface Partner {
+  user_id: string;
+  name: string;
+  photo_url: string | null;
+  vehicle_number: string | null;
+  rating: number | null;
+  rating_count: number;
+}
+
+export interface StartState {
+  role: "rider" | "driver";
+  code: string | null;
+  started: boolean;
+}
+
+export interface Blocked {
+  id: string;
+  name: string;
+}
+
+export interface TripView {
+  name: string;
+  partner_name: string;
+  vehicle: string | null;
+  start_label: string;
+  destination_label: string;
+  start: GeoPoint;
+  destination: GeoPoint;
+  route: [number, number][];
+  position: (GeoPoint & { accuracy?: number | null }) | null;
+}
+
+/** A request or ride still going on. Mirrors backend LiveConnection. */
+export interface LiveConnection extends Connection {
+  started: boolean;
+  partner_live: boolean;
+}
+
 export interface AuthUser {
   user_id: string;
   email: string | null;
   name: string | null;
   picture: string | null;
-}
-
-export interface SessionResult {
-  session_token: string;
-  user: AuthUser;
-}
-
-export interface AccountDeleted {
-  ok: boolean;
-  cancelled_requests: number;
-  website_login_removed: boolean;
 }
