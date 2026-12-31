@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
 import { apiGet } from "@/lib/api";
-import { C, F } from "@/lib/theme";
+import { C, F, setScreenColour, useScreenColour } from "@/lib/theme";
 import type { NotificationList } from "@/lib/types";
 import { useMe } from "@/lib/auth";
 import { LIVE, rideAsksMe } from "@/lib/useNow";
@@ -22,6 +22,16 @@ function Bell() {
           <T v="tiny" color="#fff" style={{ fontSize: 10 }}>{unread > 9 ? "9+" : String(unread)}</T>
         </View>
       ) : null}
+    </Pressable>
+  );
+}
+
+/** Shows what one tap gives: a sun while the screen is dark, a moon while it is bright. */
+function ColourButton() {
+  const bright = useScreenColour() === "bright";
+  return (
+    <Pressable testID="screen-colour" accessibilityRole="button" accessibilityLabel={bright ? "Make the screen dark" : "Make the screen bright"} onPress={() => setScreenColour(bright ? "dark" : "bright")} hitSlop={6} style={{ marginRight: 14, width: 32, height: 32, alignItems: "center", justifyContent: "center" }}>
+      <Feather name={bright ? "moon" : "sun"} size={22} color={C.text} />
     </Pressable>
   );
 }
@@ -47,7 +57,7 @@ export default function TabsLayout() {
         headerTitle: "TRAVEL WITH SHARE",
         headerTitleAlign: "left",
         headerTitleStyle: { fontFamily: F.display, fontSize: 16 },
-        headerRight: () => <Bell />,
+        headerRight: () => <View style={{ flexDirection: "row", alignItems: "center" }}><ColourButton /><Bell /></View>,
         sceneStyle: { backgroundColor: C.page },
         tabBarStyle: { backgroundColor: C.bar, borderTopColor: C.border, height: 70 + insets.bottom, paddingTop: 6, paddingBottom: 6 + insets.bottom },
         tabBarActiveTintColor: C.active,
