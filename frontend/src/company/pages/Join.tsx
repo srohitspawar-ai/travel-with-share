@@ -2,7 +2,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useClerk, useUser } from "@clerk/react";
 import { Button } from "@/components/ui/button";
-import type { AdminMe } from "@/lib/admin";
+import type { AdminMe } from "@/company/admin";
 import { ApiError, apiPost } from "@/lib/api";
 import { errorMessage } from "@/lib/format";
 import { toast } from "sonner";

@@ -6,7 +6,7 @@ import pytest
 
 from company.catalog import ROLES
 from company.office import today
-from tests.company.conftest import run
+from tests.fake_app import run
 
 
 @pytest.fixture

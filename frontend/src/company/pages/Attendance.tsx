@@ -7,7 +7,7 @@ import Ask from "@/company/work/Ask";
 import { CheckCard, DayBadge, MonthPick, useNow } from "@/company/work/parts";
 import { clock, hours, showDay, todayIndia, useMonth, useOffice, useTeamDay, worked, type Day, type Office } from "@/company/work";
 import { Button } from "@/components/ui/button";
-import { useAdminMe } from "@/lib/admin";
+import { useAdminMe } from "@/company/admin";
 import { apiDelete, apiPost, apiPut } from "@/lib/api";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";

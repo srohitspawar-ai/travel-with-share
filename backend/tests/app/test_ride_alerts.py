@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 
 from models.rides import utcnow
-from tests.company.conftest import run
+from tests.fake_app import run
 
 PLACES = {"pune": ("Kharadi, Pune", 18.551, 73.941), "nashik": ("Nashik, Maharashtra", 19.997, 73.79), "near_nashik": ("Satpur, Nashik", 20.0, 73.72), "mumbai": ("Mumbai", 19.076, 72.877), "aurangabad": ("Aurangabad", 19.876, 75.343)}
 

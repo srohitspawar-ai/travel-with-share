@@ -7,7 +7,7 @@ import { AdminPage } from "@/company/Shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { CARD, useAdminMe, type Customer, type CustomerRow, type PhoneNumber } from "@/lib/admin";
+import { CARD, useAdminMe, type Customer, type CustomerRow, type PhoneNumber } from "@/company/admin";
 import { apiGet, apiPost } from "@/lib/api";
 import { errorMessage, formatDeparture } from "@/lib/format";
 import { cn } from "@/lib/utils";

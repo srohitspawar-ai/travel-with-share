@@ -8,7 +8,7 @@ import { count, dayWord, STATE_IDS, STATES, useMove, useProject, useProjects, ty
 import TaskForm, { Due, KindBadge, MoveSelect, PersonSmall, Progress, TaskLine, type Asked } from "@/company/work/tasks";
 import { useColleagues } from "@/company/work";
 import { Button } from "@/components/ui/button";
-import { useAdminMe } from "@/lib/admin";
+import { useAdminMe } from "@/company/admin";
 import { apiDelete, apiPost, apiPut } from "@/lib/api";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";

@@ -33,7 +33,6 @@ export interface CarrierDocs extends Carrier {
   rc_photo: string;
 }
 export interface GoodsMe {
-  is_admin: boolean;
   carrier: Carrier | null;
 }
 export interface Trip {

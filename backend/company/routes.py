@@ -16,7 +16,7 @@ from company.scope import visible_ids
 from lib.admin import log, name_of
 from lib.db import db
 from models.rides import as_utc, utcnow
-from routers.admin import find_customers
+from company.admin_routes import find_customers
 
 router = APIRouter(prefix="/company", tags=["company"])
 

@@ -8,7 +8,7 @@ import { AdminPage } from "@/company/Shell";
 import { download, useDepartments, useEmployees, useRoleChoices, useSave, type Employee } from "@/company/api";
 import { Avatar, Badge, Card, CardHead, Empty, Failed, FIELD, Field, Loading, Modal } from "@/company/ui";
 import { Button } from "@/components/ui/button";
-import { useAdminMe, type Invite } from "@/lib/admin";
+import { useAdminMe, type Invite } from "@/company/admin";
 import { apiDelete, apiGet, apiPost } from "@/lib/api";
 import { errorMessage, formatDeparture } from "@/lib/format";
 import { cn } from "@/lib/utils";

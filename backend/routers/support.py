@@ -1,4 +1,4 @@
-"""Customers write to the support team here and read the answer. The team answers in routers/admin.py."""
+"""Customers write to the support team here and read the answer. The team answers in company/admin_routes.py."""
 
 import uuid
 from datetime import datetime

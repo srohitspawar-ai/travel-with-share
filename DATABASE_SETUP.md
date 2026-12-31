@@ -24,9 +24,9 @@ backend start (`ensure_indexes`, idempotent). Documents are validated by the Pyd
 | `profiles` | `models/profile.py` `Profile` | `user_id`, `gender` (women-only rides) | `user_id` unique |
 | `users` | `lib/identity.py` | `user_id` (used everywhere), `is_admin` (owner, set by hand), `admin_role`, `staff_name`, `work_paused_at`, `stopped_at`, `email`, `name`, `picture`, `clerk_id`, `deleted_at` | `user_id` unique; `clerk_id`, `email` unique (partial) |
 | `user_sessions` | `routers/auth_mobile.py` | phone sessions: `session_token`, `user_id`, `expires_at` | `session_token` unique; `user_id`; `expires_at` TTL |
-| `reports` | `routers/admin.py` | `reporter_id`, `reported_id`, `reason`, one of `ride_id` / `connection_id` / `parcel_id`; once decided `status` = closed, `decision`, `note`, `decided_by` | `created_at`; `reported_id` |
+| `reports` | `company/admin_routes.py` | `reporter_id`, `reported_id`, `reason`, one of `ride_id` / `connection_id` / `parcel_id`; once decided `status` = closed, `decision`, `note`, `decided_by` | `created_at`; `reported_id` |
 | `help_messages` | `routers/support.py` | `user_id`, `text`, `status`, `reply`, `replied_by` | `status+created_at`; `user_id` |
-| `admin_invites` | `routers/admin.py` | `token`, `email`, `name`, `role`, `expires_at` — a link for one new team member | `token` unique; `expires_at` TTL |
+| `admin_invites` | `company/admin_routes.py` | `token`, `email`, `name`, `role`, `expires_at` — a link for one new team member | `token` unique; `expires_at` TTL |
 | `food_stars` | `routers/food.py` | `place_id` (OpenStreetMap number), `name`, `user_id`, `stars` 1 to 5 | `place_id+user_id` unique; `user_id+created_at` |
 | `employees`, `departments`, `teams`, `roles`, `access_overrides`, `migrations`, `counters` | `company/`, `migrations/` | see [docs/company/DATABASE.md](docs/company/DATABASE.md) | |
 | `admin_log` | `lib/admin.py` | `actor`, `action`, `created_at` — every admin action | `created_at` |

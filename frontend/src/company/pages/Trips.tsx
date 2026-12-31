@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AdminPage } from "@/company/Shell";
 import { Button } from "@/components/ui/button";
-import { CARD, type TripRow } from "@/lib/admin";
+import { CARD, type TripRow } from "@/company/admin";
 import { apiGet } from "@/lib/api";
 import { errorMessage, formatDeparture } from "@/lib/format";
 import { cn } from "@/lib/utils";

@@ -7,7 +7,7 @@ import pytest
 from company.catalog import PERMISSIONS, ROLES
 from lib.db import db as database
 from models.rides import utcnow
-from tests.company.conftest import run
+from tests.fake_app import run
 
 PAGES = {
     "/admin/company": "dashboard:view", "/admin/customers": "customers:view", "/admin/customers/customer": "customers:view", "/admin/rides": "rides:view",

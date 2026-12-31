@@ -8,7 +8,7 @@ import Ask from "@/company/work/Ask";
 import { RequestLine, StatusBadge, useNow } from "@/company/work/parts";
 import { dueText, showDay, todayIndia, useAway, useColleagues, useRequest, useRequests, type RequestDetail, type RequestRow } from "@/company/work";
 import { Button } from "@/components/ui/button";
-import { useAdminMe } from "@/lib/admin";
+import { useAdminMe } from "@/company/admin";
 import { apiDelete, apiPost, apiPut } from "@/lib/api";
 import { errorMessage, formatDeparture } from "@/lib/format";
 import { cn } from "@/lib/utils";

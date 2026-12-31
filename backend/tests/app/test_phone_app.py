@@ -1,6 +1,6 @@
 """Alerts of the phone app stop when that person signs out, and nobody can stop somebody else's."""
 
-from tests.company.conftest import run
+from tests.fake_app import run
 
 TOKEN = {"platform": "android", "expo_token": "ExponentPushToken[abc]"}
 

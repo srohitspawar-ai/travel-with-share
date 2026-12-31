@@ -13,7 +13,7 @@ import clerk_auth
 import server
 from lib.failures import HoldRepeats
 from routers import client_errors, push
-from tests.company.conftest import run
+from tests.fake_app import run
 
 
 @pytest.fixture

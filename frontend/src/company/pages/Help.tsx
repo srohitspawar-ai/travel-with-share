@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { AdminPage } from "@/company/Shell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { CARD, useAdminMe, type HelpRow } from "@/lib/admin";
+import { CARD, useAdminMe, type HelpRow } from "@/company/admin";
 import { apiGet, apiPost } from "@/lib/api";
 import { errorMessage, formatDeparture } from "@/lib/format";
 import { cn } from "@/lib/utils";
