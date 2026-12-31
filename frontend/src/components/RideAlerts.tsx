@@ -50,7 +50,7 @@ export default function NoRides({ from, to, vehicle }: { from: Place; to: Place;
           )}
         </div>
       ) : (
-        <div className="space-y-3 rounded-2xl border border-sky-600 bg-[#111827] p-5">
+        <div className="space-y-3 rounded-2xl border border-sky-600 bg-panel p-5">
           <span className="flex size-12 items-center justify-center rounded-xl bg-sky-500 text-white"><Bell className="size-6" /></span>
           <p className="font-heading text-xl font-bold text-white">No rides on this route yet</p>
           <p className="text-sm text-slate-300">We can tell you when someone publishes one.</p>
@@ -79,7 +79,7 @@ export function WaitingRoutes() {
   return (
     <section className="space-y-2.5" data-testid="waiting-routes">
       <h2 className="font-heading text-lg font-bold text-white">Routes I am waiting for</h2>
-      <ul className="divide-y divide-slate-800 rounded-2xl border border-slate-800 bg-[#111827]">
+      <ul className="divide-y divide-slate-800 rounded-2xl border border-slate-800 bg-panel">
         {alerts.data.map((a) => (
           <li key={a.id} data-testid={`waiting-${a.id}`} className="flex items-center gap-2 py-2 pr-1 pl-4">
             <div className="min-w-0 flex-1">

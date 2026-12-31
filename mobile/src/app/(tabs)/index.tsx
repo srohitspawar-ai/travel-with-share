@@ -25,8 +25,8 @@ export default function Home() {
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>{TASKS.map(({ to, id, ...t }) => <Tile key={id} testID={`home-${id}`} onPress={() => go(to)} {...t} />)}</View>
       <Pressable testID="home-help" accessibilityRole="button" onPress={() => go("/help")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, borderRadius: 18, borderWidth: 2, borderColor: C.rose, backgroundColor: tint(C.rose, 0.1), padding: 14, opacity: pressed ? 0.8 : 1 })}>
         <IconBox icon="lifebuoy" color="#E11D48" />
-        <View style={{ flex: 1 }}><T v="h2">Help on the road</T><T v="small" color="#E2E8F0">Breakdown, accident, petrol, hotel</T></View>
-        <Feather name="chevron-right" size={24} color="#CBD5E1" />
+        <View style={{ flex: 1 }}><T v="h2">Help on the road</T><T v="small" color={C.soft}>Breakdown, accident, petrol, hotel</T></View>
+        <Feather name="chevron-right" size={24} color={C.soft} />
       </Pressable>
       <Rows><LinkRow first testID="home-now" icon="clock" title="Going on now" color={now.waiting ? C.amberText : undefined} text={now.waiting ? `${now.waiting} waiting for your answer` : now.items.length ? `${now.items.length} active` : "Requests, active rides and parcels"} onPress={() => go("/now")} /></Rows>
     </Screen>

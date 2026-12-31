@@ -32,7 +32,7 @@ export default function Home() {
         <h1 className="font-heading text-2xl font-extrabold text-white">What do you want to do?</h1>
         <div className="grid grid-cols-2 gap-3">
           {TASKS.map(({ to, id, title, text, icon: Icon, color }) => (
-            <Link key={id} to={to} data-testid={`home-${id}`} className="flex min-h-40 flex-col justify-between gap-3 rounded-2xl border border-slate-700 bg-[#111827] p-4 transition-colors hover:border-slate-500">
+            <Link key={id} to={to} data-testid={`home-${id}`} className="flex min-h-40 flex-col justify-between gap-3 rounded-2xl border border-slate-700 bg-panel p-4 transition-colors hover:border-slate-500">
               <span className={cn("flex size-14 items-center justify-center rounded-2xl", color)}><Icon className="size-8" /></span>
               <span>
                 <span className="block font-heading text-lg leading-tight font-bold text-white">{title}</span>
@@ -51,7 +51,7 @@ export default function Home() {
         <ChevronRight className="size-6 shrink-0 text-slate-300" />
       </Link>
       <Show when="signed-in">
-        <nav aria-label="My things" className="divide-y divide-slate-800 rounded-2xl border border-slate-800 bg-[#111827]">
+        <nav aria-label="My things" className="divide-y divide-slate-800 rounded-2xl border border-slate-800 bg-panel">
           {MINE.map(({ to, id, title, text, icon: Icon }) => (
             <Link key={id} to={to} data-testid={`home-${id}`} className="flex min-h-16 items-center gap-4 px-4 py-3">
               <Icon className="size-7 shrink-0 text-sky-400" />

@@ -11,6 +11,7 @@ import { useMe } from "@/company/api";
 import { allowed, PAGES, pagesFor } from "@/company/nav";
 import Search from "@/company/Search";
 import { Avatar, Card, Failed, Loading, PageHead } from "@/company/ui";
+import { showScreenColour } from "@/lib/screenColour";
 import { cn } from "@/lib/utils";
 
 /** Remembered on this device only. Private windows may refuse storage; the choice then lasts for the visit. */
@@ -24,10 +25,9 @@ function usePortalTheme() {
   const [theme, setTheme] = useRemembered("portal-theme", "light");
   useLayoutEffect(() => {
     const root = document.documentElement;
-    const before = root.classList.contains("dark");
     root.classList.add("portal");
     root.classList.toggle("dark", theme === "dark");
-    return () => { root.classList.remove("portal"); root.classList.toggle("dark", before); };
+    return () => { root.classList.remove("portal"); showScreenColour(); };
   }, [theme]);
   return [theme, () => setTheme(theme === "dark" ? "light" : "dark")] as const;
 }

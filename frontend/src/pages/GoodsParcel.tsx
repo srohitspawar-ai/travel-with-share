@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
 import { PARCEL_STATUS, type Parcel, type ParcelPhotos } from "@/lib/goods";
 
-const CARD = "space-y-2 rounded-2xl border border-slate-800 bg-[#111827] p-4";
+const CARD = "space-y-2 rounded-2xl border border-slate-800 bg-panel p-4";
 const NEEDS = { documents: "The sender checks your documents", contacts: "The sender adds the receiver's details", price: "Send your price, and the sender agrees" } as const;
 const STEPS = ["requested", "accepted", "picked", "delivered"] as const;
 

@@ -25,7 +25,7 @@ export function openUrl(url: string) {
 }
 
 export function IconBox({ icon, color, size = 46, dark }: { icon: IconName; color: string; size?: number; dark?: boolean }) {
-  return <View style={{ width: size, height: size, borderRadius: size * 0.3, backgroundColor: color, alignItems: "center", justifyContent: "center" }}><MaterialCommunityIcons name={icon} size={size * 0.58} color={dark ? C.page : "#fff"} /></View>;
+  return <View style={{ width: size, height: size, borderRadius: size * 0.3, backgroundColor: color, alignItems: "center", justifyContent: "center" }}><MaterialCommunityIcons name={icon} size={size * 0.58} color={dark ? "#0B1120" : "#fff"} /></View>;
 }
 
 /** A big square to tap: icon, name and a few words. */
@@ -33,12 +33,12 @@ export function Tile({ icon, color, dark, title, text, onPress, testID }: { icon
   return (
     <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexGrow: 1, flexBasis: "45%", minHeight: 136, justifyContent: "space-between", gap: 12, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel, padding: 14, opacity: pressed ? 0.8 : 1 })}>
       <IconBox icon={icon} color={color} dark={dark} />
-      <View><T v="h2">{title}</T><T v="small" color="#CBD5E1">{text}</T></View>
+      <View><T v="h2">{title}</T><T v="small" color={C.soft}>{text}</T></View>
     </Pressable>
   );
 }
 
-export function LinkRow({ icon, title, text, color = "#CBD5E1", onPress, testID, first }: { icon?: keyof typeof Feather.glyphMap; title: string; text?: string; color?: string; onPress: () => void; testID?: string; first?: boolean }) {
+export function LinkRow({ icon, title, text, color = C.soft, onPress, testID, first }: { icon?: keyof typeof Feather.glyphMap; title: string; text?: string; color?: string; onPress: () => void; testID?: string; first?: boolean }) {
   return (
     <Pressable testID={testID} accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, minHeight: 64, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: first ? 0 : 1, borderTopColor: C.border, opacity: pressed ? 0.7 : 1 })}>
       {icon ? <Feather name={icon} size={24} color={C.sky} /> : null}
@@ -55,7 +55,7 @@ export function Segments<V extends string>({ options, value, onChange, id }: { o
     <View style={{ flexDirection: "row", gap: 4, padding: 4, borderRadius: 13, backgroundColor: C.input }}>
       {options.map(([v, label, n]) => (
         <Pressable key={v} testID={`${id}-${v}`} accessibilityRole="button" accessibilityState={{ selected: v === value }} onPress={() => onChange(v)} style={{ flex: 1, minHeight: 42, borderRadius: 10, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 5, paddingHorizontal: 4, backgroundColor: v === value ? "#0284C7" : "transparent" }}>
-          <T v="small" color={v === value ? "#fff" : "#CBD5E1"} style={{ fontFamily: F.bold, textAlign: "center" }}>{label}</T>
+          <T v="small" color={v === value ? "#fff" : C.soft} style={{ fontFamily: F.bold, textAlign: "center" }}>{label}</T>
           {n ? <View style={{ minWidth: 20, borderRadius: 10, backgroundColor: C.rose, paddingHorizontal: 5 }}><T v="tiny" color="#fff" style={{ textAlign: "center" }}>{String(n)}</T></View> : null}
         </Pressable>
       ))}

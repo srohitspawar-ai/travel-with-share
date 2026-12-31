@@ -29,7 +29,7 @@ export default function WhereIsParcel({ parcel: p }: { parcel: Parcel }) {
   const age = p.position_at ? Math.max(0, Date.now() - new Date(p.position_at).getTime()) : null;
   const live = age !== null && age < LIVE_MS;
   return (
-    <div data-testid="parcel-tracking" className="space-y-2 rounded-2xl border border-slate-800 bg-[#111827] p-3">
+    <div data-testid="parcel-tracking" className="space-y-2 rounded-2xl border border-slate-800 bg-panel p-3">
       <div className="flex items-center justify-between gap-2">
         {p.position ? (
           <p data-testid="tracking-state" className={`flex items-center gap-2 text-sm font-semibold ${live ? "text-emerald-300" : "text-amber-200"}`}>

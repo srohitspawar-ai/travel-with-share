@@ -1,6 +1,6 @@
 // Phone copy of frontend/src/lib/format.ts (labels and money formatting), with colours for React Native.
 import { ApiError } from "./api";
-import { C } from "./theme";
+import { C, themed } from "./theme";
 import type { ConnectionStatus, Participation, PlaceType, RideMode, VehicleType, RideStatus } from "./types";
 
 export const APP_NAME = "TRAVEL WITH SHARE";
@@ -120,20 +120,20 @@ export const CONNECTION_STATUS_LABELS: Record<ConnectionStatus, string> = {
   confirmed: "Confirmed",
 };
 
-export const CONN_TONE: Record<ConnectionStatus, Tone> = {
+export const CONN_TONE: Record<ConnectionStatus, Tone> = themed(() => ({
   pending: { fg: C.amberText, base: C.amber },
   accepted: { fg: C.skyText, base: C.sky },
   confirmed: { fg: C.emeraldText, base: C.emerald },
   declined: { fg: C.roseText, base: C.rose },
   cancelled: { fg: C.muted, base: C.dim },
-};
+}));
 
-export const RIDE_TONE: Record<RideStatus, Tone> = {
+export const RIDE_TONE: Record<RideStatus, Tone> = themed(() => ({
   active: { fg: C.emeraldText, base: C.emerald },
   full: { fg: C.skyText, base: C.sky },
   completed: { fg: C.muted, base: C.dim },
   cancelled: { fg: C.roseText, base: C.rose },
-};
+}));
 
 export const isMobile = (text: string) => /^(?:\+?91|0)?[6-9]\d{9}$/.test(text.replace(/[\s-]/g, ""));
 export const MOBILE_HINT = "Enter a 10-digit mobile number";

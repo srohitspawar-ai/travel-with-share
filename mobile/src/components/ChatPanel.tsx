@@ -31,7 +31,7 @@ export default function ChatPanel({ id, path = `/connections/${id}`, otherId, ot
           const mine = m.sender_id !== otherId;
           return (
             <View key={m.id} style={{ alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "82%", borderRadius: 16, borderBottomRightRadius: mine ? 4 : 16, borderBottomLeftRadius: mine ? 16 : 4, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: mine ? "#0369A1" : C.card }}>
-              <T color="#fff">{m.text}</T>
+              <T color={mine ? "#fff" : C.text}>{m.text}</T>
               <T v="tiny" color={mine ? "#E0F2FE" : C.muted} style={{ textAlign: "right" }}>{formatTime(m.created_at)}</T>
             </View>
           );

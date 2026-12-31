@@ -5,7 +5,7 @@ import { apiPost, apiPut } from "@/lib/api";
 import { fits, FOODS, googleFood, matchesFood, VEG_TEXT, type Veg, type VegChoice } from "@/lib/food";
 import { errorMessage } from "@/lib/format";
 import { countText, type HelpPlace } from "@/lib/roadHelp";
-import { C, tint } from "@/lib/theme";
+import { C, tint, themed } from "@/lib/theme";
 import { toast } from "@/lib/toast";
 import { openUrl, Segments, Stars, type IconName } from "./bits";
 import PlaceCard from "./PlaceCard";
@@ -16,7 +16,7 @@ type StarMap = Record<string, StarInfo>;
 /** With fewer places than this, choosing "4 stars" would only show an empty list. */
 const ENOUGH_STARS = 5;
 const PAGE = 20;
-const TONE: Record<Veg | "unknown", [string, string]> = { pure: [C.emerald, C.emeraldText], both: [C.amber, C.amberText], some: [C.emerald, C.emeraldText], non: [C.rose, C.roseText], unknown: [C.dim, "#CBD5E1"] };
+const TONE: Record<Veg | "unknown", [string, string]> = themed(() => ({ pure: [C.emerald, C.emeraldText], both: [C.amber, C.amberText], some: [C.emerald, C.emeraldText], non: [C.rose, C.roseText], unknown: [C.dim, C.soft] }));
 
 function VegBadge({ veg }: { veg: Veg | null | undefined }) {
   const [base, fg] = TONE[veg ?? "unknown"];

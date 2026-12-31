@@ -26,7 +26,7 @@ export default function ReviewsButton({ path, average, count, name, testId }: { 
         <Star className="size-3 fill-amber-300" /> {average.toFixed(1)} ({count}) reviews
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent data-testid="reviews-dialog" className="max-h-[80svh] overflow-y-auto border-slate-800 bg-[#111827]">
+        <DialogContent data-testid="reviews-dialog" className="max-h-[80svh] overflow-y-auto border-slate-800 bg-panel">
           <DialogHeader>
             <DialogTitle>Reviews of {name}</DialogTitle>
           </DialogHeader>

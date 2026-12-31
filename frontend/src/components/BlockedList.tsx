@@ -15,7 +15,7 @@ export default function BlockedList() {
   });
   if (!q.data?.length) return null;
   return (
-    <section data-testid="blocked-list" className="space-y-2 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+    <section data-testid="blocked-list" className="space-y-2 rounded-2xl border border-slate-800 bg-panel p-4">
       <p className="font-heading text-sm font-bold text-white">Blocked people</p>
       {q.data.map((b) => (
         <div key={b.id} className="flex items-center justify-between text-sm text-slate-200">

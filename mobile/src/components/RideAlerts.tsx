@@ -36,13 +36,13 @@ export default function NoRides({ from, to, vehicle }: { from: Place; to: Place;
       {waiting ? (
         <View testID="ride-alert-done" accessibilityLiveRegion="polite" style={{ gap: 6, borderRadius: 20, borderWidth: 1, borderColor: tint(C.emerald, 0.6), backgroundColor: tint(C.emerald, 0.1), padding: 18 }}>
           <T v="h2" color={C.emeraldText}>Done. We will tell you.</T>
-          <T v="small" color="#CBD5E1">{`You get an alert for ${short(from)} → ${short(to)} for the next 30 days.`}</T>
+          <T v="small" color={C.soft}>{`You get an alert for ${short(from)} → ${short(to)} for the next 30 days.`}</T>
         </View>
       ) : (
         <View style={{ gap: 12, borderRadius: 20, borderWidth: 1, borderColor: "#0284C7", backgroundColor: C.panel, padding: 18 }}>
           <IconBox icon="bell-outline" color={C.sky} />
           <T v="h2">No rides on this route yet</T>
-          <T v="small" color="#CBD5E1">We can tell you when someone publishes one.</T>
+          <T v="small" color={C.soft}>We can tell you when someone publishes one.</T>
           <Btn testID="ride-alert-add" big icon="bell" label="Tell me when a ride comes" loading={add.isPending} onPress={() => { add.mutate(); void registerForPush(); }} />
         </View>
       )}

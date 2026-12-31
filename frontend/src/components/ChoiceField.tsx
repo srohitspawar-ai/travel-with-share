@@ -47,7 +47,7 @@ export default function ChoiceField({
           if (isCustom) setDraft(String(value / scale));
           else onChange(Number(e.target.value));
         }}
-        className="h-11 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 text-sm text-white [color-scheme:dark]"
+        className="h-11 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 text-sm text-white [color-scheme:var(--scheme)]"
       >
         {options.map((o) => (
           <option key={o} value={o}>{format(o)}</option>

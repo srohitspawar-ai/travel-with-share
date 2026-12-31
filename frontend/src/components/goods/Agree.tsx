@@ -8,7 +8,7 @@ import { apiPost } from "@/lib/api";
 import { errorMessage, formatMoney, isMobile } from "@/lib/format";
 import type { Parcel } from "@/lib/goods";
 
-const CARD = "space-y-2 rounded-2xl border border-slate-800 bg-[#111827] p-4";
+const CARD = "space-y-2 rounded-2xl border border-slate-800 bg-panel p-4";
 const FIELD = "h-11 border-slate-700 bg-slate-900";
 
 /** The truck owner sends the price settled in chat; it counts once the sender taps Agree. */

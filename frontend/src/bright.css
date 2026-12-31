@@ -1,0 +1,81 @@
+/* Bright mode of the customer app. Pages are written in the dark colours; here the same names get bright values:
+   the dark greys turn light, the light texts turn dark. The company portal has its own colours. */
+html.bright:not(.portal) {
+  color-scheme: light;
+  --scheme: light;
+  --color-page: #F1F5F9;
+  --color-panel: #FFFFFF;
+  --color-box: #FFFFFF;
+  --color-white: #0F172A;
+  --color-slate-50: #0F172A;
+  --color-slate-100: #0F172A;
+  --color-slate-200: #1E293B;
+  --color-slate-300: #334155;
+  --color-slate-400: #475569;
+  --color-slate-500: #5B6779;
+  --color-slate-600: #94A3B8;
+  --color-slate-700: #CBD5E1;
+  --color-slate-800: #E2E8F0;
+  --color-slate-900: #F8FAFC;
+  --color-slate-950: #FFFFFF;
+  --color-sky-100: #0C4A6E;
+  --color-sky-200: #075985;
+  --color-sky-300: #0369A1;
+  --color-sky-400: #0369A1;
+  --color-sky-500: #0284C7;
+  --color-sky-600: #0284C7;
+  --color-emerald-100: #064E3B;
+  --color-emerald-200: #065F46;
+  --color-emerald-300: #047857;
+  --color-emerald-400: #047857;
+  --color-emerald-500: #059669;
+  --color-emerald-600: #047857;
+  --color-rose-100: #881337;
+  --color-rose-200: #9F1239;
+  --color-rose-300: #BE123C;
+  --color-rose-400: #BE123C;
+  --color-amber-100: #78350F;
+  --color-amber-200: #78350F;
+  --color-amber-300: #92400E;
+  --color-amber-400: #92400E;
+  --color-fuchsia-100: #701A75;
+  --color-fuchsia-200: #86198F;
+  --color-fuchsia-300: #A21CAF;
+  --color-indigo-100: #312E81;
+  --color-indigo-200: #3730A3;
+  --color-indigo-300: #4338CA;
+  --background: #F1F5F9;
+  --foreground: #0F172A;
+  --card: #FFFFFF;
+  --card-foreground: #0F172A;
+  --popover: #FFFFFF;
+  --popover-foreground: #0F172A;
+  --secondary: #E2E8F0;
+  --secondary-foreground: #0F172A;
+  --muted: #E2E8F0;
+  --muted-foreground: #475569;
+  --accent: #E2E8F0;
+  --accent-foreground: #0F172A;
+  --border: #CBD5E1;
+  --input: #CBD5E1;
+}
+
+/* Strong buttons and icons keep their colours: white on blue, green and red, black on amber. */
+html.bright:not(.portal) :is(.bg-sky-500, .bg-sky-600, .bg-sky-700, .bg-emerald-500, .bg-emerald-600, .bg-rose-500, .bg-rose-600, .bg-indigo-500, .bg-indigo-600, .bg-fuchsia-500, .from-sky-500, .from-emerald-500, .from-indigo-500, .bg-black\/60) {
+  --color-white: #FFFFFF;
+  --color-sky-100: #E0F2FE;
+  --color-sky-400: #0369A1;
+  --color-emerald-400: #047857;
+  --color-rose-400: #FB7185;
+  --color-indigo-400: #818CF8;
+}
+html.bright:not(.portal) :is(.bg-amber-400, .bg-amber-500) {
+  --color-slate-950: #020617;
+  --color-amber-400: #FBBF24;
+}
+html.bright:not(.portal) .bg-white { background-color: #FFFFFF; }
+
+html.bright:not(.portal) .leaflet-container { background: #E2E8F0; }
+html.bright:not(.portal) .osm-dark { filter: none; }
+html.bright:not(.portal) .leaflet-control-attribution { background: rgba(255, 255, 255, .85) !important; color: #475569 !important; }
+html.bright:not(.portal) .leaflet-control-attribution a { color: #0369A1 !important; }

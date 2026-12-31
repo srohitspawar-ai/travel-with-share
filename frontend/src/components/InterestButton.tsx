@@ -60,7 +60,7 @@ export default function InterestButton({ ride, fromRideId, testId }: { ride: Rid
         <Sparkles className="size-4" /> I'm Interested – Let's Go Together
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="border-slate-800 bg-[#111827]" onClick={(e) => e.stopPropagation()}>
+        <DialogContent className="border-slate-800 bg-panel" onClick={(e) => e.stopPropagation()}>
           <DialogHeader>
             <DialogTitle>Travel together with {ride.owner_name}?</DialogTitle>
             <DialogDescription>

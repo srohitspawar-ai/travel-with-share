@@ -233,8 +233,8 @@ export default function Broadcast() {
           <>
             <Segments id="broadcast-day" label="When do you leave?" options={DAYS} value={day} onChange={setDay} />
             <div className="flex gap-3">
-              {day === "other" && <Input aria-label="Day" data-testid="broadcast-date-input" type="date" min={toLocalInputValue(new Date()).slice(0, 10)} value={date} onChange={(e) => setDate(e.target.value)} className={cn(box, "min-w-0 flex-1 appearance-none [color-scheme:dark]")} />}
-              <Input aria-label="Time" data-testid="broadcast-time-input" type="time" value={time} onChange={(e) => setTime(e.target.value)} className={cn(box, "min-w-0 flex-1 appearance-none [color-scheme:dark]")} />
+              {day === "other" && <Input aria-label="Day" data-testid="broadcast-date-input" type="date" min={toLocalInputValue(new Date()).slice(0, 10)} value={date} onChange={(e) => setDate(e.target.value)} className={cn(box, "min-w-0 flex-1 appearance-none [color-scheme:var(--scheme)]")} />}
+              <Input aria-label="Time" data-testid="broadcast-time-input" type="time" value={time} onChange={(e) => setTime(e.target.value)} className={cn(box, "min-w-0 flex-1 appearance-none [color-scheme:var(--scheme)]")} />
             </div>
           </>
         )}
@@ -276,7 +276,7 @@ export default function Broadcast() {
             <Part label="Note for riders" htmlFor="vehicle-note">
               <Input id="vehicle-note" data-testid="broadcast-vehicle-note-input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder="White Swift, meet at Gate 4" className={box} />
             </Part>
-            <div className="divide-y divide-slate-800 rounded-2xl border border-slate-800 bg-[#111827]">
+            <div className="divide-y divide-slate-800 rounded-2xl border border-slate-800 bg-panel">
               {isWoman ? (
                 <Switch id="women-only-toggle" title="Women-only ride" text="Only women can see it" on={womenOnly} onChange={setWomenOnly} />
               ) : (
@@ -294,7 +294,7 @@ export default function Broadcast() {
                       <Input id="arrival-number" data-testid="arrival-number-input" value={number} onChange={(e) => { setNumber(e.target.value.toUpperCase()); setLive(null); }} placeholder={kind === "flight" ? "6E 2134" : "12628"} maxLength={12} className={box} />
                     </Part>
                     <Part label="Arrives at" htmlFor="arrival-at">
-                      <Input id="arrival-at" data-testid="arrival-time-input" type="datetime-local" value={arrivalAt} onChange={(e) => { setArrivalAt(e.target.value); setLive(null); }} className={cn(box, "min-w-0 appearance-none [color-scheme:dark]")} />
+                      <Input id="arrival-at" data-testid="arrival-time-input" type="datetime-local" value={arrivalAt} onChange={(e) => { setArrivalAt(e.target.value); setLive(null); }} className={cn(box, "min-w-0 appearance-none [color-scheme:var(--scheme)]")} />
                     </Part>
                     {kind === "flight" && (
                       <Button type="button" variant="outline" data-testid="arrival-live-lookup-button" disabled={flight.isPending || number.trim().length < 2} onClick={() => flight.mutate()} className="h-12 w-full rounded-xl border-slate-600">

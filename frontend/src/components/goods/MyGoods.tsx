@@ -6,7 +6,7 @@ import { formatDeparture, formatMoney } from "@/lib/format";
 import { PARCEL_STATUS, type ParcelSummary, type Trip } from "@/lib/goods";
 
 const HEADING = "font-heading text-sm font-semibold tracking-wide text-slate-400 uppercase";
-const CARD = "block space-y-1 rounded-2xl border border-slate-800 bg-[#111827] p-4";
+const CARD = "block space-y-1 rounded-2xl border border-slate-800 bg-panel p-4";
 
 /** Everything I did in Goods: trips I published, parcels I sent and parcels I carry. */
 export function useMyGoods() {

@@ -6,6 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import * as Notifications from "expo-notifications";
 import * as Linking from "expo-linking";
+import * as SystemUI from "expo-system-ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
@@ -17,7 +18,7 @@ import { Btn, T } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { queryClient } from "@/lib/queryClient";
 import { isExpoGo, registerForPush } from "@/lib/push";
-import { C, F } from "@/lib/theme";
+import { C, F, loadScreenColour, useScreenColour } from "@/lib/theme";
 import { Toaster } from "@/lib/toast";
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -69,26 +70,34 @@ function Starting() {
   );
 }
 
-function RootStack() {
-  const { user } = useAuth();
-  if (user === undefined) return <Starting />;
+function Screens({ signedIn }: { signedIn: boolean }) {
   return (
-    <View style={{ flex: 1, backgroundColor: C.page }}>
-      <PushRouting />
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, backgroundColor: C.page }}>
         <Stack screenOptions={{ headerStyle: { backgroundColor: C.page }, headerTintColor: C.text, headerTitleStyle: { fontFamily: F.heading }, contentStyle: { backgroundColor: C.page }, headerShadowVisible: false, headerBackButtonDisplayMode: "minimal" }}>
           {/* One gate owns all auth navigation: signed out -> login, signed in -> app. */}
-          <Stack.Protected guard={!!user}>
+          <Stack.Protected guard={signedIn}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             {PAGES.map(([name, title]) => <Stack.Screen key={name} name={name} options={{ title }} />)}
           </Stack.Protected>
-          <Stack.Protected guard={!user}>
+          <Stack.Protected guard={!signedIn}>
             <Stack.Screen name="login" options={{ headerShown: false }} />
           </Stack.Protected>
           <Stack.Screen name="sso-callback" options={{ headerShown: false }} />
           <Stack.Screen name="+not-found" options={{ title: "Website page" }} />
         </Stack>
       </View>
+  );
+}
+
+function RootStack() {
+  const { user } = useAuth();
+  const colour = useScreenColour();
+  if (user === undefined) return <Starting />;
+  return (
+    <View style={{ flex: 1 }}>
+      <PushRouting />
+      {/* A new key draws the screens again in the chosen colours. The two others stay: they must not start over. */}
+      <Screens key={colour} signedIn={!!user} />
       {user ? <TruckTracker /> : null}
     </View>
   );
@@ -96,15 +105,20 @@ function RootStack() {
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({ PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold, DMSans_400Regular, DMSans_500Medium, DMSans_700Bold, JetBrainsMono_500Medium });
-  useEffect(() => { if (fontsLoaded) void SplashScreen.hideAsync(); }, [fontsLoaded]);
-  if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: C.page }} />;
+  const colour = useScreenColour();
+  const [colourLoaded, setColourLoaded] = useState(false);
+  useEffect(() => { void loadScreenColour().finally(() => setColourLoaded(true)); }, []);
+  useEffect(() => { void SystemUI.setBackgroundColorAsync(C.page); }, [colour]);
+  const ready = fontsLoaded && colourLoaded;
+  useEffect(() => { if (ready) void SplashScreen.hideAsync(); }, [ready]);
+  if (!ready) return <View style={{ flex: 1, backgroundColor: C.page }} />;
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <StatusBar style="light" />
+          <StatusBar style={colour === "bright" ? "dark" : "light"} />
           <RootStack />
-          <Toaster />
+          <Toaster key={colour} />
         </AuthProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

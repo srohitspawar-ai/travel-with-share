@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 function Row({ item: i }: { item: NowItem }) {
   return (
-    <Link to={i.to} data-testid={`now-${i.id}`} className={cn("flex min-h-16 items-center gap-3 rounded-2xl border p-4 transition-colors", i.answer ? "border-amber-500 bg-amber-500/10 hover:bg-amber-500/20" : "border-slate-800 bg-[#111827] hover:border-slate-600")}>
+    <Link to={i.to} data-testid={`now-${i.id}`} className={cn("flex min-h-16 items-center gap-3 rounded-2xl border p-4 transition-colors", i.answer ? "border-amber-500 bg-amber-500/10 hover:bg-amber-500/20" : "border-slate-800 bg-panel hover:border-slate-600")}>
       <span className="min-w-0 flex-1">
         <span className="block font-semibold text-white">{i.title}</span>
         <span className={cn("block text-sm", i.answer ? "font-semibold text-amber-300" : "text-slate-300")}>{i.text}</span>

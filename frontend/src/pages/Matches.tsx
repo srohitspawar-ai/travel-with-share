@@ -73,7 +73,7 @@ function MatchCard({ match, myRide, selected, onSelect }: { match: Match; myRide
             <div className="flex items-center gap-3">
               <div className="relative size-12 shrink-0">
                 <svg viewBox="0 0 36 36" className="size-12 -rotate-90">
-                  <circle cx="18" cy="18" r="15.5" fill="none" stroke="#1E293B" strokeWidth="3" />
+                  <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--secondary)" strokeWidth="3" />
                   <circle cx="18" cy="18" r="15.5" fill="none" stroke={b.score >= 70 ? "#10B981" : b.score >= 45 ? "#0EA5E9" : "#F59E0B"} strokeWidth="3" strokeDasharray={`${(b.score / 100) * 97.4} 97.4`} strokeLinecap="round" />
                 </svg>
                 <span data-testid={`match-score-${match.ride.id}`} className="absolute inset-0 flex items-center justify-center font-heading text-sm font-bold">{Math.round(b.score)}</span>
@@ -102,7 +102,7 @@ function MatchCard({ match, myRide, selected, onSelect }: { match: Match; myRide
         }
       />
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="border-slate-800 bg-[#111827]" onClick={(e) => e.stopPropagation()}>
+        <DialogContent className="border-slate-800 bg-panel" onClick={(e) => e.stopPropagation()}>
           <DialogHeader>
             <DialogTitle>Ask {match.ride.owner_name} to share</DialogTitle>
             <DialogDescription>They'll see your route and can accept or decline. The ride is confirmed when they accept.</DialogDescription>
@@ -212,7 +212,7 @@ export default function Matches() {
             ]}
           />
 
-          <section className="space-y-4 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+          <section className="space-y-4 rounded-2xl border border-slate-800 bg-panel p-4">
             <MatchSettings key={ride.id} id="match" value={prefs} onChange={setPrefs} />
             {dirty && (
               <Button data-testid="matches-save-prefs-button" variant="outline" onClick={() => save.mutate()} disabled={save.isPending} className="w-full border-slate-700">

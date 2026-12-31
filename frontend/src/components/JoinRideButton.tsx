@@ -46,7 +46,7 @@ export default function JoinRideButton({ result, from, to, seats, testId }: { re
         <span className="flex items-center gap-2 text-base"><Hand className="size-4" /> {JOIN_EN}</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="border-slate-800 bg-[#111827]" data-testid={`${testId}-dialog`}>
+        <DialogContent className="border-slate-800 bg-panel" data-testid={`${testId}-dialog`}>
           <DialogHeader>
             <DialogTitle>{JOIN_EN}</DialogTitle>
             <DialogDescription>

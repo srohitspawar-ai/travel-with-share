@@ -13,7 +13,7 @@ export default function Login() {
         <View style={{ gap: 18, marginTop: 48 }}>
           <IconBox icon="map-marker-path" color={C.sky} size={66} />
           <T v="h1" style={{ fontSize: 33, lineHeight: 40 }}>Going the same way? Share the ride.</T>
-          <T style={{ fontSize: 17, lineHeight: 25 }} color="#CBD5E1">Find a ride, send a parcel, and get help on the road.</T>
+          <T style={{ fontSize: 17, lineHeight: 25 }} color={C.soft}>Find a ride, send a parcel, and get help on the road.</T>
         </View>
         <View style={{ gap: 12 }}>
           {error ? <Notice color={C.rose} testID="login-error">{error}</Notice> : null}

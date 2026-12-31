@@ -49,8 +49,8 @@ export default function TabsLayout() {
         headerTitleStyle: { fontFamily: F.display, fontSize: 16 },
         headerRight: () => <Bell />,
         sceneStyle: { backgroundColor: C.page },
-        tabBarStyle: { backgroundColor: "#0B1120", borderTopColor: C.border, height: 70 + insets.bottom, paddingTop: 6, paddingBottom: 6 + insets.bottom },
-        tabBarActiveTintColor: "#38BDF8",
+        tabBarStyle: { backgroundColor: C.bar, borderTopColor: C.border, height: 70 + insets.bottom, paddingTop: 6, paddingBottom: 6 + insets.bottom },
+        tabBarActiveTintColor: C.active,
         tabBarInactiveTintColor: C.muted,
         tabBarLabelStyle: { fontFamily: F.bold, fontSize: 12 },
       }}

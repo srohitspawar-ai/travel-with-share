@@ -37,7 +37,7 @@ export default function RideTime({ c, finishId }: { c: Connection; finishId?: st
   if (!s) return null;
   const km = (c.vehicle_ride_id === c.from_ride.id ? c.from_ride : c.to_ride).route_km;
   return (
-    <section data-testid="ride-time" className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+    <section data-testid="ride-time" className="space-y-3 rounded-2xl border border-slate-800 bg-panel p-4">
       <p data-testid="ride-time-now" className="flex items-center gap-2 font-heading text-lg font-bold text-white"><Clock className="size-5 text-sky-400" /> {s.text}</p>
       <div className="h-2.5 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${Math.round(s.done * 100)}%` }} /></div>
       <div className="flex justify-between gap-3">

@@ -36,7 +36,7 @@ function Landing() {
         ].map(([Icon, title, body]) => {
           const I = Icon as typeof Radio;
           return (
-            <div key={title as string} className="rounded-2xl border border-slate-800 bg-[#111827] p-4">
+            <div key={title as string} className="rounded-2xl border border-slate-800 bg-panel p-4">
               <I className="size-5 text-sky-400" />
               <p className="mt-2 font-heading font-semibold text-white">{title as string}</p>
               <p className="mt-1 text-sm text-slate-400">{body as string}</p>
@@ -45,7 +45,7 @@ function Landing() {
         })}
       </section>
 
-      <section className="flex items-center gap-3 rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-900 to-[#111827] p-4 text-sm text-slate-300">
+      <section className="flex items-center gap-3 rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-900 to-panel p-4 text-sm text-slate-300">
         <Plane className="size-5 shrink-0 text-emerald-400" />
         <Train className="size-5 shrink-0 text-emerald-400" />
         Perfect for airport and station arrivals heading into the city at the same time.

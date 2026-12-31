@@ -4,11 +4,11 @@ import type { StyleProp, TextInputProps, TextStyle, ViewStyle } from "react-nati
 import { useRouter } from "expo-router";
 import type { Href } from "expo-router";
 import { Feather } from "@expo/vector-icons";
-import { C, F, tint } from "@/lib/theme";
+import { C, F, tint, themed } from "@/lib/theme";
 import type { Tone } from "@/lib/format";
 
 type Variant = "h1" | "h2" | "h3" | "body" | "small" | "tiny" | "mono" | "label";
-const TEXT: Record<Variant, TextStyle> = {
+const TEXT: Record<Variant, TextStyle> = themed(() => ({
   h1: { fontFamily: F.display, fontSize: 26, lineHeight: 32, color: C.text },
   h2: { fontFamily: F.heading, fontSize: 18, lineHeight: 24, color: C.text },
   h3: { fontFamily: F.heading, fontSize: 15, lineHeight: 20, color: C.text },
@@ -17,7 +17,7 @@ const TEXT: Record<Variant, TextStyle> = {
   tiny: { fontFamily: F.body, fontSize: 13, lineHeight: 18, color: C.muted },
   mono: { fontFamily: F.mono, fontSize: 14, color: C.text },
   label: { fontFamily: F.bold, fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase", color: C.muted },
-};
+}));
 
 export function T({ v = "body", color, style, children, testID, lines }: { v?: Variant; color?: string; style?: StyleProp<TextStyle>; children: React.ReactNode; testID?: string; lines?: number }) {
   return (
@@ -82,7 +82,7 @@ export function Collapsible({ title, note, children, testID }: { title: string; 
 }
 
 type BtnVariant = "primary" | "success" | "outline" | "ghost" | "danger" | "amber" | "indigo" | "whatsapp" | "light";
-const BTN: Record<BtnVariant, { bg: string; fg: string; border?: string }> = {
+const BTN: Record<BtnVariant, { bg: string; fg: string; border?: string }> = themed(() => ({
   primary: { bg: C.sky, fg: "#fff" },
   success: { bg: C.emerald, fg: "#fff" },
   outline: { bg: "transparent", fg: C.text, border: C.line },
@@ -92,7 +92,7 @@ const BTN: Record<BtnVariant, { bg: string; fg: string; border?: string }> = {
   indigo: { bg: C.indigo, fg: "#fff" },
   whatsapp: { bg: C.whatsapp, fg: "#07210F" },
   light: { bg: "#fff", fg: "#000" },
-};
+}));
 
 export function Btn({ label, onPress, variant = "primary", icon, loading, disabled, testID, style, big, accessibilityLabel }: { accessibilityLabel?: string; label: string; onPress: () => void; variant?: BtnVariant; icon?: keyof typeof Feather.glyphMap; loading?: boolean; disabled?: boolean; testID?: string; style?: StyleProp<ViewStyle>; big?: boolean }) {
   const s = BTN[variant];
@@ -215,7 +215,7 @@ export function Row({ children, style, gap = 8, testID }: { children: React.Reac
   return <View testID={testID} style={[{ flexDirection: "row", alignItems: "center", gap }, style]}>{children}</View>;
 }
 
-export const styles = StyleSheet.create({
+export const styles = themed(() => StyleSheet.create({
   card: { backgroundColor: C.panel, borderColor: C.border, borderWidth: 1, borderRadius: 20, padding: 16, gap: 12 },
   btn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14 },
   chip: { minHeight: 36, borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, justifyContent: "center" },
@@ -229,4 +229,4 @@ export const styles = StyleSheet.create({
   notice: { borderWidth: 1, borderRadius: 12, padding: 10 },
   empty: { borderWidth: 1, borderStyle: "dashed", borderColor: C.line, borderRadius: 20, padding: 24, gap: 8 },
   option: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 2 },
-});
+}));
