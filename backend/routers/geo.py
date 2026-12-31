@@ -105,11 +105,13 @@ class HelpPlace(BaseModel):
     id: Optional[str] = None
     veg: Optional[Literal["pure", "both", "some", "non"]] = None
     foods: str = ""
+    # Only for electric chargers, when the map knows it: "CCS2, Type 2. For cars"
+    plugs: str = ""
 
 
 @router.get("/help", response_model=list[HelpPlace])
 async def road_help(
-    kind: Literal["mechanic", "petrol", "hospital", "hotel", "food", "police"],
+    kind: Literal["mechanic", "petrol", "cng", "electric", "hospital", "hotel", "food", "police"],
     lat: float = Query(ge=-90, le=90),
     lng: float = Query(ge=-180, le=180),
     km: Optional[int] = Query(default=None, ge=1, le=MAX_KM),

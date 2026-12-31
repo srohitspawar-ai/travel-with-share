@@ -4,7 +4,7 @@ import { apiGet } from "@/lib/api";
 import { foodsOf, vegLabel, type Veg } from "@/lib/food";
 import { km } from "@/lib/distance";
 
-export type HelpKind = "mechanic" | "petrol" | "hospital" | "hotel" | "food" | "police";
+export type HelpKind = "mechanic" | "petrol" | "cng" | "electric" | "hospital" | "hotel" | "food" | "police";
 
 export interface HelpPlace {
   name: string;
@@ -16,6 +16,8 @@ export interface HelpPlace {
   id?: string | null;
   veg?: Veg | null;
   foods?: string;
+  /** Only for electric chargers, when the map knows it: "CCS2, Type 2. For cars" */
+  plugs?: string;
 }
 
 interface Element {
@@ -31,6 +33,8 @@ const SERVERS = ["https://overpass-api.de/api/interpreter", "https://overpass.ku
 const KINDS: Record<HelpKind, [filter: string, noName: string]> = {
   mechanic: ['["shop"~"^(car_repair|motorcycle_repair|tyres)$"]', "Mechanic"],
   petrol: ['["amenity"="fuel"]', "Petrol pump"],
+  cng: ['["amenity"="fuel"]', "CNG pump"],
+  electric: ['["amenity"="charging_station"]', "Electric charger"],
   hospital: ['["amenity"~"^(hospital|clinic)$"]', "Hospital"],
   hotel: ['["tourism"~"^(hotel|guest_house|motel|hostel)$"]', "Hotel"],
   food: ['["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]', "Restaurant"],
@@ -44,6 +48,29 @@ export const MAX_KM = 50;
 export const MOST = 200;
 /** How long our server may take before the phone starts its own search beside it. */
 const SERVER_MS = 5_000;
+
+/** The gas companies' own pumps, and any pump with CNG in its name. */
+const CNG_NAME = /\b(cng|mngl|mgl|igl|mahanagar gas|indraprastha gas|maharashtra natural gas|gujarat gas|adani (total )?gas|torrent gas)\b/i;
+const PLUGS = [["type2_combo", "CCS2"], ["type2", "Type 2"], ["type2_cable", "Type 2"], ["chademo", "CHAdeMO"], ["gb_dc", "GB/T"], ["typem", "15 amp socket"], ["typed", "5 amp socket"]] as const;
+
+/** Petrol pumps and CNG pumps are one thing on the map. This tells them apart. */
+function sells(kind: HelpKind, tags: Record<string, string>): boolean {
+  if (kind === "electric") return tags.access !== "private" && tags.access !== "no";
+  if (kind !== "petrol" && kind !== "cng") return true;
+  const says = [tags.name, tags["name:en"], tags.brand, tags.operator].join(" ");
+  const named = CNG_NAME.test(says);
+  if (kind === "cng") return tags["fuel:cng"] === "yes" || (named && tags["fuel:cng"] !== "no");
+  const other = Object.entries(tags).some(([k, v]) => k.startsWith("fuel:") && k !== "fuel:cng" && k !== "fuel:lpg" && v === "yes");
+  return other || !named || /petrol|diesel/i.test(says);
+}
+
+/** Only what the map really says. */
+function plugsOf(tags: Record<string, string>): string {
+  const fits = new Set(PLUGS.filter(([key]) => !["no", "0"].includes(tags[`socket:${key}`] ?? "no")).map(([, word]) => word));
+  const cars = tags.motorcar === "yes", bikes = tags.motorcycle === "yes" || tags.scooter === "yes";
+  const who = cars && bikes ? "cars and bikes" : cars ? "cars" : bikes ? "bikes" : "";
+  return [[...fits].join(", "), who && `For ${who}`].filter(Boolean).join(". ");
+}
 
 function phonesOf(tags: Record<string, string>) {
   const out: string[] = [];
@@ -72,9 +99,12 @@ export function parseHelp(kind: HelpKind, lat: number, lng: number, elements: El
       const tags = e.tags ?? {};
       const at = e.center ?? e;
       if (at.lat == null || at.lon == null) return [];
-      const name = (tags["name:en"] || tags.name || tags.brand || KINDS[kind][1]).trim();
+      if (!sells(kind, tags)) return [];
+      const company = kind === "electric" ? tags.operator || tags.network : "";
+      const name = (tags["name:en"] || tags.name || tags.brand || company || KINDS[kind][1]).trim();
+      const charger = kind === "electric" ? { plugs: plugsOf(tags) } : {};
       const food = kind === "food" ? { id: e.type && e.id ? `${e.type}/${e.id}` : null, veg: vegLabel(tags), foods: foodsOf(tags) } : {};
-      return [{ name, lat: at.lat, lng: at.lon, away: km(lat, lng, at.lat, at.lon), phones: phonesOf(tags), ...food }];
+      return [{ name, lat: at.lat, lng: at.lon, away: km(lat, lng, at.lat, at.lon), phones: phonesOf(tags), ...food, ...charger }];
     })
     .sort((a, b) => a.away - b.away);
   const wrong = kind === "hotel" ? repeated(found) : new Set<string>();
