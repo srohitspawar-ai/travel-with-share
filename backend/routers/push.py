@@ -91,7 +91,12 @@ async def _send_expo(recipients: list[str], data: dict) -> None:
             logger.warning("Expo push failed: %s %s", resp.status_code, resp.text[:200])
             continue
         for token, ticket in zip(chunk, resp.json().get("data", [])):
-            if ticket.get("status") == "error" and (ticket.get("details") or {}).get("error") == "DeviceNotRegistered":
+            if ticket.get("status") != "error":
+                continue
+            reason = (ticket.get("details") or {}).get("error")
+            if reason != "DeviceNotRegistered":  # for example InvalidCredentials: Firebase is not set up
+                logger.warning("PHONE ALERT refused by Expo: %s", reason or "no reason given")
+            else:
                 await db.push_tokens.update_one({"token": token}, {"$set": {"disabled": True, "updated_at": utcnow()}})
 
 

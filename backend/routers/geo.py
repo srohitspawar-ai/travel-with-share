@@ -1,7 +1,9 @@
 """Place search, reverse geocoding and road-route preview (Google Maps when the key is set, else OpenStreetMap)."""
 
+import logging
 from typing import Literal, Optional
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
@@ -14,6 +16,7 @@ from lib.roadhelp import MAX_KM, help_places
 from lib.osm import UpstreamError, reverse_place, road_route, search_places, suggest_places
 from models.rides import PlaceType, RouteInfo
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/geo", tags=["geo"])
 
 
@@ -57,8 +60,10 @@ async def search(
     try:
         near = (lng, lat) if lat is not None and lng is not None else None
         return add_airports(q, _nearest_namesake_first(await search_places(q.strip(), near), near), near)
-    except (UpstreamError, Exception) as exc:  # upstream down / rate limited
-        raise HTTPException(status_code=503, detail=f"Place search is temporarily unavailable: {exc}")
+    except Exception as exc:  # upstream down / rate limited
+        if not isinstance(exc, (UpstreamError, httpx.HTTPError)):
+            logger.exception("Place search has a bug")
+        raise HTTPException(status_code=503, detail="Place search is not working right now. Try again") from exc
 
 
 @router.get("/suggest", response_model=list[PlaceResult])
@@ -124,7 +129,8 @@ async def reverse(
 ):
     try:
         return await reverse_place(lat, lng)
-    except Exception:
+    except Exception as exc:
+        logger.warning("Place name of a map point not found: %s", type(exc).__name__)
         return PlaceResult(label=f"{lat:.5f}, {lng:.5f}", name="Pinned location", lat=lat, lng=lng, place_type="other")
 
 

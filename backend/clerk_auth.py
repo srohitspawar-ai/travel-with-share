@@ -2,6 +2,7 @@
 are set: /api/clerk/config for the frontend or app, the /api/__clerk production relay
 (zero DNS per app), and the require_user dependency for protected routes."""
 
+import logging
 import os
 from functools import lru_cache
 
@@ -11,6 +12,8 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from requests.adapters import HTTPAdapter
 from starlette.concurrency import run_in_threadpool
 from urllib3.util.retry import Retry
+
+logger = logging.getLogger(__name__)
 
 CLERK_FRONTEND_API = "https://frontend-api.clerk.dev"
 CLERK_BACKEND_API = "https://api.clerk.com/v1"
@@ -88,9 +91,11 @@ async def clerk_proxy(path: str, request: Request):
         # Retry once on a fresh socket when Clerk's edge drops an idle keep-alive connection on POST/PATCH.
         try:
             upstream = await run_in_threadpool(requests.request, request.method, f"{CLERK_FRONTEND_API}/{path}", **req_kwargs)
-        except requests.RequestException:
+        except requests.RequestException as exc:
+            logger.error("LOGIN service did not answer: %s", type(exc).__name__)
             return Response(status_code=502)
-    except requests.RequestException:
+    except requests.RequestException as exc:
+        logger.error("LOGIN service did not answer: %s", type(exc).__name__)
         # Clerk's frontend retries a 502; an unhandled error would be a bare 500.
         return Response(status_code=502)
     response = Response(content=upstream.content, status_code=upstream.status_code)
@@ -120,6 +125,10 @@ def verify_session_token(token: str) -> dict:
     try:
         key = _jwks_client(_secret_key()).get_signing_key_from_jwt(token).key
         return jwt.decode(token, key=key, algorithms=["RS256"], leeway=5)
+    except jwt.PyJWKClientConnectionError as exc:
+        # Not the person's fault: Clerk is down or refuses CLERK_SECRET_KEY.
+        logger.error("LOGIN keys could not be read: %s", exc)
+        raise HTTPException(status_code=503, detail="Login is not working right now. Try again in a minute")
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Invalid or expired session")
 
@@ -130,13 +139,15 @@ def clerk_primary_email(user_id: str) -> str | None:
     try:
         r = _http.get(f"{CLERK_BACKEND_API}/users/{user_id}", headers={"Authorization": f"Bearer {_secret_key()}"}, timeout=10)
         if r.status_code != 200:
+            logger.warning("LOGIN service refused a user lookup: %s", r.status_code)
             return None
         u = r.json()
         primary = u.get("primary_email_address_id")
         for e in u.get("email_addresses") or []:
             if e.get("id") == primary:
                 return (e.get("email_address") or "").lower() or None
-    except requests.RequestException:
+    except requests.RequestException as exc:
+        logger.warning("LOGIN service did not answer a user lookup: %s", type(exc).__name__)
         return None
     return None
 

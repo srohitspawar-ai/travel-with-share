@@ -34,7 +34,7 @@ def _push_later(user_id: str, title: str, body: str, link: str) -> None:
         try:
             await send_push([user_id], {"title": title[:80], "message": (body or title)[:180], "action_url": link})
         except Exception as e:
-            logger.warning("Push failed (non-blocking): %s", e)
+            logger.warning("Push failed (non-blocking): %s", type(e).__name__)
 
     task = asyncio.create_task(run())
     _pending.add(task)
