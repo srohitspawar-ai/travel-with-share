@@ -12,7 +12,7 @@ import { Btn, Card, Loading, Screen, T } from "@/components/ui";
 import { apiGet } from "@/lib/api";
 import { isRough, roughText } from "@/lib/fix";
 import { HELP } from "@/lib/helpKinds";
-import { countText, findHelp, USUAL_KM, widerThan } from "@/lib/roadHelp";
+import { countText, findHelp, photosUrl, USUAL_KM, widerThan } from "@/lib/roadHelp";
 import { C } from "@/lib/theme";
 import type { PlaceResult } from "@/lib/types";
 import { useDebounced } from "@/lib/useDebounced";
@@ -72,7 +72,9 @@ export default function RoadHelpList() {
       {kind === "food" ? noPlace ? null : <FoodNear places={places} km={shownKm} near={near?.name} full={full} icon={k.icon} color={k.color} /> : (
         <>
           {places?.length ? <T v="small" testID="help-count">{countText(places.length, shownKm, near?.name)}</T> : null}
-          {places?.slice(0, show).map((p, i) => <PlaceCard key={`${p.lat},${p.lng}`} place={p} from={near?.name} index={i} icon={k.icon} color={k.color} dark={k.dark} number={kind === "hotel"} />)}
+          {places?.slice(0, show).map((p, i) => <PlaceCard key={`${p.lat},${p.lng}`} place={p} from={near?.name} index={i} icon={k.icon} color={k.color} dark={k.dark} number={kind === "hotel"}>
+            {kind === "hotel" ? <Btn testID={`help-photos-${i}`} variant="outline" icon="image" label="See photos on Google" onPress={() => openUrl(photosUrl(p))} /> : null}
+          </PlaceCard>)}
           {places && places.length > show ? <Btn testID="help-more" variant="outline" big label="Show more" onPress={() => setShow(show + PAGE)} /> : null}
         </>
       )}

@@ -145,3 +145,6 @@ export const toKm = (text: string) => (/^\d+$/.test(text) && Number(text) > 0 ? 
 export const widerThan = (km: number) => [10, 25, MAX_KM].find((n) => n > km) ?? null;
 /** "12 places within 8 km of Kharadi" */
 export const countText = (n: number, km: number, place?: string) => `${n >= MOST ? `The nearest ${n}` : n} ${n === 1 ? "place" : "places"} within ${km} km${place ? ` of ${place}` : ""}`;
+
+/** Google Maps at this hotel, where its photos are. The map position picks the right one of many with the same name. */
+export const photosUrl = (p: Pick<HelpPlace, "name" | "lat" | "lng">) => `https://www.google.com/maps/search/${encodeURIComponent(p.name)}/@${p.lat},${p.lng},17z`;

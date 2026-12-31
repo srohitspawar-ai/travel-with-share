@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, BedDouble, ExternalLink, Fuel, Hospital, Loader2, Phone, Shield, Utensils, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BedDouble, ExternalLink, Fuel, Hospital, Images, Loader2, Phone, Shield, Utensils, Wrench, type LucideIcon } from "lucide-react";
 import FoodNear from "@/components/FoodNear";
 import NearPlace, { type Near } from "@/components/NearPlace";
 import PlaceCard, { ACTION } from "@/components/PlaceCard";
 import { Button } from "@/components/ui/button";
 import { apiGet } from "@/lib/api";
 import { isRough, roughText } from "@/lib/fix";
-import { countText, findHelp, USUAL_KM, widerThan, type HelpKind } from "@/lib/roadHelp";
+import { countText, findHelp, photosUrl, USUAL_KM, widerThan, type HelpKind } from "@/lib/roadHelp";
 import { useDebounced } from "@/lib/useDebounced";
 import { rememberSpot } from "@/lib/whereAmI";
 import { cn } from "@/lib/utils";
@@ -127,7 +127,9 @@ export function RoadHelpList() {
       {kind === "food" ? !noPlace && <FoodNear places={places} km={shownKm} near={near?.name} full={full} icon={<Icon className="size-6" />} color={k.color} /> : (
         <>
           {!!places?.length && <p data-testid="help-count" className="text-sm text-slate-300">{countText(places.length, shownKm, near?.name)}</p>}
-          {places?.slice(0, show).map((p, i) => <PlaceCard key={`${p.lat},${p.lng}`} place={p} from={near?.name} index={i} icon={<Icon className="size-6" />} color={k.color} number={kind === "hotel"} />)}
+          {places?.slice(0, show).map((p, i) => <PlaceCard key={`${p.lat},${p.lng}`} place={p} from={near?.name} index={i} icon={<Icon className="size-6" />} color={k.color} number={kind === "hotel"}>
+            {kind === "hotel" && <a href={photosUrl(p)} target="_blank" rel="noreferrer" data-testid={`help-photos-${i}`} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-600 font-semibold text-white hover:bg-slate-800"><Images aria-hidden className="size-5" /> See photos on Google</a>}
+          </PlaceCard>)}
           {!!places && places.length > show && <button type="button" data-testid="help-more" onClick={() => setShow(show + PAGE)} className="min-h-12 w-full rounded-xl border border-slate-600 font-semibold text-white hover:border-slate-400">Show more</button>}
         </>
       )}
