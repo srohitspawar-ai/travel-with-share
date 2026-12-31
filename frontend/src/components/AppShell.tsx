@@ -2,12 +2,12 @@ import { Suspense, useEffect } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Show, SignInButton, UserButton, useUser } from "@clerk/react";
 import { useQuery } from "@tanstack/react-query";
-import { House, Truck, Inbox, Radio, Route as RouteIcon, Search, UserRound } from "lucide-react";
+import { House, Truck, Inbox, Moon, Radio, Route as RouteIcon, Search, Sun, UserRound } from "lucide-react";
 import { apiGet, apiPut } from "@/lib/api";
 import NotificationBell from "@/components/NotificationBell";
 import TruckTracker from "@/components/goods/TruckTracker";
 import { cn } from "@/lib/utils";
-import { APP_NAME } from "@/lib/format";
+import { setScreenColour, useScreenColour } from "@/lib/screenColour";
 import type { ParcelSummary } from "@/lib/goods";
 import { LIVE, parcelAsksMe, rideAsksMe } from "@/lib/useNow";
 
@@ -43,11 +43,23 @@ function GoodsDot() {
 export function BrandMark() {
   return (
     <Link to="/" data-testid="brand-home-link" className="flex items-center gap-2">
-      <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-emerald-500 text-white">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-emerald-500 text-white">
         <RouteIcon className="size-4" />
       </span>
-      <span className="font-heading text-sm font-extrabold tracking-wide text-white">{APP_NAME}</span>
+      <span className="w-min font-heading text-[12.5px] leading-[15px] font-extrabold text-white sm:w-auto sm:text-sm sm:tracking-wide"><span className="whitespace-nowrap">TRAVEL</span> <span className="whitespace-nowrap">WITH SHARE</span></span>
     </Link>
+  );
+}
+
+/** Shows what one tap gives: a sun while the screen is dark, a moon while it is bright. */
+function ColourButton() {
+  const bright = useScreenColour() === "bright";
+  const Icon = bright ? Moon : Sun;
+  const name = bright ? "Make the screen dark" : "Make the screen bright";
+  return (
+    <button type="button" data-testid="screen-colour" aria-label={name} title={name} onClick={() => setScreenColour(bright ? "dark" : "bright")} className="flex size-9 shrink-0 items-center justify-center rounded-lg text-slate-300 transition-colors hover:bg-slate-800 hover:text-white">
+      <Icon className="size-5" />
+    </button>
   );
 }
 
@@ -70,13 +82,14 @@ export default function AppShell() {
       <header className="sticky top-0 z-[1000] border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
           <BrandMark />
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-0.5 min-[350px]:gap-1.5 sm:gap-3">
             <Show when="signed-in">
               <SavePhoto />
-              <Link to={onGoods ? "/my-rides?type=goods" : "/my-rides"} data-testid="header-my-rides-link" className="rounded-md px-2 py-1 text-sm text-slate-300 transition-colors hover:text-white">
+              <Link to={onGoods ? "/my-rides?type=goods" : "/my-rides"} data-testid="header-my-rides-link" className="rounded-md px-1 py-1 text-sm whitespace-nowrap text-slate-300 sm:px-2 transition-colors hover:text-white">
                 My rides
               </Link>
               <NotificationBell />
+              <ColourButton />
               <UserButton>
                 <UserButton.MenuItems>
                   <UserButton.Action label="My rides" labelIcon={<RouteIcon className="size-4" />} onClick={() => navigate("/my-rides")} />
@@ -85,6 +98,7 @@ export default function AppShell() {
               </UserButton>
             </Show>
             <Show when="signed-out">
+              <ColourButton />
               <SignInButton>
                 <button data-testid="header-sign-in-button" className="rounded-lg bg-sky-500 px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-sky-400">
                   Sign in
