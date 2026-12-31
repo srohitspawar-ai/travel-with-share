@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import App from './App.tsx'
 import { queryClient } from './lib/queryClient'
+import { tellServer } from './lib/pageCrash'
 
 // After a new deploy, a tab left open asks for page files that no longer exist: load the new version once.
 window.addEventListener('vite:preloadError', (event) => {
@@ -18,7 +19,7 @@ window.addEventListener('vite:preloadError', (event) => {
   window.location.reload()
 })
 
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById('root')!, { onUncaughtError: tellServer }).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>

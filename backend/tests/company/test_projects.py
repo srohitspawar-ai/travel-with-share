@@ -170,7 +170,7 @@ def test_a_paused_member_does_not_block_changes(team):
 
 def test_deleting_an_account_removes_what_they_wrote(team, db):
     t = add(team, "operations", person_id="employee")
-    team("employee", "POST", f"/company/tasks/{t['id']}/comment", {"text": "My phone is 99"})
+    team("employee", "POST", f"/company/tasks/{t['id']}/comment", {"text": "My phone is private-number"})
     assert team("employee", "POST", "/me/delete-account").status_code == 200
     seen = team.get("operations", f"/company/tasks/{t['id']}")
-    assert seen["person"] is None and "99" not in str(seen) and "Employee" not in str(seen), seen
+    assert seen["person"] is None and "private-number" not in str(seen) and "Employee" not in str(seen), seen

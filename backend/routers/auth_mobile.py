@@ -48,6 +48,8 @@ def verify_google_id_token(id_token: str) -> dict:
     try:
         key = _google_jwks.get_signing_key_from_jwt(id_token).key
         claims = jwt.decode(id_token, key, algorithms=["RS256"], audience=audiences, leeway=30)
+    except jwt.PyJWKClientConnectionError as exc:
+        raise HTTPException(status_code=503, detail="Google sign-in is not working right now. Try again in a minute") from exc
     except (jwt.PyJWTError, jwt.PyJWKClientError) as exc:
         raise HTTPException(status_code=401, detail="Google sign-in could not be verified") from exc
     if claims.get("iss") not in GOOGLE_ISSUERS:
