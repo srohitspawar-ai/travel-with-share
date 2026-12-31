@@ -75,6 +75,11 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("ratee_id", ASCENDING)], name="ratee"),
         IndexModel([("connection_id", ASCENDING), ("rater_id", ASCENDING)], name="one_per_rater", unique=True),
     ],
+    "ride_alerts": [
+        IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created"),
+        IndexModel([("pickup.point.lat", ASCENDING)], name="pickup_lat"),
+        IndexModel([("expires_at", ASCENDING)], name="over_ttl", expireAfterSeconds=0),
+    ],
     "notifications": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created")],
     "messages": [IndexModel([("connection_id", ASCENDING), ("created_at", ASCENDING)], name="conn_created")],
     "push_tokens": [IndexModel([("token", ASCENDING)], name="token", unique=True), IndexModel([("user_id", ASCENDING)], name="user")],

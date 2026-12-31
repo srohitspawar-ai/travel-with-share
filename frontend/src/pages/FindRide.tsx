@@ -9,6 +9,7 @@ import JoinRideButton from "@/components/JoinRideButton";
 import MapView from "@/components/MapView";
 import PlacePicker, { resultToPlace, reversePlace } from "@/components/PlacePicker";
 import Passengers from "@/components/Passengers";
+import NoRides, { WaitingRoutes } from "@/components/RideAlerts";
 import RideActions from "@/components/RideActions";
 import RideCard from "@/components/RideCard";
 import { apiGet } from "@/lib/api";
@@ -141,10 +142,7 @@ export default function FindRide() {
           </div>
           {results.isError && <p className="text-sm text-rose-300">{errorMessage(results.error, "Could not search rides right now")}</p>}
           {results.data?.length === 0 && (
-            <div data-testid="find-results-empty" className="space-y-3 rounded-2xl border border-dashed border-slate-700 p-5 text-sm text-slate-400">
-              <p className="font-semibold text-slate-200">No published rides on this route yet.</p>
-              <p>Check the places, or try again later.</p>
-            </div>
+            <NoRides from={query.from} to={query.to} vehicle={query.vehicle || null} />
           )}
           {results.data?.map((r) => (
             <div key={r.ride.id} className="animate-in fade-in slide-in-from-bottom-2 duration-300">
@@ -199,6 +197,8 @@ export default function FindRide() {
           ))}
         </section>
       )}
+
+      <Show when="signed-in"><WaitingRoutes /></Show>
     </div>
   );
 }

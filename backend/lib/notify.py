@@ -92,6 +92,8 @@ async def release_due_rides() -> None:
         return
     _last_check = time.monotonic()
     await close_old_rides()
+    from lib.ride_alerts import tell_waiting  # local: it imports notify
+
     now = utcnow()
     due = await db.rides.find(
         {"status": "active", "deleted_at": None, "visible_from": {"$lte": now}, "announced": {"$ne": True}}, {"_id": 0}
@@ -101,5 +103,6 @@ async def release_due_rides() -> None:
         if not claimed.modified_count:
             continue
         ride = Ride(**d)
-        await notify(ride.owner_id, "broadcast", "Your ride is now live", f"Broadcasting from {_short(ride.pickup.label)} — you've landed!", f"/matches?ride={ride.id}")
+        await notify(ride.owner_id, "broadcast", "Your ride is now live", f"People can see your ride from {_short(ride.pickup.label)} now.", f"/matches?ride={ride.id}")
         await announce_matches(ride)
+        await tell_waiting(ride)

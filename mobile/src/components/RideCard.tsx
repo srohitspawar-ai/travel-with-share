@@ -80,7 +80,7 @@ export default function RideCard({ ride, action, testID, invite = false, selecte
       {ride.arrival ? (
         <View testID={`ride-arrival-${ride.id}`} style={{ borderRadius: 10, padding: 8, backgroundColor: tint(C.indigo, 0.12) }}>
           <T v="tiny" color={C.indigoText}>
-            {`${ride.arrival.kind === "flight" ? "Flight" : "Train"} ${ride.arrival.number} arrives ${formatDeparture(ride.arrival.arrival_at)}${ride.arrival.source === "live" ? " (live)" : ""}${upcoming ? " · broadcasts at landing" : ""}`}
+            {`${ride.arrival.kind === "flight" ? "Flight" : "Train"} ${ride.arrival.number} arrives ${formatDeparture(ride.arrival.arrival_at)}${ride.arrival.source === "live" ? " (live)" : ""}${upcoming ? " · shows after landing" : ""}`}
           </T>
         </View>
       ) : null}

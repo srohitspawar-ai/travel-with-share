@@ -6,9 +6,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
 import JoinRideButton from "@/components/JoinRideButton";
 import PlacePicker from "@/components/PlacePicker";
+import NoRides, { WaitingRoutes } from "@/components/RideAlerts";
 import RideCard from "@/components/RideCard";
 import { Passengers, ReportRide } from "@/components/RideParts";
-import { Btn, Chip, Empty, Loading, Row, Screen, styles, T } from "@/components/ui";
+import { Btn, Chip, Loading, Row, Screen, styles, T } from "@/components/ui";
 import { apiGet } from "@/lib/api";
 import { errorMessage, formatKm, formatMoney } from "@/lib/format";
 import { C, tint } from "@/lib/theme";
@@ -70,7 +71,7 @@ export default function FindRide() {
           {results.isLoading ? <Loading /> : null}
           {results.isError ? <T v="small" color={C.roseText}>{errorMessage(results.error, "Could not search rides right now")}</T> : null}
           {results.data && results.data.length === 0 ? (
-            <Empty testID="find-results-empty" title="No published rides on this route yet" body="Check the places, or try again later." />
+            <NoRides from={query.from} to={query.to} vehicle={query.vehicle || null} />
           ) : null}
           {results.data?.map((r) => (
             <RideCard
@@ -112,6 +113,8 @@ export default function FindRide() {
           ))}
         </View>
       ) : null}
+
+      <WaitingRoutes />
     </Screen>
   );
 }

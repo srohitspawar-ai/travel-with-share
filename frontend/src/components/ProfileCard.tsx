@@ -30,7 +30,7 @@ export default function ProfileCard() {
       <p className="flex items-center gap-2 font-heading text-sm font-bold text-white">
         <ShieldCheck className="size-4 text-fuchsia-300" /> Women-only rides
       </p>
-      <p className="text-xs text-slate-400">Tell us how you identify. Women can broadcast and see women-only rides. Self-declared — not verified with ID.</p>
+      <p className="text-xs text-slate-400">Tell us how you identify. Women can publish and see women-only rides. Self-declared — not verified with ID.</p>
       <div className="flex flex-wrap gap-1.5">
         {OPTIONS.map(([g, label]) => (
           <button

@@ -460,3 +460,12 @@ export interface LiveConnection extends Connection {
   started: boolean;
   partner_live: boolean;
 }
+
+/** A route somebody waits for: they are told when a ride is published on it. */
+export interface RideAlert {
+  id: string;
+  pickup: Place;
+  destination: Place;
+  vehicle: "car" | "bike" | "cab" | null;
+  expires_at: string;
+}

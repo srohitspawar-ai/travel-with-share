@@ -19,7 +19,8 @@ export default function Privacy() {
       <H>What we collect</H>
       <ul className="list-disc space-y-1 pl-5">
         <li><b>Account:</b> your name, email address and profile photo from your sign-in (email or Google).</li>
-        <li><b>Rides you broadcast:</b> pickup and destination places, departure time, seats, fare details, vehicle note and optional flight/train number.</li>
+        <li><b>Rides you publish:</b> pickup and destination places, departure time, seats, fare details, vehicle note and optional flight/train number.</li>
+        <li><b>Routes you wait for:</b> when you tap "Tell me when a ride comes", the two places and the kind of vehicle, until you tap Stop or 30 days are over. Nobody else sees them.</li>
         <li><b>Location:</b> when you tap "Use my location" or a nearby type (airport, railway station, bus stop), or open a list in Help on the road. To find places near you, that position is sent to our server and the map services below. If you have already allowed location, your rough area (about 1 km) is also used to show close places first while you type; it is remembered only on your phone. We do not track your location in the background.</li>
         <li><b>Goods tracking:</b> while a carrier has a parcel on board and this website or the app is open, the vehicle's latest place is sent to that parcel's sender. The carrier sees a notice and can stop it. Only the latest place is kept, and it is removed on delivery.</li>
         <li><b>Gender (optional, self-declared):</b> used only to offer women-only rides.</li>

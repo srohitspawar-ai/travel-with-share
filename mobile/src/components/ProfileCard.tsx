@@ -33,7 +33,7 @@ export default function ProfileCard() {
         <Feather name="shield" size={16} color={C.fuchsiaText} />
         <T v="h3">Women-only rides</T>
       </Row>
-      <T v="small">Tell us how you identify. Women can broadcast and see women-only rides. Self-declared — not verified with ID.</T>
+      <T v="small">Tell us how you identify. Women can publish and see women-only rides. Self-declared — not verified with ID.</T>
       <View style={styles.wrapRow}>
         {OPTIONS.map(([g, label]) => (
           <Chip key={g} testID={`profile-gender-${g}`} label={label} color={C.fuchsia} active={q.data?.gender === g} disabled={save.isPending || q.isLoading} onPress={() => save.mutate(g)} />

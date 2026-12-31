@@ -120,7 +120,7 @@ export default function RideCard({ ride, action, testId, invite = false }: { rid
           {ride.arrival.kind === "flight" ? <Plane className="size-3.5" /> : <TrainFront className="size-3.5" />}
           {ride.arrival.kind === "flight" ? "Flight" : "Train"} {ride.arrival.number} arrives {formatDeparture(ride.arrival.arrival_at)}
           {ride.arrival.source === "live" && " (live)"}
-          {ride.visible_from && new Date(ride.visible_from) > new Date() && <span className="text-indigo-300">· broadcasts at landing</span>}
+          {ride.visible_from && new Date(ride.visible_from) > new Date() && <span className="text-indigo-300">· shows after landing</span>}
         </p>
       )}
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-400">
