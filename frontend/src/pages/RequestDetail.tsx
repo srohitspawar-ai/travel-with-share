@@ -1,19 +1,20 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useUser } from "@clerk/react";
 import { toast } from "sonner";
 import { ArrowLeft, CheckCircle2, Handshake, Loader2, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CONN_STATUS_STYLE, ParticipationBadge, PastRideCard, RouteLines, StatusPill } from "@/components/RideCard";
 import { Input } from "@/components/ui/input";
 import { useConnectionAction } from "@/pages/Requests";
-import ChatPanel from "@/components/ChatPanel";
+import Chat, { ChatCard } from "@/components/Chat";
 import RideTime from "@/components/RideTime";
 import Passengers, { type RidePerson } from "@/components/Passengers";
 import PartnerCard from "@/components/PartnerCard";
 import ReportBlock from "@/components/ReportBlock";
 import { apiGet, apiPost } from "@/lib/api";
+import { RIDE_QUICK } from "@/lib/chatText";
+import { useMyId } from "@/lib/useMyId";
 import { cn } from "@/lib/utils";
 import { CAB_PROVIDERS, CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatMoney, MODE_LABELS } from "@/lib/format";
 import type { Connection, Ride, RideMode, RidePassenger } from "@/lib/types";
@@ -58,8 +59,8 @@ const STEPS = ["Interested", "Accepted", "Completed"];
 
 export default function RequestDetail() {
   const { id = "" } = useParams();
-  const { user } = useUser();
-  const me = user?.id ?? "";
+  const me = useMyId();
+  const chatting = useSearchParams()[0].get("chat") === "1";
   const qc = useQueryClient();
   const act = useConnectionAction();
   const q = useQuery({ queryKey: ["connection", id], queryFn: () => apiGet<Connection>(`/connections/${id}`), refetchInterval: 15_000 });
@@ -129,6 +130,10 @@ export default function RequestDetail() {
   const sameRoute = myRide.pickup_label === theirRide.pickup_label && myRide.destination_label === theirRide.destination_label;
   const people = [{ name: "You", ride: myRide }, { name: other, ride: theirRide }];
 
+  const canChat = confirmed || c.status === "accepted";
+  if (chatting && canChat)
+    return <Chat path={`/connections/${c.id}`} page={`/requests/${c.id}`} name={other} about={`${theirRide.pickup_label.split(",")[0]} → ${theirRide.destination_label.split(",")[0]}, ${formatDeparture(c.to_ride.departure_at)}`} isMine={(id) => id !== (isHost ? c.requester_id : c.host_id)} quick={RIDE_QUICK} empty="Say hello. Decide the pickup place and time." />;
+
   const money = price != null && (
     <div data-testid="request-price">
       <p className="text-xs text-slate-400">{iAmOwner ? `${other} pays you` : "You pay"}</p>
@@ -147,6 +152,9 @@ export default function RequestDetail() {
         </div>
         <StatusPill testId="request-detail-status" className={CONN_STATUS_STYLE[c.status]}>{CONNECTION_STATUS_LABELS[c.status]}</StatusPill>
       </div>
+
+      {/* Straight after accepting, the two arrange everything themselves: in chat. */}
+      {canChat && <ChatCard path={`/connections/${c.id}`} page={`/requests/${c.id}`} name={other} />}
 
       <ol className="grid grid-cols-3 gap-1" data-testid="request-progress">
         {STEPS.map((s, i) => (
@@ -203,8 +211,6 @@ export default function RequestDetail() {
       {confirmed && <RideTime c={c} finishId={iAmOwner ? vehicleRide.id : undefined} />}
       {confirmed && <PartnerCard connectionId={c.id} />}
       {riders.isSuccess && <div className="rounded-2xl border border-slate-800 bg-panel p-4"><Passengers people={onRide} title="Who is on this ride" testId="co-passengers" /></div>}
-      {/* Straight after accepting, the two arrange everything themselves: in chat. */}
-      {(confirmed || c.status === "accepted") && <ChatPanel connectionId={c.id} me={me} otherName={other} empty="Say hello and decide the pickup place and time." />}
 
       {sameRoute ? (
         <div data-testid="request-route" className="space-y-3 rounded-2xl border border-slate-800 bg-panel p-4">

@@ -4,6 +4,7 @@ import { Show, SignInButton, UserButton, useUser } from "@clerk/react";
 import { useQuery } from "@tanstack/react-query";
 import { House, Truck, Inbox, Moon, Radio, Route as RouteIcon, Search, Sun, UserRound } from "lucide-react";
 import { apiGet, apiPut } from "@/lib/api";
+import { useMyId } from "@/lib/useMyId";
 import NotificationBell from "@/components/NotificationBell";
 import TruckTracker from "@/components/goods/TruckTracker";
 import { cn } from "@/lib/utils";
@@ -30,7 +31,7 @@ function Dot({ n, id }: { n: number; id: string }) {
 }
 
 function RequestsDot() {
-  const me = useUser().user?.id;
+  const me = useMyId();
   const { data } = useQuery({ ...LIVE, refetchInterval: 30_000 });
   return <Dot id="requests" n={data?.filter((c) => rideAsksMe(c, me)).length ?? 0} />;
 }

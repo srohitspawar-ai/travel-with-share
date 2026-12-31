@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import type { Href } from "expo-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ask, openUrl, RateBox, Sheet, Tick } from "@/components/bits";
-import ChatPanel from "@/components/ChatPanel";
+import Chat, { ChatCard } from "@/components/Chat";
 import { ContactsForm, PriceBox } from "@/components/goods/Agree";
 import { DocumentsCheck } from "@/components/goods/Checks";
 import { useSendPlace } from "@/components/goods/TruckTracker";
@@ -12,6 +12,7 @@ import WhereIsParcel from "@/components/goods/WhereIsParcel";
 import PhotoField from "@/components/PhotoField";
 import { Btn, Card, Field, Loading, Notice, Row, Screen, T } from "@/components/ui";
 import { apiGet, apiPost } from "@/lib/api";
+import { CARRIER_QUICK, SENDER_QUICK } from "@/lib/chatText";
 import { errorMessage, formatDeparture, formatMoney, shortPlace } from "@/lib/format";
 import { PARCEL_STATUS, type Parcel, type ParcelPhotos } from "@/lib/goods";
 import { C } from "@/lib/theme";
@@ -52,7 +53,7 @@ function ShareLocation({ id }: { id: string }) {
 const Code = ({ title, code, help }: { title: string; code: string; help: string }) => <Card tone={C.sky} style={{ alignItems: "center" }}><T v="h3">{title}</T><T v="mono" testID="code" style={{ fontSize: 38, lineHeight: 46, letterSpacing: 12 }}>{code}</T><T v="small" style={{ textAlign: "center" }}>{help}</T></Card>;
 
 export default function GoodsParcel() {
-  const { id = "", map } = useLocalSearchParams<{ id: string; map?: string }>();
+  const { id = "", map, chat } = useLocalSearchParams<{ id: string; map?: string; chat?: string }>();
   const qc = useQueryClient();
   const router = useRouter();
   const [reporting, setReporting] = useState(false);
@@ -71,6 +72,8 @@ export default function GoodsParcel() {
   const photos = ([["Parcel", pics?.photo], ["At pickup", pics?.pickup_photo], ["At delivery", pics?.delivery_photo]] as const).filter((x): x is readonly ["Parcel" | "At pickup" | "At delivery", string] => !!x[1]);
   const cancel = (title: string) => ask(title, "This cannot be undone.", "Yes", () => act.mutate("cancel"));
   const call = (who: string, phone: string) => <Btn icon="phone" variant="outline" label={`Call ${who}, ${phone}`} onPress={() => openUrl(`tel:${phone}`)} />;
+  if (chat === "1" && p.chat_open)
+    return <Chat path={`/goods/parcels/${p.id}`} name={p.other_name} about={`${p.what}, ${shortPlace(p.from_label)} → ${shortPlace(p.to_label)}`} otherId={p.other_id} quick={p.mine ? SENDER_QUICK : CARRIER_QUICK} empty="Agree the price and the pickup place here." warning={p.mine ? "Don't pay before pickup. Never share your codes in chat." : "Don't ask for money before pickup. Take the pickup code only when you have the parcel."} />;
   return (
     <Screen testID="parcel-screen" onRefresh={() => void q.refetch()}>
       <View style={{ gap: 6 }}>
@@ -79,6 +82,7 @@ export default function GoodsParcel() {
         <T v="h3" testID="parcel-status" color={C.emeraldText}>{PARCEL_STATUS[p.status]}</T>
         {at >= 0 ? <Row gap={4}>{STEPS.map((s, i) => <View key={s} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i <= at ? C.emerald : C.card }} />)}</Row> : null}
       </View>
+      {p.chat_open ? <ChatCard path={`/goods/parcels/${p.id}`} page={`/goods/parcels/${p.id}`} name={p.other_name} /> : null}
       {p.check_docs ? <DocumentsCheck parcelId={p.id} onChecked={refresh} onRefuse={() => cancel("Cancel this request?")} /> : null}
       {p.mine && !p.check_docs && p.needs.includes("contacts") ? <ContactsForm parcel={p} onDone={refresh} /> : null}
       {p.mine ? <WhereIsParcel parcel={p} startOpen={map === "1"} /> : null}
@@ -90,7 +94,6 @@ export default function GoodsParcel() {
       {!p.mine && p.status === "requested" ? <Row><Btn testID="parcel-accept" big variant="success" label="Accept" loading={act.isPending} onPress={() => act.mutate("accept")} style={{ flex: 1 }} /><Btn testID="parcel-refuse" big variant="outline" label="Refuse" disabled={act.isPending} onPress={() => cancel("Refuse this parcel?")} style={{ flex: 1 }} /></Row> : null}
       {p.status === "delivered" && !p.rated ? <RateBox title={`Rate ${p.other_name}`} busy={rate.isPending} onSend={(stars, comment) => rate.mutate({ stars, comment })} /> : null}
       {p.price > 0 || p.status === "requested" || p.status === "accepted" ? <PriceBox parcel={p} onDone={refresh} /> : null}
-      {p.chat_open ? <ChatPanel id={p.id} path={`/goods/parcels/${p.id}`} otherId={p.other_id} otherName={p.other_name} empty="Agree the price and the pickup place here." warning={p.mine ? "Don't pay before pickup. Never share your codes in chat." : "Don't ask for money before pickup. Take the pickup code only when you have the parcel."} /> : null}
       <Card>
         <T v="small">{`Leaves ${formatDeparture(p.departure_at)}${p.value > 0 ? `, value ${formatMoney(p.value)}` : ""}`}</T>
         <T v="h3">{`${p.mine ? "Carrier" : "Sender"}: ${p.other_name}${p.mine && p.vehicle_number ? `, ${p.vehicle_number}` : ""}`}</T>

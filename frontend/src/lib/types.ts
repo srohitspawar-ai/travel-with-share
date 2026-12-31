@@ -469,3 +469,11 @@ export interface RideAlert {
   vehicle: "car" | "bike" | "cab" | null;
   expires_at: string;
 }
+
+export interface ChatState {
+  items: ChatMessage[];
+  /** The other person has seen everything up to here. */
+  seen_at: string | null;
+  version: string;
+  new: boolean;
+}

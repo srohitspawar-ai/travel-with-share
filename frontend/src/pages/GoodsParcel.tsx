@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowLeft, Phone, Star } from "lucide-react";
@@ -8,10 +8,11 @@ import { Input } from "@/components/ui/input";
 import PhotoInput from "@/components/PhotoInput";
 import { DocumentsCheck } from "@/components/goods/Checks";
 import { ContactsForm, PriceBox } from "@/components/goods/Agree";
-import ChatPanel from "@/components/ChatPanel";
+import Chat, { ChatCard } from "@/components/Chat";
 import WhereIsParcel from "@/components/goods/WhereIsParcel";
 import { apiGet, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { CARRIER_QUICK, SENDER_QUICK } from "@/lib/chatText";
 import { errorMessage, formatDeparture, formatMoney } from "@/lib/format";
 import { PARCEL_STATUS, type Parcel, type ParcelPhotos } from "@/lib/goods";
 
@@ -114,6 +115,7 @@ function CodeCard({ title, code, help }: { title: string; code: string; help: st
 
 export default function GoodsParcel() {
   const { id = "" } = useParams();
+  const chatting = useSearchParams()[0].get("chat") === "1";
   const qc = useQueryClient();
   const navigate = useNavigate();
   const q = useQuery({ queryKey: ["goods", "parcel", id], queryFn: async (): Promise<Parcel> => ({ ...{ needs: [], chat_open: false }, ...(await apiGet<Parcel>(`/goods/parcels/${id}`)) }), refetchInterval: 10_000 });
@@ -143,6 +145,8 @@ export default function GoodsParcel() {
       <button type="button" data-testid="parcel-block" disabled={block.isPending} onClick={() => window.confirm(`Block ${p.other_name}? You will not see or contact each other, and open requests are cancelled.`) && block.mutate()} className="min-h-10 text-xs font-semibold text-rose-300 underline">Block {p.other_name}</button>
     </div>
   );
+  if (chatting && p.chat_open)
+    return <Chat path={`/goods/parcels/${p.id}`} page={`/goods/parcels/${p.id}`} name={p.other_name} about={`${p.what}, ${p.from_label.split(",")[0]} → ${p.to_label.split(",")[0]}`} isMine={(who) => who !== p.other_id} quick={p.mine ? SENDER_QUICK : CARRIER_QUICK} empty="Agree the price and the pickup place here." warning={p.mine ? "Don't pay before pickup. Never share your codes in chat." : "Don't ask for money before pickup. Take the pickup code only when you have the parcel."} />;
   return (
     <div className="space-y-3" data-testid="parcel-page">
       <Link to="/goods?tab=mine" className="inline-flex items-center gap-1 text-sm text-slate-400"><ArrowLeft className="size-4" /> My parcels</Link>
@@ -151,6 +155,7 @@ export default function GoodsParcel() {
       <p data-testid="parcel-status" className="text-sm font-semibold text-emerald-300">{PARCEL_STATUS[p.status]}</p>
       {at >= 0 && <div className="grid grid-cols-4 gap-1">{STEPS.map((s, i) => <div key={s} className={cn("h-1.5 rounded-full", i <= at ? "bg-emerald-500" : "bg-slate-800")} />)}</div>}
 
+      {p.chat_open && <ChatCard path={`/goods/parcels/${p.id}`} page={`/goods/parcels/${p.id}`} name={p.other_name} />}
       {p.check_docs && <DocumentsCheck parcelId={p.id} onChecked={refresh} onRefuse={() => window.confirm("Cancel this request?") && act.mutate("cancel")} />}
       {p.mine && !p.check_docs && p.needs.includes("contacts") && <ContactsForm parcel={p} onDone={refresh} />}
       {p.mine && <WhereIsParcel parcel={p} />}
@@ -173,11 +178,6 @@ export default function GoodsParcel() {
       {p.status === "delivered" && !p.rated && <RateBox id={p.id} other={p.other_name} onDone={refresh} />}
 
       {(p.price > 0 || p.status === "requested" || p.status === "accepted") && <PriceBox parcel={p} onDone={refresh} />}
-      {p.chat_open && (
-        <ChatPanel connectionId={p.id} me="" otherId={p.other_id} otherName={p.other_name} path={`/goods/parcels/${p.id}`} empty="Agree the price and the pickup place here." warning={p.mine ? "Don't pay before pickup. Never share your codes in chat." : "Don't ask for money before pickup. Take the pickup code only when you have the parcel."}>
-          {safety}
-        </ChatPanel>
-      )}
 
       <div className={CARD}>
         <p className="text-sm text-slate-300">Leaves {formatDeparture(p.departure_at)}{p.value > 0 && ` · value ${formatMoney(p.value, "INR")}`}</p>
@@ -201,7 +201,7 @@ export default function GoodsParcel() {
       {((p.mine && (p.status === "requested" || p.status === "accepted")) || (!p.mine && p.status === "accepted")) && (
         <Button data-testid="parcel-cancel" variant="ghost" disabled={act.isPending} onClick={() => window.confirm("Are you sure?") && act.mutate("cancel")} className="w-full text-rose-300">{p.mine ? "Cancel request" : "Refuse this parcel"}</Button>
       )}
-      {!p.chat_open && safety}
+      {safety}
     </div>
   );
 }
