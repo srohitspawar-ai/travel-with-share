@@ -2,7 +2,7 @@ import pytest
 
 from models.rides import utcnow
 
-from tests.company.conftest import run
+from tests.fake_app import run
 
 
 def record(**k):

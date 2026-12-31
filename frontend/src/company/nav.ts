@@ -1,6 +1,6 @@
 /** The menu. A page shows only to people whose access includes `needs`; the server checks the same thing again. */
 import { BadgeCheck, Building2, CalendarCheck, CalendarDays, Car, CheckCheck, Flag, FolderKanban, History, KeyRound, LayoutDashboard, LifeBuoy, ListTodo, Users, UsersRound, Star, type LucideIcon } from "lucide-react";
-import type { AdminMe } from "@/lib/admin";
+import type { AdminMe } from "@/company/admin";
 
 export interface Page { to: string; id: string; title: string; group: "Overview" | "My work" | "People" | "Customers" | "Control"; icon: LucideIcon; needs?: string; count?: (me: AdminMe) => number }
 

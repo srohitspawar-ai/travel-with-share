@@ -5,7 +5,7 @@ import { Star, Trash2 } from "lucide-react";
 import { AdminPage } from "@/company/Shell";
 import { useSave } from "@/company/api";
 import { Card, Confirm, Empty, Failed, Loading } from "@/company/ui";
-import { useAdminMe } from "@/lib/admin";
+import { useAdminMe } from "@/company/admin";
 import { apiDelete, apiGet } from "@/lib/api";
 import { errorMessage, formatDeparture } from "@/lib/format";
 

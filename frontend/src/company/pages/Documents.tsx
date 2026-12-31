@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { useAdminMe } from "@/lib/admin";
+import { useAdminMe } from "@/company/admin";
 import { apiGet, apiPost } from "@/lib/api";
 import { errorMessage } from "@/lib/format";
 import { VEHICLE_KINDS, type CarrierDocs } from "@/lib/goods";

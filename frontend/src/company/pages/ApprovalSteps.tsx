@@ -8,7 +8,7 @@ import { Badge, Card, Confirm, Failed, FIELD, Field, Loading, Modal } from "@/co
 import { StepsPlan } from "@/company/work/parts";
 import { useColleagues, useWorkflows, type Approver, type Preview, type Step, type Who, type Workflow } from "@/company/work";
 import { Button } from "@/components/ui/button";
-import { useAdminMe } from "@/lib/admin";
+import { useAdminMe } from "@/company/admin";
 import { apiDelete, apiPost, apiPut } from "@/lib/api";
 import { errorMessage } from "@/lib/format";
 import { cn } from "@/lib/utils";

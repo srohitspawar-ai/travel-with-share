@@ -6,7 +6,7 @@ import { Ban, CheckCircle2, ChevronRight, MessageSquareWarning, Phone } from "lu
 import { AdminPage } from "@/company/Shell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { DECISIONS, REPORT_KIND, useAdminMe, type ReportDetail, type ReportRow } from "@/lib/admin";
+import { DECISIONS, REPORT_KIND, useAdminMe, type ReportDetail, type ReportRow } from "@/company/admin";
 import { apiGet, apiPost } from "@/lib/api";
 import { errorMessage, formatDeparture } from "@/lib/format";
 import { cn } from "@/lib/utils";

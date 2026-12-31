@@ -6,7 +6,7 @@ import pytest
 
 from company import attendance
 from models.rides import as_utc, utcnow
-from tests.company.conftest import run
+from tests.fake_app import run
 
 MONDAY = date(2027, 1, 4)
 

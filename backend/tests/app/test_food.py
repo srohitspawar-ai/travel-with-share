@@ -8,7 +8,7 @@ import pytest
 from lib import roadhelp
 from lib.food import veg_label
 from lib.roadhelp import parse
-from tests.company.conftest import run
+from tests.fake_app import run
 
 CASES = json.loads((Path(__file__).parents[3] / "frontend/src/lib/food_labels.json").read_text())
 

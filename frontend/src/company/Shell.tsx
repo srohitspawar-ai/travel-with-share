@@ -6,7 +6,7 @@ import { LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Route as Logo, Sun, 
 import NotificationBell from "@/components/NotificationBell";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { useAdminMe, type AdminMe } from "@/lib/admin";
+import { useAdminMe, type AdminMe } from "@/company/admin";
 import { useMe } from "@/company/api";
 import { allowed, PAGES, pagesFor } from "@/company/nav";
 import Search from "@/company/Search";

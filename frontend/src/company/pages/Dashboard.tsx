@@ -7,7 +7,7 @@ import { days, todayIndia, useLeave, useRequests } from "@/company/work";
 import { SCOPES, useMe, useNumbers, type LogRow, type Me } from "@/company/api";
 import { pagesFor } from "@/company/nav";
 import { Avatar, Badge, Bars, Card, CardHead, Columns, Failed, Loading, PageHead, Stat } from "@/company/ui";
-import { useAdminMe, type AdminMe, type Company } from "@/lib/admin";
+import { useAdminMe, type AdminMe, type Company } from "@/company/admin";
 import { apiGet } from "@/lib/api";
 import { formatDeparture } from "@/lib/format";
 import { cn } from "@/lib/utils";

@@ -4,7 +4,7 @@ import { AdminPage } from "@/company/Shell";
 import { useDepartments, useEmployees, useSave, type Department, type Employee, type Team } from "@/company/api";
 import { Badge, Card, Confirm, Empty, Failed, FIELD, Field, Loading, Modal } from "@/company/ui";
 import { Button } from "@/components/ui/button";
-import { useAdminMe } from "@/lib/admin";
+import { useAdminMe } from "@/company/admin";
 import { apiDelete, apiPost, apiPut } from "@/lib/api";
 import { errorMessage } from "@/lib/format";
 

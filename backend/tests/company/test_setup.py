@@ -7,7 +7,7 @@ import pytest
 import company.bootstrap as bootstrap
 import migrations
 from company.demo import clear_demo, seed_demo
-from tests.company.conftest import run
+from tests.fake_app import run
 
 
 def test_migrations_run_once_and_in_order(api, db):

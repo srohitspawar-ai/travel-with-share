@@ -23,8 +23,8 @@ try:  # launched as `backend.server` (the default)
 except ModuleNotFoundError:  # launched from inside backend/ as `server`
     from clerk_auth import clerk_router, require_user  # noqa: F401
 
-from company import access_routes, project_routes, routes as company_routes, work_routes
-from routers import account, admin, auth_mobile, client_errors, connections, fare, food, geo, notifications, profile, push, ride_alerts, rides, safety, support, travel, goods
+from company import access_routes, admin_routes, project_routes, routes as company_routes, work_routes
+from routers import account, auth_mobile, client_errors, connections, fare, food, geo, notifications, profile, push, ride_alerts, rides, safety, support, travel, goods
 
 
 # Startup runs before the yield, shutdown after it. Add your own setup/teardown here.
@@ -67,7 +67,7 @@ async def root():
     return {"message": "Hello World"}
 
 # Feature routers — mounted on api_router so every route stays under /api
-for _r in (rides.router, ride_alerts.router, connections.router, fare.router, geo.router, notifications.router, travel.router, profile.router, auth_mobile.router, push.router, account.router, client_errors.router, safety.router, goods.router, admin.router, support.router, food.router, company_routes.router, access_routes.router, work_routes.router, project_routes.router):
+for _r in (rides.router, ride_alerts.router, connections.router, fare.router, geo.router, notifications.router, travel.router, profile.router, auth_mobile.router, push.router, account.router, client_errors.router, safety.router, goods.router, admin_routes.router, support.router, food.router, company_routes.router, access_routes.router, work_routes.router, project_routes.router):
     api_router.include_router(_r)
 
 app.include_router(clerk_router)  # /api/clerk/config and /api/__clerk/*
