@@ -43,7 +43,7 @@ function ConnectionCard({ c, incoming, me }: { c: LiveConnection; incoming: bool
   const needsMyAgreement = c.status === "accepted" && c.fare_proposal && !c.fare_agreed_by.includes(me);
 
   return (
-    <div data-testid={`connection-card-${c.id}`} className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+    <div data-testid={`connection-card-${c.id}`} className="space-y-3 rounded-2xl border border-slate-800 bg-panel p-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold text-white">
           {c.status === "confirmed" ? `Your ride with ${other}` : incoming ? `${other} wants to join your ride` : `You asked ${other}`}

@@ -43,7 +43,7 @@ export default function RideActions({ ride }: { ride: Ride }) {
       <button type="button" data-testid={`ride-report-${ride.id}`} onClick={() => setOpen(true)} className={link}><TriangleAlert className="size-5" /> Report ride</button>
       <button type="button" data-testid={`ride-share-${ride.id}`} onClick={share} className={link}><Share className="size-5" /> Share ride</button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="border-slate-800 bg-[#111827]" data-testid="ride-report-dialog">
+        <DialogContent className="border-slate-800 bg-panel" data-testid="ride-report-dialog">
           <DialogHeader>
             <DialogTitle>Report ride</DialogTitle>
             <DialogDescription>What is wrong? The ride owner will not know who reported.</DialogDescription>

@@ -3,12 +3,13 @@ import { Platform, Pressable, View } from "react-native";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { Feather } from "@expo/vector-icons";
 import { formatDeparture, formatTime } from "@/lib/format";
-import { C } from "@/lib/theme";
+import { C, useScreenColour } from "@/lib/theme";
 import { Btn, styles, T } from "./ui";
 
 /** Native date + time picker (Android: date then time dialogs; iOS: inline spinner). */
 export default function DateTimeField({ label, value, onChange, testID, timeOnly = false }: { label: string; value: Date; onChange: (d: Date) => void; testID: string; timeOnly?: boolean }) {
   const shown = timeOnly ? formatTime(value.toISOString()) : formatDeparture(value.toISOString());
+  const colour = useScreenColour();
   const [iosOpen, setIosOpen] = useState(false);
   const open = () => {
     if (Platform.OS === "android" && timeOnly) {
@@ -51,7 +52,7 @@ export default function DateTimeField({ label, value, onChange, testID, timeOnly
       )}
       {Platform.OS === "ios" && iosOpen ? (
         <>
-          <DateTimePicker value={value} mode={timeOnly ? "time" : "datetime"} display="spinner" themeVariant="dark" onChange={(_, d) => d && onChange(d)} />
+          <DateTimePicker value={value} mode={timeOnly ? "time" : "datetime"} display="spinner" themeVariant={colour === "bright" ? "light" : "dark"} onChange={(_, d) => d && onChange(d)} />
           <Btn label="Done" variant="outline" onPress={() => setIosOpen(false)} />
         </>
       ) : null}

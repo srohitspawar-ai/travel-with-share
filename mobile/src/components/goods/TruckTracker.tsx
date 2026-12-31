@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
 import { apiGet, apiPost } from "@/lib/api";
 import type { ParcelSummary } from "@/lib/goods";
-import { C } from "@/lib/theme";
+import { C, useScreenColour } from "@/lib/theme";
 import { Btn, T } from "../ui";
 
 const MIN_GAP = 10_000; // never sent more often than this
@@ -45,16 +45,18 @@ export function useSendPlace(on: boolean, path: string) {
 
 /** While a carrier has a parcel on board, the app sends the truck's place to those senders. It can be stopped. */
 export default function TruckTracker() {
+  "use no memo"; // its colours change while it stays open
   const insets = useSafeAreaInsets();
   const parcels = useQuery({ queryKey: ["goods", "parcels"], queryFn: () => apiGet<ParcelSummary[]>("/goods/parcels"), refetchInterval: (q) => (q.state.data?.some((p) => p.status === "picked") ? 30_000 : false) });
   const onBoard = !!parcels.data?.some((p) => !p.mine && p.status === "picked");
   const [stopped, setStopped] = useState(false);
+  const colour = useScreenColour();
   const on = onBoard && !stopped;
   const denied = useSendPlace(on, "/goods/location");
   if (!onBoard) return null;
   const good = on && !denied;
   return (
-    <View testID="truck-tracker" style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 8 + insets.bottom, borderTopWidth: 1, borderTopColor: good ? C.emerald : C.rose, backgroundColor: good ? "#052E26" : "#3B0A18" }}>
+    <View key={colour} testID="truck-tracker" style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 8 + insets.bottom, borderTopWidth: 1, borderTopColor: good ? C.emerald : C.rose, backgroundColor: good ? C.emeraldBox : C.roseBox }}>
       {on ? <KeepOn /> : null}
       <Feather name="map-pin" size={20} color={good ? C.emeraldText : C.roseText} />
       <T v="tiny" color={C.text} style={{ flex: 1 }}>{denied ? "Location is blocked. Allow it so the sender can track the parcel." : on ? "Sharing live location with the sender. Keep this app open." : "Live location is off. The sender cannot track the parcel."}</T>

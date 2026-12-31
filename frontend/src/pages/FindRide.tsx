@@ -93,7 +93,7 @@ export default function FindRide() {
         <p className="text-sm text-slate-300">Choose From and To, then tap Search rides.</p>
       </header>
 
-      <section className="space-y-4 rounded-3xl border border-slate-800 bg-[#0F172A]/80 p-4 shadow-xl shadow-black/20 backdrop-blur sm:p-5" data-testid="find-ride-form">
+      <section className="space-y-4 rounded-3xl border border-slate-800 bg-box/80 p-4 shadow-xl shadow-black/20 backdrop-blur sm:p-5" data-testid="find-ride-form">
         <div className="relative space-y-3">
           <PlacePicker id="pickup" title="From" accent="#0EA5E9" value={from} onChange={setFrom} near={to?.point} pickingOnMap={picking === "pickup"} onPickOnMap={() => pickOnMap("pickup")} />
           {picking === "pickup" && map}

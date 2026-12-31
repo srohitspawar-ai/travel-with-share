@@ -66,7 +66,7 @@ export default function AppShell() {
   // From the Goods pages, "My rides" opens straight on goods.
   const onGoods = useLocation().pathname.startsWith("/goods");
   return (
-    <div className="min-h-svh bg-[#090D14] text-slate-50">
+    <div className="min-h-svh bg-page text-slate-50">
       <header className="sticky top-0 z-[1000] border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
           <BrandMark />

@@ -2,6 +2,7 @@
 // Google Maps version of MapView (used when VITE_GOOGLE_MAPS_BROWSER_API_KEY is set).
 import { useEffect } from "react";
 import { APIProvider, Map, useMap } from "@vis.gl/react-google-maps";
+import { useScreenColour } from "@/lib/screenColour";
 import type { GeoPoint } from "@/lib/types";
 import type { MapCircle, MapLine, MapPoint } from "./LeafletMap";
 
@@ -68,7 +69,10 @@ function Overlays({ points, circles, lines, onMapClick }: { points: MapPoint[]; 
   return null;
 }
 
+const BRIGHT = DARK.filter((s) => s.elementType === "labels");
+
 export default function GoogleMapView({ points, circles, lines, onMapClick }: { points: MapPoint[]; circles: MapCircle[]; lines: MapLine[]; onMapClick?: (p: GeoPoint) => void }) {
+  const bright = useScreenColour() === "bright";
   return (
     <APIProvider apiKey={GOOGLE_MAPS_BROWSER_KEY} region="IN" language="en">
       <Map
@@ -79,7 +83,7 @@ export default function GoogleMapView({ points, circles, lines, onMapClick }: { 
         disableDefaultUI
         zoomControl
         clickableIcons={false}
-        styles={DARK}
+        styles={bright ? BRIGHT : DARK}
         data-testid="google-map"
       >
         <Overlays points={points} circles={circles} lines={lines} onMapClick={onMapClick} />

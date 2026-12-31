@@ -3,7 +3,7 @@ import { BrandMark } from "@/components/AppShell";
 
 function Frame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-[#090D14] px-4 py-10">
+    <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-page px-4 py-10">
       <BrandMark />
       {children}
       <p className="max-w-sm text-center text-xs text-slate-500">Share rides with travellers heading to the same destination.</p>

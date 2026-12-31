@@ -16,7 +16,7 @@ import { PARCEL_STATUS, VEHICLE_KINDS, type Carrier, type CarrierDocs, type Parc
 import type { Place } from "@/lib/types";
 
 const FIELD = "h-11 border-slate-700 bg-slate-900";
-const CARD = "space-y-2 rounded-2xl border border-slate-800 bg-[#111827] p-4";
+const CARD = "space-y-2 rounded-2xl border border-slate-800 bg-panel p-4";
 
 function ApplyForm({ carrier, docs, onSaved }: { carrier: Carrier | null; docs?: CarrierDocs; onSaved?: () => void }) {
   const qc = useQueryClient();
@@ -128,7 +128,7 @@ function PublishForm({ carrier, onChange }: { carrier: Carrier; onChange: (docs:
       <PlacePicker id="destination" title="To" accent="#10B981" value={to} onChange={setTo} near={from?.point} showNearby={false} />
       <label className="block text-xs text-slate-400">
         When do you leave?
-        <input data-testid="trip-when" type="datetime-local" value={f.when} onChange={(e) => setF({ ...f, when: e.target.value })} className="mt-1 h-11 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm text-white [color-scheme:dark]" />
+        <input data-testid="trip-when" type="datetime-local" value={f.when} onChange={(e) => setF({ ...f, when: e.target.value })} className="mt-1 h-11 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm text-white [color-scheme:var(--scheme)]" />
       </label>
       <Input data-testid="trip-kg" type="number" inputMode="numeric" value={f.kg} onChange={(e) => setF({ ...f, kg: e.target.value })} placeholder="Free space (kg)" className={FIELD} />
       <Input data-testid="trip-note" value={f.note} maxLength={200} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Note (optional)" className={FIELD} />

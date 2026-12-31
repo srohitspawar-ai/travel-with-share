@@ -42,7 +42,7 @@ export function Toaster() {
     <Animated.View
       pointerEvents="none"
       testID="toast"
-      style={[styles.wrap, { top: insets.top + 8, opacity, borderColor: tint(color, 0.5), backgroundColor: "#0B1220" }]}
+      style={[styles.wrap, { top: insets.top + 8, opacity, borderColor: tint(color, 0.5), backgroundColor: C.bar }]}
     >
       <Text testID={`toast-${msg.kind}`} style={[styles.text, { color: msg.kind === "error" ? C.roseText : C.text }]}>
         {msg.text}

@@ -26,7 +26,7 @@ export default function ProfileCard() {
     onError: (e) => toast.error(errorMessage(e)),
   });
   return (
-    <section data-testid="profile-card" className="space-y-2 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+    <section data-testid="profile-card" className="space-y-2 rounded-2xl border border-slate-800 bg-panel p-4">
       <p className="flex items-center gap-2 font-heading text-sm font-bold text-white">
         <ShieldCheck className="size-4 text-fuchsia-300" /> Women-only rides
       </p>

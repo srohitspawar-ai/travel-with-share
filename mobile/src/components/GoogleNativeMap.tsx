@@ -6,7 +6,7 @@ import { Platform, View } from "react-native";
 import NativeMap, { Circle, Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
 import Constants from "expo-constants";
 import { isExpoGo } from "@/lib/push";
-import { C } from "@/lib/theme";
+import { C, useScreenColour } from "@/lib/theme";
 import type { GeoPoint } from "@/lib/types";
 import type { MapCircle, MapLine, MapPoint } from "./MapView";
 
@@ -23,10 +23,13 @@ const DARK = [
   { featureType: "poi", elementType: "labels", stylers: [{ visibility: "off" }] },
 ];
 
+const BRIGHT = DARK.filter((s) => s.elementType === "labels");
+
 const ll = (p: GeoPoint) => ({ latitude: p.lat, longitude: p.lng });
 
 export default function GoogleNativeMap({ points, circles, lines, onMapClick, height, testID, highlight }: { points: MapPoint[]; circles: MapCircle[]; lines: MapLine[]; onMapClick?: (p: GeoPoint) => void; height: number; testID: string; highlight?: boolean }) {
   const ref = useRef<NativeMap>(null);
+  const bright = useScreenColour() === "bright";
   const coords = useMemo(() => [...points.map((p) => ll(p.point)), ...lines.flatMap((l) => l.coords.map(([lng, lat]) => ({ latitude: lat, longitude: lng })))], [points, lines]);
   const fit = () => {
     if (!ref.current || coords.length === 0) return;
@@ -41,7 +44,7 @@ export default function GoogleNativeMap({ points, circles, lines, onMapClick, he
         ref={ref}
         provider={PROVIDER_GOOGLE}
         style={{ flex: 1 }}
-        customMapStyle={DARK}
+        customMapStyle={bright ? BRIGHT : DARK}
         initialRegion={{ latitude: 20.5937, longitude: 78.9629, latitudeDelta: 25, longitudeDelta: 25 }}
         onMapReady={fit}
         onPress={onMapClick ? (e) => onMapClick({ lat: e.nativeEvent.coordinate.latitude, lng: e.nativeEvent.coordinate.longitude }) : undefined}

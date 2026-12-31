@@ -49,7 +49,7 @@ export function RoadHelp() {
       <h2 className="font-heading text-lg font-bold text-white">What do you need near you?</h2>
       <div className="grid grid-cols-2 gap-3">
         {KINDS.map(({ kind, title, text, icon: Icon, color }) => (
-          <Link key={kind} to={`/help/${kind}`} data-testid={`help-${kind}`} className="flex min-h-32 flex-col justify-between gap-2 rounded-2xl border border-slate-700 bg-[#111827] p-4 transition-colors hover:border-slate-500">
+          <Link key={kind} to={`/help/${kind}`} data-testid={`help-${kind}`} className="flex min-h-32 flex-col justify-between gap-2 rounded-2xl border border-slate-700 bg-panel p-4 transition-colors hover:border-slate-500">
             <span className={cn("flex size-12 items-center justify-center rounded-xl", color)}><Icon className="size-7" /></span>
             <span><span className="block font-heading text-base leading-tight font-bold text-white">{title}</span><span className="block text-sm text-slate-300">{text}</span></span>
           </Link>
@@ -117,7 +117,7 @@ export function RoadHelpList() {
         </div>
       )}
       {places?.length === 0 && (
-        <div data-testid="help-none" className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+        <div data-testid="help-none" className="space-y-3 rounded-2xl border border-slate-800 bg-panel p-4">
           <p className="text-sm text-slate-200">Our map has none within {shownKm} km. Google Maps may know more.</p>
           {wider && <Button data-testid="help-wider" onClick={() => chooseKm(wider)} className="h-12 w-full bg-sky-600 text-base text-white hover:bg-sky-500">Look within {wider} km</Button>}
         </div>

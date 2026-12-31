@@ -100,7 +100,7 @@ export default function MyRides() {
               );
             }
             return (
-              <div key={c.id} data-testid={`joined-ride-${c.id}`} className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+              <div key={c.id} data-testid={`joined-ride-${c.id}`} className="space-y-3 rounded-2xl border border-slate-800 bg-panel p-4">
                 <div className="flex items-start justify-between gap-3">
                   <p className="font-heading font-bold text-white">{owner}'s ride</p>
                   <span className="shrink-0 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-xs text-emerald-200">{c.status === "confirmed" ? "Confirmed" : "Accepted"}</span>

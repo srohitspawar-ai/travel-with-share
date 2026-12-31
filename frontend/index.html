@@ -21,6 +21,9 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#090D14" />
     <title>Travel With Share</title>
+    <script>
+      try { if (localStorage.getItem("screen-colour") === "bright") document.documentElement.className = "bright"; } catch { /* dark */ }
+    </script>
   </head>
   <body>
     <div id="root"></div>

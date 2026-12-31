@@ -9,7 +9,7 @@ export default function PartnerCard({ connectionId }: { connectionId: string }) 
   const p = q.data;
   if (!p) return null;
   return (
-    <section data-testid="partner-card" className="flex items-center gap-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+    <section data-testid="partner-card" className="flex items-center gap-3 rounded-2xl border border-slate-800 bg-panel p-4">
       {p.photo_url ? (
         <img src={p.photo_url} alt={p.name} className="size-14 rounded-full object-cover" />
       ) : (

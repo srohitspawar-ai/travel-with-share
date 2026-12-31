@@ -31,7 +31,7 @@ export default function SharedRide() {
   return (
     <div data-testid="shared-ride-page" className="space-y-4 pt-2">
       <p data-testid="shared-ride-invite" className="font-heading text-2xl leading-tight font-extrabold text-white">“{PARTICIPATION[r.participation].invite}”</p>
-      <div className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+      <div className="space-y-3 rounded-2xl border border-slate-800 bg-panel p-4">
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-semibold text-white">
             {r.owner_name}

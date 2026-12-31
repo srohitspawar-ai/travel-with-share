@@ -3,19 +3,14 @@ import { useNavigate } from "react-router-dom";
 import { ClerkProvider, useAuth } from "@clerk/react";
 import { dark } from "@clerk/ui/themes";
 import { apiGet } from "@/lib/api";
+import { useScreenColour } from "@/lib/screenColour";
 import { beginSession, configureAuthSession } from "@/lib/session";
 
 // Brand Clerk once: sign-in, sign-up and the user menu all pick this up.
-const appearance = {
-  theme: dark,
-  captcha: { theme: "dark" as const },
-  variables: {
-    colorPrimary: "#0EA5E9",
-    colorBackground: "#111827",
-    colorInput: "#1E293B",
-    borderRadius: "0.75rem",
-    fontFamily: "'DM Sans Variable', sans-serif",
-  },
+const shape = { colorPrimary: "#0EA5E9", borderRadius: "0.75rem", fontFamily: "'DM Sans Variable', sans-serif" };
+const appearances = {
+  dark: { theme: dark, captcha: { theme: "dark" as const }, variables: { ...shape, colorBackground: "#111827", colorInput: "#1E293B" } },
+  bright: { captcha: { theme: "light" as const }, variables: { ...shape, colorPrimary: "#0284C7", colorBackground: "#FFFFFF", colorInput: "#F8FAFC" } },
 };
 
 interface ClerkConfig {
@@ -42,6 +37,7 @@ function AuthBridge({ children }: { children: React.ReactNode }) {
 // Starts Clerk from the backend's runtime config, so live keys need no rebuild.
 export default function ClerkAuthProvider({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
+  const appearance = appearances[useScreenColour()];
   const [config, setConfig] = useState<ClerkConfig | null>(null);
   const [unavailable, setUnavailable] = useState(false);
 
@@ -78,7 +74,7 @@ export default function ClerkAuthProvider({ children }: { children: React.ReactN
     );
   if (!config)
     return (
-      <div className="flex min-h-svh items-center justify-center bg-[#090D14]">
+      <div className="flex min-h-svh items-center justify-center bg-page">
         <div className="size-8 animate-spin rounded-full border-2 border-sky-500 border-t-transparent" />
       </div>
     );

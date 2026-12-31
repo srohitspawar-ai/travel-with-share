@@ -68,9 +68,9 @@ export function Passengers({ people, title = "Passengers", testID }: { people: R
       {!people.length ? <T v="small">No passengers yet. You can be the first.</T> : null}
       {people.map((p, i) => (
         <Row key={i} style={{ gap: 12 }}>
-          <View style={{ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: p.is_me ? "#0369A1" : C.card }}><T v="h3">{p.name.charAt(0).toUpperCase()}</T></View>
+          <View style={{ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: p.is_me ? "#0369A1" : C.card }}><T v="h3" color={p.is_me ? "#fff" : C.text}>{p.name.charAt(0).toUpperCase()}</T></View>
           <View style={{ flex: 1 }}><T v="h3">{`${p.is_me ? "You" : p.name}${p.seats > 1 ? ` + ${p.seats - 1} more` : ""}${p.rating != null ? `  ★ ${p.rating.toFixed(1)}` : ""}`}</T>{p.from_place && p.to_place ? <T v="small" lines={1}>{p.from_place === p.to_place ? `In ${p.from_place}` : `${p.from_place} → ${p.to_place}`}</T> : null}</View>
-          {p.tag ? <T v="tiny" color="#CBD5E1">{p.tag}</T> : null}
+          {p.tag ? <T v="tiny" color={C.soft}>{p.tag}</T> : null}
         </Row>
       ))}
     </View>

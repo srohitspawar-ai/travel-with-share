@@ -60,7 +60,7 @@ export default function NearPlace({ near, me, km, onNear, onKm }: { near: Near |
   // Only while the box is being typed in, so it can be empty for a moment.
   const [typed, setTyped] = useState<string | null>(null);
   const step = (by: number) => { setTyped(null); onKm(Math.min(MAX_KM, Math.max(1, km + by))); };
-  const button = "flex h-12 items-center justify-center rounded-xl border border-slate-700 bg-[#111827] text-sky-300 hover:border-slate-500 disabled:opacity-40";
+  const button = "flex h-12 items-center justify-center rounded-xl border border-slate-700 bg-panel text-sky-300 hover:border-slate-500 disabled:opacity-40";
   return (
     <div data-testid="near-place" className="space-y-3">
       <div className="space-y-1.5">

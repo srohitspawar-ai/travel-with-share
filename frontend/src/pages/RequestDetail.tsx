@@ -202,19 +202,19 @@ export default function RequestDetail() {
 
       {confirmed && <RideTime c={c} finishId={iAmOwner ? vehicleRide.id : undefined} />}
       {confirmed && <PartnerCard connectionId={c.id} />}
-      {riders.isSuccess && <div className="rounded-2xl border border-slate-800 bg-[#111827] p-4"><Passengers people={onRide} title="Who is on this ride" testId="co-passengers" /></div>}
+      {riders.isSuccess && <div className="rounded-2xl border border-slate-800 bg-panel p-4"><Passengers people={onRide} title="Who is on this ride" testId="co-passengers" /></div>}
       {/* Straight after accepting, the two arrange everything themselves: in chat. */}
       {(confirmed || c.status === "accepted") && <ChatPanel connectionId={c.id} me={me} otherName={other} empty="Say hello and decide the pickup place and time." />}
 
       {sameRoute ? (
-        <div data-testid="request-route" className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+        <div data-testid="request-route" className="space-y-3 rounded-2xl border border-slate-800 bg-panel p-4">
           <p className="text-sm font-semibold text-white">You are both going the same way</p>
           <RouteLines pickup={myRide.pickup_label} destination={myRide.destination_label} />
         </div>
       ) : (
         <div data-testid="request-route" className="grid gap-3 sm:grid-cols-2">
           {people.map(({ name, ride }) => (
-            <div key={ride.id} className="rounded-2xl border border-slate-800 bg-[#111827] p-4">
+            <div key={ride.id} className="rounded-2xl border border-slate-800 bg-panel p-4">
               <p className="mb-2 flex items-center justify-between gap-2 text-sm font-semibold text-white">{name === "You" ? "Your route" : `${name}'s route`} <ParticipationBadge participation={ride.participation} vehicle={ride.vehicle_type} /></p>
               <RouteLines pickup={ride.pickup_label} destination={ride.destination_label} />
             </div>

@@ -50,7 +50,7 @@ export function RouteLines({ pickup, destination, pickupType, destType }: { pick
 /** A ride that is over: only where from, where to, when and how it ended. */
 export function PastRideCard({ pickup, destination, when, status, menu, children, testId }: { pickup: string; destination: string; when: string; status: "completed" | "cancelled"; menu?: React.ReactNode; children?: React.ReactNode; testId?: string }) {
   return (
-    <div data-testid={testId} className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+    <div data-testid={testId} className="space-y-3 rounded-2xl border border-slate-800 bg-panel p-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-slate-400">{formatDeparture(when)}</p>
         <div className="flex items-center gap-2">
@@ -79,7 +79,7 @@ export function ParticipationBadge({ participation, vehicle, testId }: { partici
 
 export default function RideCard({ ride, action, testId, invite = false }: { ride: Ride; action?: React.ReactNode; testId?: string; invite?: boolean }) {
   return (
-    <div data-testid={testId} className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+    <div data-testid={testId} className="space-y-3 rounded-2xl border border-slate-800 bg-panel p-4">
       {invite && <p data-testid={`${testId}-invite`} className="font-heading text-sm font-bold text-white">“{PARTICIPATION[ride.participation].invite}”</p>}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">

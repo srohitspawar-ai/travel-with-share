@@ -4,6 +4,7 @@
 @import "@fontsource-variable/plus-jakarta-sans";
 @import "@fontsource-variable/dm-sans";
 @import "@fontsource-variable/jetbrains-mono";
+@import "./bright.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -57,8 +58,16 @@
     --color-beacon-accent: #34D399;
 }
 
+/* The customer app's own surfaces. bright.css gives them their bright values. */
+@theme static {
+    --color-page: #090D14;
+    --color-panel: #111827;
+    --color-box: #0F172A;
+}
+
 /* TRAVEL WITH SHARE — dark by default (#090D14 page / #111827 panels, sky + emerald accents). */
 :root {
+    --scheme: dark;
     --background: #090D14;
     --foreground: #F8FAFC;
     --card: #111827;

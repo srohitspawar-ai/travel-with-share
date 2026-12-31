@@ -51,7 +51,7 @@ export default function ChatPanel({ connectionId, me, otherName, path = `/connec
   };
 
   return (
-    <section data-testid="chat-panel" className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+    <section data-testid="chat-panel" className="space-y-3 rounded-2xl border border-slate-800 bg-panel p-4">
       <h2 className="flex items-center gap-2 font-heading font-bold text-white">
         <MessageCircle className="size-5 text-sky-400" /> Chat with {otherName}
       </h2>

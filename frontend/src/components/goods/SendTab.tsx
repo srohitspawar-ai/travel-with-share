@@ -75,7 +75,7 @@ export default function SendTab() {
   const others = q.data?.length === 0 ? (same.data ?? []) : [];
   return (
     <div className="space-y-3">
-      <div className="space-y-3 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+      <div className="space-y-3 rounded-2xl border border-slate-800 bg-panel p-4">
         <PlacePicker id="pickup" title="From" accent="#0EA5E9" value={from} onChange={setFrom} near={to?.point} showNearby={false} />
         <PlacePicker id="destination" title="To" accent="#10B981" value={to} onChange={setTo} near={from?.point} showNearby={false} />
       </div>
@@ -102,7 +102,7 @@ export default function SendTab() {
       )}
       {q.data?.length === 0 && !others.length && <p data-testid="goods-no-trips" className="text-sm text-slate-400">No goods vehicle on this route yet. Some villages have the same name, so check that From and To show the right district.</p>}
       {q.data?.map((t) => (
-        <div key={t.id} data-testid={`goods-trip-${t.id}`} className="space-y-2 rounded-2xl border border-slate-800 bg-[#111827] p-4">
+        <div key={t.id} data-testid={`goods-trip-${t.id}`} className="space-y-2 rounded-2xl border border-slate-800 bg-panel p-4">
           <p className="flex items-center gap-2 font-heading font-bold text-white"><Truck className="size-4 text-amber-400" /> {t.carrier_name} · {VEHICLE_KINDS[t.vehicle_kind]}</p>
           <VerifiedBadge verified={t.verified} />
           {t.rating != null && <ReviewsButton path={`/users/${t.carrier_id}/reviews`} average={t.rating} count={t.rating_count} name={t.carrier_name} />}
