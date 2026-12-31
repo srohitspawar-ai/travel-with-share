@@ -1,17 +1,17 @@
 import { useState } from "react";
 import { Linking } from "react-native";
-import { Redirect, Stack, useLocalSearchParams } from "expo-router";
+import { Redirect, Stack, useLocalSearchParams, useRouter } from "expo-router";
 import type { Href } from "expo-router";
 import * as Location from "expo-location";
 import { useQuery } from "@tanstack/react-query";
-import { openUrl } from "@/components/bits";
+import { openUrl, Segments } from "@/components/bits";
 import FoodNear from "@/components/FoodNear";
 import NearPlace, { type Near } from "@/components/NearPlace";
 import PlaceCard from "@/components/PlaceCard";
 import { Btn, Card, Loading, Screen, T } from "@/components/ui";
 import { apiGet } from "@/lib/api";
 import { isRough, roughText } from "@/lib/fix";
-import { HELP } from "@/lib/helpKinds";
+import { FUEL, HELP } from "@/lib/helpKinds";
 import { countText, findHelp, photosUrl, USUAL_KM, widerThan } from "@/lib/roadHelp";
 import { C } from "@/lib/theme";
 import type { PlaceResult } from "@/lib/types";
@@ -32,6 +32,7 @@ async function whereNow() {
 
 export default function RoadHelpList() {
   const { kind } = useLocalSearchParams<{ kind: string }>();
+  const router = useRouter();
   const k = HELP.find((x) => x.kind === kind);
   const [near, setNear] = useState<Near | null>(null);
   const [km, setKm] = useState<number | null>(null); // null: nobody changed it
@@ -56,6 +57,7 @@ export default function RoadHelpList() {
   return (
     <Screen testID="help-list-screen">
       <Stack.Screen options={{ title: near ? k.list.replace("near you", `near ${near.name}`) : k.list }} />
+      {k.tab ? <Segments id="fuel" options={FUEL.map((f) => [f.kind, f.tab!] as const)} value={k.kind} onChange={(f) => { setShow(PAGE); router.setParams({ kind: f }); }} /> : null}
       {kind === "hospital" ? <Btn testID="help-list-112" big variant="danger" icon="phone" label="Someone hurt? Call 112" onPress={() => openUrl("tel:112")} style={{ backgroundColor: "#E11D48" }} /> : null}
       <NearPlace near={near} spot={at} me={mine && area.data && area.data.name !== "Pinned location" ? area.data.name : null} km={shownKm} onNear={chooseNear} onKm={chooseKm} />
       {mine && isRough(mine.accuracy) ? <T v="small" color={C.amberText}>{`Your location is ${roughText(mine.accuracy)}.`}</T> : null}
@@ -78,7 +80,7 @@ export default function RoadHelpList() {
           {places && places.length > show ? <Btn testID="help-more" variant="outline" big label="Show more" onPress={() => setShow(show + PAGE)} /> : null}
         </>
       )}
-      {kind !== "food" || noPlace ? <Btn testID="help-google" variant="outline" icon="external-link" label="Search in Google Maps" onPress={() => openUrl(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${k.title} near ${full ?? "me"}`)}`)} /> : null}
+      {kind !== "food" || noPlace ? <Btn testID="help-google" variant="outline" icon="external-link" label="Search in Google Maps" onPress={() => openUrl(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${k.google ?? k.title} near ${full ?? "me"}`)}`)} /> : null}
       {places?.length ? <T v="tiny">A place may be closed or may have moved. Call first when there is a number. Places from OpenStreetMap.</T> : null}
     </Screen>
   );

@@ -11,7 +11,7 @@ const way = (p: HelpPlace) => (Platform.OS === "ios" ? `https://maps.apple.com/?
 export default function PlaceCard({ place: p, from, index: i, icon, color, dark, badge, number, children }: { place: HelpPlace; from?: string; index: number; icon: IconName; color: string; dark?: boolean; badge?: React.ReactNode; number?: boolean; children?: React.ReactNode }) {
   return (
     <Card testID={`help-place-${i}`}>
-      <Row style={{ gap: 12 }}><IconBox icon={icon} color={color} dark={dark} size={44} /><View style={{ flex: 1 }}><T v="h3">{p.name}</T><T v="small">{`${formatKm(p.distance_km)} ${from ? `from ${from}` : "away"}`}</T></View></Row>
+      <Row style={{ gap: 12 }}><IconBox icon={icon} color={color} dark={dark} size={44} /><View style={{ flex: 1 }}><T v="h3">{p.name}</T><T v="small">{`${formatKm(p.distance_km)} ${from ? `from ${from}` : "away"}`}</T>{p.plugs ? <T v="small" color={C.emeraldText} testID={`help-plugs-${i}`}>{`${p.plugs.startsWith("For") ? "" : "Plugs: "}${p.plugs}`}</T> : null}</View></Row>
       {badge ? <Row style={{ flexWrap: "wrap" }}>{badge}</Row> : null}
       {number ? p.phone ? <T v="h2" testID={`help-number-${i}`}>{phoneText(p.phone)}</T> : <T v="small">No phone number found</T> : null}
       <Row>

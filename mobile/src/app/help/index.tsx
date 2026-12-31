@@ -19,7 +19,7 @@ export default function RoadHelp() {
         <T v="small" color={C.soft}>On a national highway: crane, ambulance.</T>
       </Card>
       <T v="h2">What do you need near you?</T>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>{HELP.map((k) => <Tile key={k.kind} testID={`help-${k.kind}`} icon={k.icon} color={k.color} dark={k.dark} title={k.title} text={k.text} onPress={() => router.push(`/help/${k.kind}` as Href)} />)}</View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>{HELP.filter((k) => k.text).map((k) => <Tile key={k.kind} testID={`help-${k.kind}`} icon={k.icon} color={k.color} dark={k.dark} title={k.title} text={k.text} onPress={() => router.push(`/help/${k.kind}` as Href)} />)}</View>
     </Screen>
   );
 }

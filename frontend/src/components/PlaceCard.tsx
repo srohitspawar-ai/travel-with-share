@@ -12,7 +12,7 @@ export default function PlaceCard({ place: p, from, index: i, icon, color, badge
     <section data-testid={`help-place-${i}`} className="space-y-3 rounded-2xl border border-slate-800 bg-panel p-4">
       <div className="flex items-center gap-3">
         <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", color)}>{icon}</span>
-        <span className="min-w-0"><b className="block text-base break-words text-white">{p.name}</b><span className="text-sm text-slate-300">{formatKm(p.distance_km)} {from ? `from ${from}` : "away"}</span></span>
+        <span className="min-w-0"><b className="block text-base break-words text-white">{p.name}</b><span className="text-sm text-slate-300">{formatKm(p.distance_km)} {from ? `from ${from}` : "away"}</span>{p.plugs && <span data-testid={`help-plugs-${i}`} className="block text-sm text-emerald-300">{p.plugs.startsWith("For") ? "" : "Plugs: "}{p.plugs}</span>}</span>
       </div>
       {(badge || line) && <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{badge}{line}</div>}
       {number && (p.phone

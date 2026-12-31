@@ -19,6 +19,8 @@ logger = logging.getLogger(__name__)
 KINDS = {
     "mechanic": ('["shop"~"^(car_repair|motorcycle_repair|tyres)$"]', "Mechanic", "service.vehicle.repair"),
     "petrol": ('["amenity"="fuel"]', "Petrol pump", "service.vehicle.fuel"),
+    "cng": ('["amenity"="fuel"]', "CNG pump", "service.vehicle.fuel"),
+    "electric": ('["amenity"="charging_station"]', "Electric charger", "service.vehicle.charging_station"),
     "hospital": ('["amenity"~"^(hospital|clinic)$"]', "Hospital", "healthcare.hospital,healthcare.clinic_or_praxis"),
     "hotel": ('["tourism"~"^(hotel|guest_house|motel|hostel)$"]', "Hotel", "accommodation.hotel,accommodation.guest_house,accommodation.motel,accommodation.hostel"),
     "food": ('["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]', "Restaurant", "catering.restaurant,catering.fast_food,catering.cafe,catering.food_court"),
@@ -39,6 +41,33 @@ _cache: dict[str, list[dict]] = {}
 
 def query(kind: str, lat: float, lng: float, km: int) -> str:
     return f"[out:json][timeout:15];nwr{KINDS[kind][0]}(around:{km * 1000},{lat},{lng});out center;"
+
+
+# The gas companies' own pumps, and any pump with CNG in its name.
+CNG_NAME = re.compile(r"\b(cng|mngl|mgl|igl|mahanagar gas|indraprastha gas|maharashtra natural gas|gujarat gas|adani (total )?gas|torrent gas)\b", re.I)
+PLUGS = (("type2_combo", "CCS2"), ("type2", "Type 2"), ("type2_cable", "Type 2"), ("chademo", "CHAdeMO"), ("gb_dc", "GB/T"), ("typem", "15 amp socket"), ("typed", "5 amp socket"))
+
+
+def sells(kind: str, tags: dict) -> bool:
+    """Petrol pumps and CNG pumps are one thing on the map. This tells them apart."""
+    if kind == "electric":
+        return tags.get("access") not in ("private", "no")
+    if kind not in ("petrol", "cng"):
+        return True
+    says = " ".join(str(tags.get(k) or "") for k in ("name", "name:en", "brand", "operator"))
+    named, cng = bool(CNG_NAME.search(says)), tags.get("fuel:cng")
+    if kind == "cng":
+        return cng == "yes" or (named and cng != "no")
+    other = any(k.startswith("fuel:") and k not in ("fuel:cng", "fuel:lpg") and v == "yes" for k, v in tags.items())
+    return other or not named or bool(re.search("petrol|diesel", says, re.I))
+
+
+def plugs(tags: dict) -> str:
+    """"CCS2, Type 2. For cars": only what the map really says."""
+    fits = list(dict.fromkeys(word for key, word in PLUGS if tags.get(f"socket:{key}") not in (None, "no", "0")))
+    bikes = "yes" in (tags.get("motorcycle"), tags.get("scooter"))
+    who = "cars and bikes" if tags.get("motorcar") == "yes" and bikes else "cars" if tags.get("motorcar") == "yes" else "bikes" if bikes else ""
+    return ". ".join(x for x in (", ".join(fits), f"For {who}" if who else "") if x)
 
 
 def phones(tags: dict) -> list[str]:
@@ -69,8 +98,11 @@ def parse(kind: str, lat: float, lng: float, elements: list[dict], most: int | N
         at = e.get("center") or e
         if at.get("lat") is None or at.get("lon") is None:
             continue
+        if not sells(kind, tags):
+            continue
         # A petrol pump without a name is still a petrol pump.
-        name = str(tags.get("name:en") or tags.get("name") or tags.get("brand") or KINDS[kind][1]).strip()
+        company = (tags.get("operator") or tags.get("network")) if kind == "electric" else None
+        name = str(tags.get("name:en") or tags.get("name") or tags.get("brand") or company or KINDS[kind][1]).strip()
         la, lo = float(at["lat"]), float(at["lon"])
         found.append((haversine_km((lng, lat), (lo, la)), name, la, lo, phones(tags), e))
     found.sort(key=lambda f: f[:4])
@@ -88,6 +120,8 @@ def parse(kind: str, lat: float, lng: float, elements: list[dict], most: int | N
         if kind == "food":
             tags = e.get("tags") or {}
             place |= {"id": place_id(e), "veg": veg_label(tags), "foods": foods(tags)}
+        if kind == "electric":
+            place["plugs"] = plugs(e.get("tags") or {})
         out.append(place)
         if len(out) == most:
             break
@@ -119,7 +153,7 @@ async def help_places(kind: str, lat: float, lng: float, km: int | None = None) 
         out, complete = (out, False) if wide is None else (wide, True)
     if not out and geoapify.enabled():
         try:
-            out = parse(kind, lat, lng, await geoapify.places(KINDS[kind][2], lat, lng, far, 100 if kind == "food" else MAX_RESULTS), most)
+            out = parse(kind, lat, lng, await geoapify.places(KINDS[kind][2], lat, lng, far, 100 if kind in ("food", "cng") else MAX_RESULTS), most)
         except (geoapify.GeoapifyError, httpx.HTTPError, ValueError, KeyError) as exc:
             logger.warning("Geoapify places failed: %s", type(exc).__name__)
     if out is None:

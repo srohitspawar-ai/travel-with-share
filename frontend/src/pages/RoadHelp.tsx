@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, BedDouble, ExternalLink, Fuel, Hospital, Images, Loader2, Phone, Shield, Utensils, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BedDouble, ExternalLink, Fuel, Hospital, Images, Loader2, Phone, Shield, Utensils, Wrench, Zap, type LucideIcon } from "lucide-react";
 import FoodNear from "@/components/FoodNear";
 import NearPlace, { type Near } from "@/components/NearPlace";
 import PlaceCard, { ACTION } from "@/components/PlaceCard";
+import Segments from "@/components/Segments";
 import { Button } from "@/components/ui/button";
 import { apiGet } from "@/lib/api";
 import { isRough, roughText } from "@/lib/fix";
@@ -14,9 +15,12 @@ import { rememberSpot } from "@/lib/whereAmI";
 import { cn } from "@/lib/utils";
 import type { PlaceResult } from "@/lib/types";
 
-const KINDS: { kind: HelpKind; title: string; text: string; list: string; icon: LucideIcon; color: string }[] = [
+/** `tab`: petrol, CNG and electric share one box on the page before, and are three buttons on the list. */
+const KINDS: { kind: HelpKind; title: string; text: string; list: string; icon: LucideIcon; color: string; tab?: string; google?: string }[] = [
   { kind: "mechanic", title: "Mechanic", text: "Car, bike, tyre", list: "Mechanics near you", icon: Wrench, color: "bg-sky-500 text-white" },
-  { kind: "petrol", title: "Petrol pump", text: "Petrol, diesel, CNG", list: "Petrol pumps near you", icon: Fuel, color: "bg-emerald-500 text-white" },
+  { kind: "petrol", title: "Petrol, CNG, charger", text: "Fill or charge your vehicle", list: "Petrol pumps near you", icon: Fuel, color: "bg-emerald-500 text-white", tab: "Petrol, diesel", google: "Petrol pump" },
+  { kind: "cng", title: "CNG pump", text: "", list: "CNG pumps near you", icon: Fuel, color: "bg-emerald-500 text-white", tab: "CNG" },
+  { kind: "electric", title: "EV charging station", text: "", list: "Electric chargers near you", icon: Zap, color: "bg-emerald-500 text-white", tab: "Electric" },
   { kind: "hospital", title: "Hospital", text: "Doctor, first aid", list: "Hospitals near you", icon: Hospital, color: "bg-rose-600 text-white" },
   { kind: "hotel", title: "Hotel to stay", text: "Hotel, lodge", list: "Hotels near you", icon: BedDouble, color: "bg-amber-500 text-slate-950" },
   { kind: "food", title: "Food, dhaba", text: "Eat and rest", list: "Food near you", icon: Utensils, color: "bg-amber-500 text-slate-950" },
@@ -37,6 +41,8 @@ function Emergency() {
   );
 }
 
+const FUEL = KINDS.filter((k) => k.tab);
+
 const BACK = "inline-flex min-h-10 items-center gap-1 text-sm text-slate-300 hover:text-white";
 
 /** First what saves a life, then what is near. Works signed out, and the two calls work without internet. */
@@ -48,7 +54,7 @@ export function RoadHelp() {
       <Emergency />
       <h2 className="font-heading text-lg font-bold text-white">What do you need near you?</h2>
       <div className="grid grid-cols-2 gap-3">
-        {KINDS.map(({ kind, title, text, icon: Icon, color }) => (
+        {KINDS.filter((k) => k.text).map(({ kind, title, text, icon: Icon, color }) => (
           <Link key={kind} to={`/help/${kind}`} data-testid={`help-${kind}`} className="flex min-h-32 flex-col justify-between gap-2 rounded-2xl border border-slate-700 bg-panel p-4 transition-colors hover:border-slate-500">
             <span className={cn("flex size-12 items-center justify-center rounded-xl", color)}><Icon className="size-7" /></span>
             <span><span className="block font-heading text-base leading-tight font-bold text-white">{title}</span><span className="block text-sm text-slate-300">{text}</span></span>
@@ -70,6 +76,7 @@ const PAGE = 20;
 
 export function RoadHelpList() {
   const { kind } = useParams();
+  const navigate = useNavigate();
   const k = KINDS.find((x) => x.kind === kind);
   const [near, setNear] = useState<Near | null>(null);
   const [km, setKm] = useState<number | null>(null); // null: nobody changed it
@@ -93,7 +100,7 @@ export function RoadHelpList() {
   const shownKm = km ?? search.data?.km ?? USUAL_KM;
   const wider = widerThan(shownKm);
   const full = near ? near.label.split(", ").slice(0, 3).join(", ") : undefined;
-  const google = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${k.title} near ${full ?? "me"}`)}`;
+  const google = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${k.google ?? k.title} near ${full ?? "me"}`)}`;
   const me = mine && area.data && area.data.name !== "Pinned location" ? area.data.name : null;
   const again = () => (noPlace ? here.refetch() : search.refetch());
   const change = <T,>(set: (v: T) => void) => (v: T) => { set(v); setShow(PAGE); };
@@ -105,6 +112,7 @@ export function RoadHelpList() {
     <div className="space-y-4" data-testid="help-list-page">
       <Link to="/help" className={BACK}><ArrowLeft className="size-4" /> Help on the road</Link>
       <h1 data-testid="help-title" className="font-heading text-2xl font-extrabold break-words text-white">{near ? k.list.replace("near you", `near ${near.name}`) : k.list}</h1>
+      {k.tab && <Segments id="fuel" label="What do you need?" options={FUEL.map((f) => [f.kind, f.tab!] as const)} value={k.kind} onChange={(f) => { setShow(PAGE); navigate(`/help/${f}`, { replace: true }); }} />}
       {kind === "hospital" && <a href="tel:112" data-testid="help-list-112" className={cn(ACTION, "bg-rose-600 hover:bg-rose-500")}><Phone className="size-5" /> Someone hurt? Call 112</a>}
       <NearPlace near={near} me={me} km={shownKm} onNear={chooseNear} onKm={chooseKm} />
       {mine && isRough(mine.accuracy) && <p data-testid="help-rough" className="text-sm text-amber-200">Your location is {roughText(mine.accuracy)}.</p>}
