@@ -143,7 +143,7 @@ export default function RequestDetail() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-extrabold text-white">Sharing with {other}</h1>
-          <p className="text-sm text-slate-400">{formatDeparture(c.to_ride.departure_at)} · {isHost ? "your broadcast" : `${c.host_name}'s broadcast`}</p>
+          <p className="text-sm text-slate-400">{formatDeparture(c.to_ride.departure_at)} · {isHost ? "your ride" : `${c.host_name}'s ride`}</p>
         </div>
         <StatusPill testId="request-detail-status" className={CONN_STATUS_STYLE[c.status]}>{CONNECTION_STATUS_LABELS[c.status]}</StatusPill>
       </div>

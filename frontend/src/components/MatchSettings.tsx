@@ -10,7 +10,7 @@ const DETOURS = [0.5, 1, 2, 3, 5, 10];
 const WINDOWS = [15, 30, 60, 120, 240, 480];
 const windowLabel = (v: number) => (v < 60 || v % 30 ? `±${v} min` : `±${v / 60} h`);
 
-const PRESETS = [
+export const PRESETS = [
   { name: "Nearby", values: { pickup_radius_m: 500, dest_radius_m: 1000, max_detour_km: 1, time_window_min: 30 } },
   { name: "Balanced", values: { pickup_radius_m: 2000, dest_radius_m: 2000, max_detour_km: 3, time_window_min: 60 } },
   { name: "Flexible", values: { pickup_radius_m: 5000, dest_radius_m: 5000, max_detour_km: 10, time_window_min: 120 } },

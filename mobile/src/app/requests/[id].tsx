@@ -106,7 +106,7 @@ export default function RequestDetail() {
       <Row style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
         <View style={{ flex: 1 }}>
           <T v="h1">Sharing with {other}</T>
-          <T v="small">{`${formatDeparture(c.to_ride.departure_at)} · ${isHost ? "your broadcast" : `${c.host_name}'s broadcast`}`}</T>
+          <T v="small">{`${formatDeparture(c.to_ride.departure_at)} · ${isHost ? "your ride" : `${c.host_name}'s ride`}`}</T>
         </View>
         <Pill testID="request-detail-status" label={CONNECTION_STATUS_LABELS[c.status]} tone={CONN_TONE[c.status]} />
       </Row>

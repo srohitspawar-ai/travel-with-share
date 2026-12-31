@@ -134,7 +134,7 @@ export default function Matches() {
     return (
       <Screen testID="matches-screen">
         <T v="h1">Matches</T>
-        <Empty testID="matches-no-ride" title="Broadcast a ride first" body="Matches are found for your own broadcast — tell us where you're going and when." cta={{ label: "Broadcast a ride", href: "/broadcast" }} />
+        <Empty testID="matches-no-ride" title="Publish a ride first" body="Matches are found for your own ride. Tell us where you're going and when." cta={{ label: "Publish a ride", href: "/broadcast" }} />
       </Screen>
     );
   const dirty = !!ride && !!prefs && JSON.stringify(prefs) !== JSON.stringify(ride.preferences);
@@ -181,7 +181,7 @@ export default function Matches() {
           </Row>
           {matches.isError ? <T v="small" color={C.roseText}>{errorMessage(matches.error, "Could not load matches")}</T> : null}
           {matches.isLoading ? <Loading /> : null}
-          {matches.data && matches.data.length === 0 ? <Empty testID="matches-empty" title="No matching travellers yet" body="Widen the destination or pickup radius, or allow more detour. New broadcasts appear here automatically." /> : null}
+          {matches.data && matches.data.length === 0 ? <Empty testID="matches-empty" title="No matching travellers yet" body="Widen the destination or pickup radius, or allow more detour. New rides appear here automatically." /> : null}
           {matches.data?.map((m) => (
             <MatchCard key={m.ride.id} match={m} myRide={{ ...ride, preferences: prefs }} selected={selected === m.ride.id} onSelect={() => setSelected(selected === m.ride.id ? null : m.ride.id)} />
           ))}

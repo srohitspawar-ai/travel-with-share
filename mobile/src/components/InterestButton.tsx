@@ -66,9 +66,9 @@ export default function InterestButton({ ride, fromRideId, testID }: { ride: Rid
             {!fromRideId ? (
               <View style={{ gap: 8 }} testID="interest-ride-options">
                 <T v="tiny">Send as</T>
-                <Option testID="interest-option-auto" active={choice === "auto"} onPress={() => setChoice("auto")} title={autoAs === "join" ? "Join this ride" : "I'll book a cab for us"} sub={`Same route and time as ${ride.owner_name}'s broadcast`} />
+                <Option testID="interest-option-auto" active={choice === "auto"} onPress={() => setChoice("auto")} title={autoAs === "join" ? "Join this ride" : "I'll book a cab for us"} sub={`Same route and time as ${ride.owner_name}'s ride`} />
                 {usable.map((r) => (
-                  <Option key={r.id} testID={`interest-option-${r.id}`} active={choice === r.id} onPress={() => setChoice(r.id)} title={`My broadcast: ${shortPlace(r.pickup.label)} → ${shortPlace(r.destination.label)}`} sub={badgeLabel(r.participation, r.vehicle_type)} />
+                  <Option key={r.id} testID={`interest-option-${r.id}`} active={choice === r.id} onPress={() => setChoice(r.id)} title={`My ride: ${shortPlace(r.pickup.label)} → ${shortPlace(r.destination.label)}`} sub={badgeLabel(r.participation, r.vehicle_type)} />
                 ))}
               </View>
             ) : null}

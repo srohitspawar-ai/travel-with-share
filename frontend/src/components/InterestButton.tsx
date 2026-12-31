@@ -72,11 +72,11 @@ export default function InterestButton({ ride, fromRideId, testId }: { ride: Rid
               <p className="text-xs text-slate-400">Send as</p>
               <button type="button" data-testid="interest-option-auto" onClick={() => setChoice("auto")} className={cn("w-full rounded-xl border p-3 text-left text-sm", choice === "auto" ? "border-sky-500 bg-sky-500/10 text-sky-100" : "border-slate-700 text-slate-300")}>
                 <b>{autoAs === "join" ? "Join this ride" : "I'll book a cab for us"}</b>
-                <span className="block text-xs text-slate-400">Same route and time as {ride.owner_name}'s broadcast</span>
+                <span className="block text-xs text-slate-400">Same route and time as {ride.owner_name}'s ride</span>
               </button>
               {usable.map((r) => (
                 <button key={r.id} type="button" data-testid={`interest-option-${r.id}`} onClick={() => setChoice(r.id)} className={cn("w-full rounded-xl border p-3 text-left text-sm", choice === r.id ? "border-sky-500 bg-sky-500/10 text-sky-100" : "border-slate-700 text-slate-300")}>
-                  <b>My broadcast: {r.pickup.label.split(",")[0]} → {r.destination.label.split(",")[0]}</b>
+                  <b>My ride: {r.pickup.label.split(",")[0]} → {r.destination.label.split(",")[0]}</b>
                   <span className="block text-xs text-slate-400">{badgeLabel(r.participation, r.vehicle_type)}</span>
                 </button>
               ))}

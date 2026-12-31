@@ -96,17 +96,17 @@ class RideCreate(BaseModel):
         self.vehicle_type = (self.vehicle_type or "car") if p == "own_car" else None
         if self.vehicle_type == "bike" and self.seats_total != 1:
             raise ValueError("A bike has 1 seat to share")
-        if p == "own_car" and (self.mode != "own_car" or self.fuel_cost_per_km is None):
+        if p == "own_car" and (self.mode != "own_car" or (self.fuel_cost_per_km is None and not self.seat_price)):
             raise ValueError("Enter your fuel cost per km for own-car rides")
         if p == "booked":
             if self.mode not in CAB_PROVIDERS or self.mode == "undecided":
                 raise ValueError("Choose which cab you booked (Ola, Uber, Rapido or other)")
-            if self.booked_fare is None:
+            if self.booked_fare is None and not self.seat_price:
                 raise ValueError("Enter the fare shown in your cab booking")
         if p == "will_book":
             if self.mode not in CAB_PROVIDERS:
                 raise ValueError("Choose the cab you plan to book (or 'not decided')")
-            if self.estimated_fare is None:
+            if self.estimated_fare is None and not self.seat_price:
                 raise ValueError("Enter the estimated fare for the cab you plan to book")
         if p == "join" and self.mode != "none":
             raise ValueError("Joining travellers have no vehicle")

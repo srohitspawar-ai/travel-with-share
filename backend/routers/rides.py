@@ -1,7 +1,6 @@
 """Ride broadcasts + smart matching."""
 
 import asyncio
-import math
 from datetime import datetime, timedelta, timezone
 import os
 from zoneinfo import ZoneInfo
@@ -15,7 +14,9 @@ from lib.db import db
 from lib.matching import breakdown, radius_query
 from lib.notify import announce_matches, notify, release_due_rides
 from lib.osm import road_route
+from lib.onway import NEAR_KM, auto_radius_km, near_ends, ride_line
 from lib.passengers import passengers
+from lib.ride_alerts import tell_waiting
 from lib.blocks import blocked_ids
 from lib.busy import PUBLISHED, own_ride, publish_block
 from lib.resplit import resplit
@@ -69,7 +70,7 @@ async def broadcast_ride(body: RideCreate, user: dict = Depends(require_user)):
 
     gender = await gender_of(user["user_id"])
     if body.women_only and gender != "female":
-        raise HTTPException(status_code=400, detail="Women-only rides can be broadcast by women — set your profile first")
+        raise HTTPException(status_code=400, detail="Only women can publish a women-only ride. Set your profile first")
     route = await road_route(
         (body.pickup.point.lng, body.pickup.point.lat),
         (body.destination.point.lng, body.destination.point.lat),
@@ -108,6 +109,7 @@ async def broadcast_ride(body: RideCreate, user: dict = Depends(require_user)):
     await db.rides.insert_one(doc)
     if ride.visible_from is None:
         await announce_matches(ride)
+        await tell_waiting(ride)
     return ride
 
 
@@ -193,26 +195,6 @@ def share_cost(ride: Ride, seats: int) -> tuple[float | None, str | None]:
     return round(total / people), basis
 
 
-NEAR_KM = 10
-FAR_KM = 50
-
-
-def auto_radius_km(trip_km: float) -> float:
-    """How far around From and To to look: the city itself on a short trip, up to the nearby
-    talukas and district (50 km) on a long one. Half the trip at most, or a 10 km city ride
-    would be offered rides from towns further away than the whole journey."""
-    return min(FAR_KM, max(NEAR_KM, trip_km / 2))
-
-
-def _progress_km(a: tuple, b: tuple, on: tuple, off: tuple) -> float:
-    """How far getting on and off here takes you in your own direction (negative = backwards)."""
-    k = math.cos(math.radians((a[1] + b[1]) / 2))
-    mx, my = (b[0] - a[0]) * k, b[1] - a[1]
-    rx, ry = (off[0] - on[0]) * k, off[1] - on[1]
-    length = math.hypot(mx, my)
-    return (mx * rx + my * ry) / length * 111.2 if length else 0.0
-
-
 @router.get("/search", response_model=list[RideSearchResult])
 async def search_rides(
     from_lat: float = Query(ge=-90, le=90),
@@ -273,16 +255,15 @@ async def search_rides(
             continue
         start_pt = (ride.pickup.point.lng, ride.pickup.point.lat)
         end_pt = (ride.destination.point.lng, ride.destination.point.lat)
-        line = resample([tuple(c) for c in ride.route.geometry] or [start_pt, end_pt], 200)
-        line = [start_pt, *line, end_pt]
-        (ia, ib), (da, db_) = (x.tolist() for x in nearest_each([a, b], line))
-        far = max(da, db_) > NEAR_KM
-        if da > from_radius_km or db_ > to_radius_km or ia >= ib or (far and _progress_km(a, b, line[ia], line[ib]) < trip_km / 2):
+        line = ride_line(ride)
+        ends = near_ends(line, a, b, from_radius_km, to_radius_km)
+        if ends is None:
             shared = _shared_km(resample(line, 100), mine_line, mine_km)
             if shared > 0 and shared >= min_shared:
                 off_start, off_end = nearest(start_pt, mine_line)[1], nearest(end_pt, mine_line)[1]
                 hits.append((ride, round(off_start, 2), round(off_end, 2), True, round(shared, 1)))
             continue
+        da, db_ = ends
         # "On the way" = you get on / off partway along the route, not just near its start / end.
         sa, sb = haversine_km(a, start_pt), haversine_km(b, end_pt)
         on_way = (sa > 3 and da < sa - 2) or (sb > 3 and db_ < sb - 2)

@@ -44,7 +44,7 @@ def calculate(inp: FareInput) -> FareResult:
 
     if inp.mode == "own_car":
         base = inp.trip_distance_km * (inp.fuel_cost_per_km or 0)
-        base_source = f"Fuel: {inp.trip_distance_km:g} km × {inp.fuel_cost_per_km:g}/km"
+        base_source = f"Fuel: {inp.trip_distance_km:g} km × {inp.fuel_cost_per_km or 0:g}/km"
     else:
         base = inp.booked_fare or 0
         label = CAB_LABELS.get(inp.mode, inp.mode)

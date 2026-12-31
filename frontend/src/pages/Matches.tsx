@@ -160,7 +160,7 @@ export default function Matches() {
     return (
       <div className="space-y-4" data-testid="matches-page">
         <h1 className="font-heading text-2xl font-extrabold text-white">Matches</h1>
-        <EmptyState testId="matches-no-ride" title="Broadcast a ride first" body="Matches are found for your own broadcast — tell us where you're going and when." cta={{ to: "/broadcast", label: "Broadcast a ride" }} />
+        <EmptyState testId="matches-no-ride" title="Publish a ride first" body="Matches are found for your own ride. Tell us where you're going and when." cta={{ to: "/broadcast", label: "Publish a ride" }} />
       </div>
     );
 
@@ -233,7 +233,7 @@ export default function Matches() {
               <div data-testid="matches-empty" className="rounded-2xl border border-dashed border-slate-700 p-6 text-center">
                 <Compass className="mx-auto size-6 text-slate-500" />
                 <p className="mt-2 font-heading font-semibold text-white">No matching travellers yet</p>
-                <p className="mt-1 text-sm text-slate-400">Widen the destination or pickup radius, or allow more detour. New broadcasts appear here automatically.</p>
+                <p className="mt-1 text-sm text-slate-400">Widen the destination or pickup radius, or allow more detour. New rides appear here automatically.</p>
               </div>
             )}
             {matches.data?.map((m) => (
