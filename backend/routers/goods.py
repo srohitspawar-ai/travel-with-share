@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from clerk_auth import require_user
 from lib.blocks import blocked_ids
+from lib.chat import ChatState, links, read_chat, say
 from lib.db import db
 from lib.geo import haversine_km, nearest, resample
 from company.access import access_of, can, tell_who_can
@@ -501,7 +502,7 @@ async def messages(parcel_id: str, user: dict = Depends(require_user)):
     if d["status"] not in CHAT_OPEN:
         raise HTTPException(status_code=409, detail="This chat is closed")
     await db.notifications.update_many(
-        {"user_id": user["user_id"], "kind": "message", "link": f"/goods/parcels/{parcel_id}", "read": False}, {"$set": {"read": True, "read_at": utcnow()}})
+        {"user_id": user["user_id"], "kind": "message", "link": {"$in": links(f"/goods/parcels/{parcel_id}")}, "read": False}, {"$set": {"read": True, "read_at": utcnow()}})
     return [ChatMessage(**m) for m in await db.messages.find({"connection_id": parcel_id}, {"_id": 0}).sort("created_at", 1).to_list(500)]
 
 
@@ -519,11 +520,16 @@ async def send_message(parcel_id: str, body: ChatMessageCreate, user: dict = Dep
     joined = re.sub(r"(?<=\d)[ \-.]+(?=\d)", "", text)  # "4 8 2 1" is a code too
     if mine and {d.get("pickup_code"), d.get("delivery_code")} & set(re.findall(r"(?<!\d)\d{4}(?!\d)", f"{text} | {joined}")):
         raise HTTPException(status_code=422, detail="Don't share your codes in chat. Tell the pickup code in person, and send the delivery code only to the receiver.")
-    msg = ChatMessage(connection_id=parcel_id, sender_id=uid, sender_name=d["sender_name"] if mine else d["carrier_name"], text=text)
-    await db.messages.insert_one(msg.model_dump())
     # The alert has no message text: it can show on a locked phone.
-    await notify(d["carrier_id"] if mine else d["sender_id"], "message", f"Message from {msg.sender_name}", f"About: {d['what'][:80]}", f"/goods/parcels/{parcel_id}")
-    return msg
+    return await say(parcel_id, uid, d["sender_name"] if mine else d["carrier_name"], body, text, d["carrier_id"] if mine else d["sender_id"], f"About: {d['what'][:80]}", f"/goods/parcels/{parcel_id}")
+
+
+@router.get("/parcels/{parcel_id}/chat", response_model=ChatState)
+async def live_chat(parcel_id: str, version: str = Query(default="", max_length=120), peek: bool = False, user: dict = Depends(require_user)):
+    d = await _parcel(parcel_id, user["user_id"])
+    if d["status"] not in CHAT_OPEN:
+        raise HTTPException(status_code=409, detail="This chat is closed")
+    return await read_chat(parcel_id, user["user_id"], f"/goods/parcels/{parcel_id}", version, peek)
 
 
 @router.post("/parcels/{parcel_id}/price", status_code=204)

@@ -1,5 +1,4 @@
 import { Link, useSearchParams } from "react-router-dom";
-import { useUser } from "@clerk/react";
 import { useQuery } from "@tanstack/react-query";
 import RideCard, { EmptyState, PastRideCard } from "@/components/RideCard";
 import { rideState } from "@/components/RideTime";
@@ -10,6 +9,7 @@ import { cn } from "@/lib/utils";
 import ReviewsButton from "@/components/Reviews";
 import ShareRideButton from "@/components/ShareRideButton";
 import { apiGet } from "@/lib/api";
+import { useMyId } from "@/lib/useMyId";
 import { formatDeparture, formatMoney } from "@/lib/format";
 import type { Connection, ReviewList, Ride } from "@/lib/types";
 
@@ -32,7 +32,7 @@ function PastPartner({ c, me }: { c: Connection; me?: string }) {
 }
 
 export default function MyRides() {
-  const me = useUser().user?.id;
+  const me = useMyId();
   const q = useQuery({ queryKey: ["rides", "mine"], queryFn: () => apiGet<Ride[]>("/rides/mine") });
   const conns = useQuery({ queryKey: ["connections", "all"], queryFn: () => apiGet<Connection[]>("/connections?box=all"), refetchInterval: 30_000 });
   const reviews = useQuery({ queryKey: ["reviews", "/me/reviews"], queryFn: () => apiGet<ReviewList>("/me/reviews") });

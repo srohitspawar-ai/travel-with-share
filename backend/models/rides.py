@@ -325,6 +325,7 @@ class ChatMessage(BaseModel):
 
 class ChatMessageCreate(BaseModel):
     text: str = Field(min_length=1, max_length=1000)
+    id: Optional[str] = Field(default=None, pattern=r"^[0-9a-f-]{36}$")  # made by the phone, so a repeat is not a second message
 
 
 NotificationKind = Literal["match", "request", "accepted", "declined", "fare", "confirmed", "cancelled", "message", "broadcast", "contact", "completed"]

@@ -16,6 +16,7 @@ from clerk_auth import require_user
 from lib.autoclose import ride_times
 from lib.blocks import blocked_ids
 from lib.busy import JOINED, PUBLISHED, drop_auto_ride, joined_ride, own_ride
+from lib.chat import ChatState, links, read_chat, say
 from lib.db import db
 from lib.fare import calculate
 from lib.matching import VEHICLES, breakdown, pair_allowed
@@ -500,7 +501,7 @@ async def list_messages(conn_id: str, user: dict = Depends(require_user)):
     _still_on(await _get_for_participant(conn_id, user["user_id"]))
     # Seeing the chat counts as reading its message alerts.
     await db.notifications.update_many(
-        {"user_id": user["user_id"], "kind": "message", "link": f"/requests/{conn_id}", "read": False}, {"$set": {"read": True, "read_at": utcnow()}}
+        {"user_id": user["user_id"], "kind": "message", "link": {"$in": links(f"/requests/{conn_id}")}, "read": False}, {"$set": {"read": True, "read_at": utcnow()}}
     )
     docs = await db.messages.find({"connection_id": conn_id}, {"_id": 0}).sort("created_at", 1).to_list(500)
     return [ChatMessage(**d) for d in docs]
@@ -516,10 +517,16 @@ async def send_message(conn_id: str, body: ChatMessageCreate, user: dict = Depen
     if not text:
         raise HTTPException(status_code=422, detail="Message is empty")
     other, name = _other(conn, user["user_id"])
-    msg = ChatMessage(connection_id=conn_id, sender_id=user["user_id"], sender_name=name, text=text)
-    await db.messages.insert_one(msg.model_dump())
-    await notify(other, "message", f"Message from {name}", text[:120], f"/requests/{conn_id}")
-    return msg
+    return await say(conn_id, user["user_id"], name, body, text, other, text[:120], f"/requests/{conn_id}")
+
+
+@router.get("/{conn_id}/chat", response_model=ChatState)
+async def live_chat(conn_id: str, version: str = Query(default="", max_length=120), peek: bool = False, user: dict = Depends(require_user)):
+    conn = await _get_for_participant(conn_id, user["user_id"])
+    if conn.status not in ("accepted", "confirmed"):
+        raise HTTPException(status_code=409, detail="Chat opens once both travellers accept")
+    _still_on(conn)
+    return await read_chat(conn_id, user["user_id"], f"/requests/{conn_id}", version, peek)
 
 
 @router.post("/{conn_id}/rating", response_model=Connection)

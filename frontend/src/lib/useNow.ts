@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { useUser } from "@clerk/react";
 import { splitGoods, useMyGoods } from "@/components/goods/MyGoods";
 import { rideState } from "@/components/RideTime";
 import { apiGet } from "@/lib/api";
+import { useMyId } from "@/lib/useMyId";
 import { formatDeparture } from "@/lib/format";
 import { PARCEL_STATUS, type ParcelSummary } from "@/lib/goods";
 import type { LiveConnection, Ride } from "@/lib/types";
@@ -27,7 +27,7 @@ const route = (from: string, to: string) => `${town(from)} → ${town(to)}`;
 
 /** Everything of mine that is going on, from rides and goods together. */
 export function useNow() {
-  const me = useUser().user?.id;
+  const me = useMyId();
   const live = useQuery({ ...LIVE, refetchInterval: 15_000 });
   const rides = useQuery({ queryKey: ["rides", "mine"], queryFn: () => apiGet<Ride[]>("/rides/mine") });
   const goods = useMyGoods();

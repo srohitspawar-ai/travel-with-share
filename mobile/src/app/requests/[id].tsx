@@ -4,14 +4,15 @@ import { useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
 import { ask, RateBox } from "@/components/bits";
-import ChatPanel from "@/components/ChatPanel";
+import Chat, { ChatCard } from "@/components/Chat";
 import { ParticipationBadge, RouteLines } from "@/components/RideCard";
 import { PartnerCard, Passengers, ReportBlock, RideTime, type RidePerson } from "@/components/RideParts";
 import { Btn, Card, Chip, Field, Loading, Notice, Pill, Row, Screen, styles, T } from "@/components/ui";
 import { useConnectionAction } from "@/lib/connectionAction";
 import { apiGet, apiPost } from "@/lib/api";
+import { RIDE_QUICK } from "@/lib/chatText";
 import { useMe } from "@/lib/auth";
-import { CAB_PROVIDERS, CONN_TONE, CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatMoney, MODE_LABELS } from "@/lib/format";
+import { CAB_PROVIDERS, CONN_TONE, CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatMoney, MODE_LABELS, shortPlace } from "@/lib/format";
 import { C, tint } from "@/lib/theme";
 import { toast } from "@/lib/toast";
 import type { Connection, Ride, RideMode, RidePassenger } from "@/lib/types";
@@ -30,7 +31,7 @@ function RatePanel({ c, me, other }: { c: Connection; me: string; other: string 
 const STEPS = ["Interested", "Accepted", "Completed"];
 
 export default function RequestDetail() {
-  const { id = "" } = useLocalSearchParams<{ id: string }>();
+  const { id = "", chat } = useLocalSearchParams<{ id: string; chat?: string }>();
   const me = useMe();
   const qc = useQueryClient();
   const act = useConnectionAction();
@@ -93,6 +94,10 @@ export default function RequestDetail() {
   const sameRoute = myRide.pickup_label === theirRide.pickup_label && myRide.destination_label === theirRide.destination_label;
   const people = [{ name: "You", ride: myRide }, { name: other, ride: theirRide }];
 
+  const canChat = confirmed || c.status === "accepted";
+  if (chat === "1" && canChat)
+    return <Chat path={`/connections/${c.id}`} name={other} about={`${shortPlace(theirRide.pickup_label)} → ${shortPlace(theirRide.destination_label)}, ${formatDeparture(c.to_ride.departure_at)}`} otherId={isHost ? c.requester_id : c.host_id} quick={RIDE_QUICK} empty="Say hello. Decide the pickup place and time." />;
+
   const money = price != null ? (
     <View testID="request-price">
       <T v="tiny">{iAmOwner ? `${other} pays you` : "You pay"}</T>
@@ -110,6 +115,8 @@ export default function RequestDetail() {
         </View>
         <Pill testID="request-detail-status" label={CONNECTION_STATUS_LABELS[c.status]} tone={CONN_TONE[c.status]} />
       </Row>
+      {/* Straight after accepting, the two arrange everything themselves: in chat. */}
+      {canChat ? <ChatCard path={`/connections/${c.id}`} page={`/requests/${c.id}`} name={other} /> : null}
 
       {c.status !== "declined" && c.status !== "cancelled" ? (
         <Row gap={4} testID="request-progress">
@@ -168,7 +175,6 @@ export default function RequestDetail() {
       {confirmed ? <RideTime c={c} finishId={iAmOwner ? vehicleRide.id : undefined} /> : null}
       {confirmed ? <PartnerCard connectionId={c.id} /> : null}
       {riders.isSuccess ? <Card><Passengers people={onRide} title="Who is on this ride" testID="co-passengers" /></Card> : null}
-      {confirmed || c.status === "accepted" ? <ChatPanel id={c.id} otherId={isHost ? c.requester_id : c.host_id} otherName={other} empty="Say hello and decide the pickup place and time." /> : null}
 
       {sameRoute ? (
         <Card testID="request-route">

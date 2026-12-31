@@ -1,14 +1,14 @@
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useUser } from "@clerk/react";
 import { toast } from "sonner";
-import { Check, Clock, X } from "lucide-react";
+import { Check, Clock, MessageCircle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CONN_STATUS_STYLE, EmptyState, RouteLines, StatusPill } from "@/components/RideCard";
 import { rideState } from "@/components/RideTime";
 import { apiGet, apiPost } from "@/lib/api";
 import { CONNECTION_STATUS_LABELS, errorMessage, formatDeparture, formatMoney } from "@/lib/format";
-import type { Connection, LiveConnection } from "@/lib/types";
+import { useMyId } from "@/lib/useMyId";
+import type { Connection, LiveConnection, NotificationList } from "@/lib/types";
 
 export function useConnectionAction() {
   const qc = useQueryClient();
@@ -36,11 +36,10 @@ function nowText(c: LiveConnection, departure: string) {
   return min > 0 ? `Leaves in ${length}` : `Leaving time was ${length} ago`;
 }
 
-function ConnectionCard({ c, incoming, me }: { c: LiveConnection; incoming: boolean; me: string }) {
+function ConnectionCard({ c, incoming, message }: { c: LiveConnection; incoming: boolean; /** Newest message, not read yet. */ message?: string }) {
   const act = useConnectionAction();
   const other = incoming ? c.requester_name : c.host_name;
   const theirRide = incoming ? c.from_ride : c.to_ride;
-  const needsMyAgreement = c.status === "accepted" && c.fare_proposal && !c.fare_agreed_by.includes(me);
 
   return (
     <div data-testid={`connection-card-${c.id}`} className="space-y-3 rounded-2xl border border-slate-800 bg-panel p-4">
@@ -60,7 +59,8 @@ function ConnectionCard({ c, incoming, me }: { c: LiveConnection; incoming: bool
       <div className="flex flex-wrap gap-2 text-xs font-semibold">
         <span data-testid={`connection-now-${c.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-2.5 py-1 text-sky-200"><Clock className="size-3.5" /> {nowText(c, theirRide.departure_at)}</span>
       </div>
-      {c.message && <p className="rounded-lg bg-slate-900 p-2.5 text-sm text-slate-300">“{c.message}”</p>}
+      {message && <p data-testid={`connection-message-${c.id}`} className="flex items-center gap-2 rounded-xl bg-slate-900 p-3 text-white"><span className="shrink-0 rounded-xl bg-rose-600 px-2 py-0.5 text-sm font-bold">New</span><span className="truncate">{message}</span></p>}
+      {c.message && c.status === "pending" && <p className="rounded-lg bg-slate-900 p-2.5 text-sm text-slate-300">“{c.message}”</p>}
       {c.fare_proposal && (
         <p className="text-xs text-slate-400">
           Proposed fare: <span className="font-mono text-slate-200">{formatMoney(c.fare_proposal.result.total, c.currency)}</span> total by {c.fare_proposal.proposed_by_name}
@@ -78,9 +78,10 @@ function ConnectionCard({ c, incoming, me }: { c: LiveConnection; incoming: bool
           </>
         )}
         {(c.status === "accepted" || c.status === "confirmed") && (
-          <Link to={`/requests/${c.id}`} data-testid={`connection-open-fare-${c.id}`} className="flex h-10 flex-1 items-center justify-center rounded-lg bg-sky-500 text-sm font-semibold text-white transition-colors hover:bg-sky-400">
-            {c.status === "confirmed" ? "Open ride and chat" : needsMyAgreement ? "Review proposed fare" : "Agree on fare"}
-          </Link>
+          <>
+            <Link to={`/requests/${c.id}?chat=1`} data-testid={`connection-chat-${c.id}`} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-sky-600 font-semibold text-white transition-colors hover:bg-sky-500"><MessageCircle className="size-5" /> Chat</Link>
+            <Link to={`/requests/${c.id}`} data-testid={`connection-open-fare-${c.id}`} className="flex h-12 flex-1 items-center justify-center rounded-xl border border-slate-600 font-semibold text-white transition-colors hover:bg-slate-800">Ride details</Link>
+          </>
         )}
         {!incoming && c.status === "pending" && (
           <Button data-testid={`connection-cancel-${c.id}`} disabled={act.isPending} variant="outline" onClick={() => act.mutate({ id: c.id, action: "cancel" })} className="h-10 border-slate-700">
@@ -93,8 +94,9 @@ function ConnectionCard({ c, incoming, me }: { c: LiveConnection; incoming: bool
 }
 
 export default function Requests() {
-  const { user } = useUser();
-  const me = user?.id ?? "";
+  const me = useMyId();
+  const alerts = useQuery({ queryKey: ["notifications"], queryFn: () => apiGet<NotificationList>("/notifications"), refetchInterval: 15_000 });
+  const newest = (id: string) => alerts.data?.items.find((n) => n.kind === "message" && !n.read && n.link.split("?")[0] === `/requests/${id}`)?.body;
   const q = useQuery({ queryKey: ["connections", "live"], queryFn: () => apiGet<LiveConnection[]>("/connections/live"), refetchInterval: 15_000 });
   // The server leaves out everything that is over, cancelled or declined.
   // One list: people waiting for my answer first, then my confirmed rides, then what I wait for.
@@ -111,7 +113,7 @@ export default function Requests() {
       {q.data && !shown.length && (
         <EmptyState testId="requests-empty" title="No requests now" body="When someone asks to join your ride, or you ask to join theirs, it shows here." cta={{ to: "/find", label: "Find a ride" }} />
       )}
-      <div className="space-y-3">{shown.map((c) => <ConnectionCard key={c.id} c={c} incoming={c.host_id === me} me={me} />)}</div>
+      <div className="space-y-3">{shown.map((c) => <ConnectionCard key={c.id} c={c} incoming={c.host_id === me} message={newest(c.id)} />)}</div>
     </div>
   );
 }
